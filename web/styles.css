@@ -195,7 +195,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   display: flex; align-items: center; gap: 0.55rem; background: none; border: 0; padding: 0.25rem; cursor: pointer;
   border-radius: var(--radius-sm); font-weight: 650; letter-spacing: -0.01em;
 }
-.brand-mark { width: 24px; height: 24px; flex: none; }
+.brand-mark { width: 23px; height: 24px; flex: none; }
 .brand-mark rect { fill: var(--accent); }
 .brand-mark path { fill: var(--on-accent); }
 .topbar-sep { color: var(--border-strong); }

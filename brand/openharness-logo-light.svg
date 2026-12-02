@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="150 160 420 440">
+<rect x="150" y="160" width="420" height="440" fill="#ffffff"/>
+<defs><polygon id="b" points="343.8,317.3 384.5,270.8 499.8,288.2 518.7,344.3" fill="#000000"/></defs>
+<use href="#b" transform="rotate(0 358.9 380.0)"/><use href="#b" transform="rotate(60 358.9 380.0)"/><use href="#b" transform="rotate(120 358.9 380.0)"/><use href="#b" transform="rotate(180 358.9 380.0)"/><use href="#b" transform="rotate(240 358.9 380.0)"/><use href="#b" transform="rotate(300 358.9 380.0)"/>
+</svg>
