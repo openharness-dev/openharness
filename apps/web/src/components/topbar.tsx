@@ -13,7 +13,7 @@ export function Topbar() {
       <nav className="topbar-nav" aria-label="Main">
         <a href="/build">Builder</a>
         <Link href="/status">Status</Link>
-        <a href="https://github.com/FirePing32/OpenHarness" rel="noreferrer">
+        <a href="https://github.com/openharness-dev/openharness" rel="noreferrer">
           GitHub
         </a>
       </nav>

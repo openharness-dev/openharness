@@ -1,6 +1,6 @@
 # OpenHarness
 
-[![CI](https://github.com/FirePing32/OpenHarness/actions/workflows/ci.yml/badge.svg)](https://github.com/FirePing32/OpenHarness/actions/workflows/ci.yml)
+[![CI](https://github.com/openharness-dev/openharness/actions/workflows/ci.yml/badge.svg)](https://github.com/openharness-dev/openharness/actions/workflows/ci.yml)
 
 Build an AI agent by customizing **every component of its harness**: model, prompt, tools, skills, memory, sessions, context management, loop, sub-agents, permissions, guardrails, hooks and observability. Test it live, then download it as a **single binary that serves an OpenAI-compatible API**.
 
