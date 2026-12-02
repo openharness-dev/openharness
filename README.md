@@ -78,6 +78,7 @@ On macOS, a downloaded binary may need `xattr -d com.apple.quarantine ./my-agent
 | `cmd/openharness/` | The builder web server (local and public mode) |
 | `web/` | Builder UI: plain HTML/CSS/JS, embedded into the server binary |
 | `apps/web/` | Next.js front door (landing, status; proxies `/build` to the builder), Drizzle schema and migrations |
+| `brand/` | Logos (dark and light) and `build.py`, which generates every favicon, app icon and the link-preview mark from them |
 | `services/api/` | Go control-plane API (own module): health, readiness, status; grows into auth, orgs and saved harnesses |
 
 ```bash

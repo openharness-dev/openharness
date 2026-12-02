@@ -94,7 +94,7 @@ a { color: inherit; }
   border-bottom: 1px solid var(--border);
 }
 .brand { display: flex; align-items: center; gap: 0.55rem; font-weight: 650; text-decoration: none; }
-.brand-mark { width: 24px; height: 24px; }
+.brand-mark { width: 23px; height: 24px; }
 .brand-mark rect { fill: var(--accent); }
 .brand-mark path { fill: var(--on-accent); }
 .topbar-nav { display: flex; gap: 1.25rem; font-size: 0.92rem; font-weight: 600; }
