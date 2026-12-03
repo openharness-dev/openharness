@@ -9,6 +9,8 @@ The Next.js app for OpenHarness (app.openharness.tech): accounts, organizations 
 | `src/lib/session.ts` | Data-access layer: `requireUser()`, `requireOrg()`, `can()`; every page and action goes through it |
 | `src/lib/permissions.ts` | Roles (owner, admin, developer, viewer, billing); mirrored in `services/api/authz.go` |
 | `src/lib/audit.ts` | Appends audit events under row-level security |
+| `src/app/(app)/harnesses/` | Saved harnesses: list, versions, environments, compare (data from the Go API) |
+| `src/app/api/app/harnesses/` | JSON endpoints for the builder's autosave and spec downloads (session + same-origin checks) |
 | `next.config.ts` | Security headers and the rewrites to the builder |
 | `src/env.ts` | Server-only environment, validated with zod |
 | `src/lib/api.ts` | Server-only client for the Go API, with a 5-minute token per request |

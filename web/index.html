@@ -53,6 +53,7 @@
       <span class="topbar-sep" aria-hidden="true">/</span>
       <span class="agent-name mono" id="agent-name"></span>
       <span class="status-pill" id="status-pill" hidden></span>
+      <span class="remote-status" id="remote-status" role="status" aria-live="polite" hidden></span>
     </div>
     <div class="topbar-actions">
       <button type="button" class="btn btn-ghost btn-sm theme-toggle" id="btn-theme"></button>
@@ -63,6 +64,7 @@
       <input type="file" id="input-import" accept="application/json,.json" hidden>
     </div>
   </header>
+  <div class="remote-banner" id="remote-banner" role="alert" hidden></div>
   <div id="app" tabindex="-1">
     <noscript><p class="noscript">OpenHarness Builder needs JavaScript enabled.</p></noscript>
   </div>
