@@ -3,8 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 // Runs on every request except static files and /healthz (see the matcher):
 //  1. Production only: the app lives on one origin, SITE_URL
 //     (app.openharness.tech), because sign-in cookies, passkeys and API tokens
-//     are tied to it. Any other domain pointed at this service redirects
-//     there, same path. (The product site, openharness.tech, is a separate
+//     are tied to it. Pages on any other domain pointed at this service
+//     redirect there, same path (not /api/*, which services call internally). (The product site, openharness.tech, is a separate
 //     repo and deployment.)
 //  2. Pages Next.js renders get a strict per-request nonce CSP. The legacy
 //     builder's paths and the API pass through untouched: the builder sends
@@ -14,6 +14,10 @@ const BUILDER_OR_API = /^\/(?:build|api|preview)(?:\/|$)|^\/(?:app\.js|styles\.c
 
 function toCanonicalHost(request: NextRequest): NextResponse | undefined {
   if (process.env.NODE_ENV !== "production" || !process.env.SITE_URL) return;
+  // API endpoints never redirect: other services call them over the private
+  // network by service name (the Go API fetches /api/auth/jwks from
+  // web:3000), and they have their own origin and token checks.
+  if (request.nextUrl.pathname.startsWith("/api/")) return;
   const app = new URL(process.env.SITE_URL);
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
   if (!host || host === app.host) return;

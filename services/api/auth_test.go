@@ -169,3 +169,19 @@ func TestVerifierJWKSDown(t *testing.T) {
 		t.Fatalf("want a non-auth (unavailable) error, got %v", err)
 	}
 }
+
+func TestVerifierDoesNotFollowRedirects(t *testing.T) {
+	k := newTestKeys(t)
+	redirector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, k.srv.URL, http.StatusPermanentRedirect)
+	}))
+	defer redirector.Close()
+	v := NewVerifier(redirector.URL, testIssuer)
+	_, err := v.Verify(context.Background(), k.sign(map[string]any{"alg": "EdDSA", "kid": k.kid}, validPayload(time.Now())))
+	if err == nil {
+		t.Fatal("verified with keys fetched through a redirect")
+	}
+	if k.hits.Load() != 0 {
+		t.Fatalf("followed the redirect to the key server (%d hits)", k.hits.Load())
+	}
+}

@@ -55,8 +55,13 @@ func NewVerifier(jwksURL, issuer string) *Verifier {
 	return &Verifier{
 		jwksURL: jwksURL,
 		issuer:  strings.TrimRight(issuer, "/"),
-		client:  &http.Client{Timeout: 5 * time.Second},
-		now:     time.Now,
+		client: &http.Client{
+			Timeout: 5 * time.Second,
+			// Keys come from the configured URL only, never from wherever a
+			// redirect points.
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
+		now: time.Now,
 	}
 }
 
