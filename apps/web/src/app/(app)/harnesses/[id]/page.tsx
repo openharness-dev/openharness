@@ -39,9 +39,6 @@ export default async function HarnessPage({ params }: { params: Promise<{ id: st
         <Link className="btn" href={`/harnesses/${h.id}/edit`}>
           {canWrite ? "Edit" : "View"}
         </Link>
-        <a className="btn secondary" href={`/build?harness=${h.id}`}>
-          Classic builder ↗
-        </a>
         <a className="btn secondary" href={`/api/app/harnesses/${h.id}/spec`}>
           Download draft spec
         </a>
@@ -56,7 +53,7 @@ export default async function HarnessPage({ params }: { params: Promise<{ id: st
         <h2>Draft</h2>
         <p>
           Revision {h.revision}, saved <LocalTime iso={h.updatedAt} />
-          {h.updatedBy ? ` by ${h.updatedBy}` : ""}. The builder autosaves here; a version freezes it.
+          {h.updatedBy ? ` by ${h.updatedBy}` : ""}. The editor autosaves here; a version freezes it.
         </p>
         {canWrite ? <SaveVersionForm id={h.id} /> : null}
       </section>

@@ -9,6 +9,8 @@ import type { Spec } from "@/lib/spec.generated";
 import { saveDraft, validateSpec } from "@/app/(app)/harnesses/actions";
 import { Callout, Editor as EditorContext, type Catalog } from "./fields";
 import { normalizeSpec } from "./spec-path";
+import { stepOfError } from "./errors";
+import { BuildStep, ShipProvider, TestStep } from "./steps/ship";
 import { IdentityStep } from "./steps/identity";
 import { ModelStep } from "./steps/model";
 import { PromptStep } from "./steps/prompt";
@@ -35,21 +37,14 @@ const STEP_EDITORS: Record<string, () => ReactNode> = {
   guardrails: GuardrailsStep,
   hooks: HooksStep,
   observability: ObservabilityStep,
+  test: TestStep,
+  build: BuildStep,
 };
 
 const SHIP_STEPS = [
   { id: "test", title: "Test", summary: "Spin up an in-process instance of this exact spec and chat with it.", seam: "", why: "" },
   { id: "build", title: "Build & download", summary: "Validate the spec, compile a self-contained binary for your target, and run it anywhere.", seam: "", why: "" },
 ];
-
-// Validation messages start with the spec field they are about.
-const ERROR_PREFIX_TO_STEP: Record<string, string> = {
-  version: "identity", name: "identity", description: "identity", server: "identity",
-  model: "model", prompt: "prompt", tools: "tools", skills: "skills", memory: "memory",
-  sessions: "sessions", context: "context", loop: "loop", subagents: "subagents",
-  permissions: "permissions", guardrails: "guardrails", hooks: "hooks", observability: "observability",
-};
-const stepOfError = (msg: string) => ERROR_PREFIX_TO_STEP[/^([a-zA-Z]+)/.exec(msg)?.[1] ?? ""] ?? "identity";
 
 export function HarnessEditor({
   harness,
@@ -175,14 +170,16 @@ export function HarnessEditor({
     window.scrollTo({ top: 0 });
   }, []);
 
-  const ctx = useMemo(() => ({ spec, update, readOnly: !harness.canWrite, goTo, catalog }), [spec, update, harness.canWrite, goTo, catalog]);
+  const ctx = useMemo(
+    () => ({ spec, update, readOnly: !harness.canWrite, goTo, catalog, errors }),
+    [spec, update, harness.canWrite, goTo, catalog, errors],
+  );
 
   // ------------------------------------------------------------ errors
   const byStep: Record<string, string[]> = {};
   for (const e of errors ?? []) (byStep[stepOfError(e)] ??= []).push(e);
   const stepErrors = byStep[step.id] ?? [];
   const Body = STEP_EDITORS[step.id];
-  const classic = `/build?harness=${harness.id}`;
 
   const statusText: Record<Status, string> = {
     saved: "Saved",
@@ -195,6 +192,7 @@ export function HarnessEditor({
 
   return (
     <EditorContext.Provider value={ctx}>
+      <ShipProvider>
       <div className="editor">
         <div className="ed-bar">
           <p className="crumbs">
@@ -284,7 +282,7 @@ export function HarnessEditor({
               ) : null}
             </header>
 
-            {stepErrors.length ? (
+            {stepErrors.length && step.id !== "build" ? (
               <Callout kind="danger">
                 <strong>
                   {stepErrors.length} problem{stepErrors.length === 1 ? "" : "s"} in this component
@@ -302,18 +300,7 @@ export function HarnessEditor({
             <div className="ed-step-body">
               {Body ? (
                 <Body />
-              ) : (
-                <section className="ed-card">
-                  <h2 className="ed-card-title">Not in the new editor yet</h2>
-                  <p className="ed-card-desc">
-                    This step is still being moved over. Edit it in the classic builder, which works on the same saved draft
-                    (reload this page afterwards to see the changes).
-                  </p>
-                  <a className="btn" href={classic}>
-                    Open {step.title} in the classic builder ↗
-                  </a>
-                </section>
-              )}
+              ) : null}
             </div>
 
             <footer className="ed-step-nav">
@@ -347,6 +334,7 @@ export function HarnessEditor({
           ) : null}
         </div>
       </div>
+      </ShipProvider>
     </EditorContext.Provider>
   );
 }
