@@ -69,6 +69,12 @@ export async function destroyDeployment(deploymentId: string): Promise<Result> {
   revalidatePath("/deployments");
 }
 
+export async function retryDeployment(deploymentId: string): Promise<Result> {
+  const res = await api(`${await orgBase()}/deployments/${id(deploymentId)}/retry`, { method: "POST" });
+  if (!res.ok) return { error: res.message };
+  revalidatePath(`/deployments/${deploymentId}`);
+}
+
 export async function createEndpointKey(deploymentId: string, label: string): Promise<{ error?: string; key?: EndpointKey; apiKey?: string }> {
   const res = await api<{ key: EndpointKey; apiKey: string }>(`${await orgBase()}/deployments/${id(deploymentId)}/keys`, {
     method: "POST",

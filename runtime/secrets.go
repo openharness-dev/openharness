@@ -14,6 +14,11 @@ package runtime
 //
 //	aws-sm:<secret ARN or name>   AWS Secrets Manager, instance-role credentials
 //	file:<path>                   a JSON file (self-hosting, tests)
+//
+// Several sources can be given, comma-separated; later ones win. Deployed
+// agents use two: the platform's (endpoint keys, heartbeat token), managed
+// by OpenHarness, and the customer's own (model keys), which OpenHarness
+// never writes after creating it empty.
 
 import (
 	"context"
@@ -36,11 +41,46 @@ type SecretSource struct {
 	err    error
 }
 
-// NewSecretSource parses a source reference. An empty reference returns nil.
+// NewSecretSource parses one or more comma-separated source references. An
+// empty reference returns nil.
 func NewSecretSource(ref string) (*SecretSource, error) {
 	ref = strings.TrimSpace(ref)
 	if ref == "" {
 		return nil, nil
+	}
+	if strings.Contains(ref, ",") {
+		var parts []*SecretSource
+		for _, r := range strings.Split(ref, ",") {
+			p, err := NewSecretSource(r)
+			if err != nil {
+				return nil, err
+			}
+			if p != nil {
+				parts = append(parts, p)
+			}
+		}
+		return &SecretSource{src: "multiple", fetch: func(ctx context.Context) (string, error) {
+			merged := map[string]string{}
+			for _, p := range parts {
+				raw, err := p.fetch(ctx)
+				if err != nil {
+					return "", fmt.Errorf("%s: %w", p.src, err)
+				}
+				var vals map[string]string
+				if err := json.Unmarshal([]byte(raw), &vals); err != nil {
+					return "", fmt.Errorf("%s: secret is not a JSON object of string values", p.src)
+				}
+				for k, v := range vals {
+					// An empty value (a placeholder the customer hasn't filled
+					// in) never hides one from an earlier source or the env.
+					if v != "" {
+						merged[k] = v
+					}
+				}
+			}
+			b, _ := json.Marshal(merged)
+			return string(b), nil
+		}}, nil
 	}
 	kind, arg, ok := strings.Cut(ref, ":")
 	if !ok || arg == "" {
@@ -115,11 +155,12 @@ func (s *SecretSource) Refresh(ctx context.Context, every time.Duration, log *Lo
 	}
 }
 
+// Get returns a non-empty value; empty values (placeholders) count as unset.
 func (s *SecretSource) Get(name string) (string, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	v, ok := s.values[name]
-	return v, ok
+	return v, ok && v != ""
 }
 
 // Status reports when the secrets were last loaded and the last error.

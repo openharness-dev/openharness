@@ -375,6 +375,9 @@ export const deployments = pgTable(
     endpointUrl: text(),
     lastHeartbeatAt: timestamp({ withTimezone: true }),
     lastHeartbeat: jsonb(),
+    // What the worker created: instance id, public IP, the two secrets'
+    // ARNs and names, and the env vars the customer must fill in.
+    outputs: jsonb(),
     createdBy: text(),
     createdAt,
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),

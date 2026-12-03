@@ -34,6 +34,12 @@ export type Deployment = {
   endpointUrl: string | null;
   lastHeartbeatAt: string | null;
   heartbeat: { version?: string; instanceId?: string; ready?: boolean; uptimeSeconds?: number } | null;
+  outputs: {
+    instanceId?: string;
+    publicIp?: string;
+    customerSecretName?: string;
+    customerEnv?: string[];
+  } | null;
   createdBy: string | null;
   createdAt: string;
   updatedAt: string;

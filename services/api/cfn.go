@@ -103,6 +103,9 @@ Resources:
                   - ec2:StartInstances
                   - ec2:RebootInstances
                   - ec2:ModifyInstanceAttribute
+                  - ec2:ModifyInstanceMetadataOptions
+                  - ec2:CreateTags
+                  - ec2:DeleteTags
                   - ec2:DeleteSecurityGroup
                   - ec2:AuthorizeSecurityGroupIngress
                   - ec2:RevokeSecurityGroupIngress
@@ -119,7 +122,12 @@ Resources:
                   - secretsmanager:PutSecretValue
                   - secretsmanager:DescribeSecret
                   - secretsmanager:DeleteSecret
+                  - secretsmanager:UpdateSecret
+                  - secretsmanager:GetSecretValue
+                  - secretsmanager:GetResourcePolicy
+                  - secretsmanager:ListSecretVersionIds
                   - secretsmanager:TagResource
+                  - secretsmanager:UntagResource
                 Resource: !Sub "arn:${AWS::Partition}:secretsmanager:*:${AWS::AccountId}:secret:openharness/{{SHORT}}/*"
               - Sid: InstanceRoles
                 Effect: Allow
@@ -128,8 +136,15 @@ Resources:
                   - iam:DeleteRole
                   - iam:GetRole
                   - iam:TagRole
+                  - iam:UntagRole
                   - iam:PutRolePolicy
+                  - iam:GetRolePolicy
                   - iam:DeleteRolePolicy
+                  - iam:ListRolePolicies
+                  - iam:ListAttachedRolePolicies
+                  - iam:ListInstanceProfilesForRole
+                  - iam:TagInstanceProfile
+                  - iam:UntagInstanceProfile
                   - iam:CreateInstanceProfile
                   - iam:DeleteInstanceProfile
                   - iam:GetInstanceProfile

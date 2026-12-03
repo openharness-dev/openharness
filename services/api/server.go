@@ -24,21 +24,22 @@ type MigrationCounter interface {
 // Server is the OpenHarness control-plane API: health, status, and the
 // authenticated /v1 resources.
 type Server struct {
-	db        Pinger           // nil when DATABASE_URL is not set
-	migs      MigrationCounter // nil when DATABASE_URL is not set
-	store     Store            // nil when DATABASE_URL is not set
-	harnesses HarnessStore     // nil when DATABASE_URL is not set
-	builds    BuildService     // nil when BUILDER_INTERNAL_TOKEN is not set
-	deploys   DeployStore      // nil when DATABASE_URL is not set
-	jobs      Jobs             // nil until River is set up
-	oidc      *OIDCIssuer      // nil when AUTH_ISSUER is not set
-	cloud     CloudVerifier
-	runDomain string    // deployments get <slug>.<runDomain>
-	verifier  *Verifier // nil when AUTH_ISSUER is not set
-	log       *slog.Logger
-	started   time.Time
-	version   string
-	commit    string
+	db          Pinger           // nil when DATABASE_URL is not set
+	migs        MigrationCounter // nil when DATABASE_URL is not set
+	store       Store            // nil when DATABASE_URL is not set
+	harnesses   HarnessStore     // nil when DATABASE_URL is not set
+	builds      BuildService     // nil when BUILDER_INTERNAL_TOKEN is not set
+	deploys     DeployStore      // nil when DATABASE_URL is not set
+	jobs        Jobs             // nil until River is set up
+	oidc        *OIDCIssuer      // nil when AUTH_ISSUER is not set
+	cloud       CloudVerifier
+	runDomain   string    // deployments get <slug>.<runDomain>
+	workerToken string    // shared with the deploy worker (WORKER_INTERNAL_TOKEN)
+	verifier    *Verifier // nil when AUTH_ISSUER is not set
+	log         *slog.Logger
+	started     time.Time
+	version     string
+	commit      string
 }
 
 func (s *Server) Handler() http.Handler {
@@ -75,11 +76,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/orgs/{orgId}/harnesses/{id}/deployments", d(s.createDeployment))
 	mux.HandleFunc("GET /v1/orgs/{orgId}/deployments/{deploymentId}", d(s.getDeployment))
 	mux.HandleFunc("DELETE /v1/orgs/{orgId}/deployments/{deploymentId}", d(s.destroyDeployment))
+	mux.HandleFunc("POST /v1/orgs/{orgId}/deployments/{deploymentId}/retry", d(s.retryDeployment))
 	mux.HandleFunc("POST /v1/orgs/{orgId}/deployments/{deploymentId}/keys", d(s.createEndpointKey))
 	mux.HandleFunc("DELETE /v1/orgs/{orgId}/deployments/{deploymentId}/keys/{keyId}", d(s.revokeEndpointKey))
 	// Public: deployed agents' heartbeats (deployment token) and the OIDC
 	// documents cloud providers fetch.
 	mux.HandleFunc("POST /v1/agents/heartbeat", s.heartbeat)
+	mux.HandleFunc("POST /internal/oidc-token", s.mintForWorker)
 	if s.oidc != nil {
 		mux.HandleFunc("GET /oidc/.well-known/openid-configuration", s.oidc.handleDiscovery)
 		mux.HandleFunc("GET /oidc/jwks", s.oidc.handleJWKS)

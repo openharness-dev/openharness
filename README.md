@@ -93,6 +93,7 @@ On macOS, a downloaded binary may need `xattr -d com.apple.quarantine ./my-agent
 | `web/` | Builder UI: plain HTML/CSS/JS, embedded into the server binary |
 | `apps/web/` | Next.js app (app.openharness.tech): accounts (Better Auth: email, GitHub/Google, 2FA, passkeys), orgs, invites, roles, audit log; proxies `/build` to the builder. Drizzle schema and migrations |
 | `brand/` | Logos (dark and light tiles, transparent mark) and `build.py`, which generates every favicon, app icon and the link-preview mark |
+| `services/worker/` | Deploy worker (own module): runs queued deploy jobs with the Pulumi Automation API against customers' AWS accounts |
 | `services/api/` | Go control-plane API (own module): verifies the web app's short-lived tokens, deny-by-default role checks, saved harnesses (drafts, versions, environments) behind row-level security |
 
 ```bash

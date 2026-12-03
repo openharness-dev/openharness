@@ -172,6 +172,30 @@ func TestSecretSourceParsing(t *testing.T) {
 	}
 }
 
+func TestMultipleSecretSources(t *testing.T) {
+	withLookupEnv(t)
+	dir := t.TempDir()
+	a, b := filepath.Join(dir, "platform.json"), filepath.Join(dir, "customer.json")
+	os.WriteFile(a, []byte(`{"EP_KEYS":"sha256:aa","MODEL_KEY":"from-platform"}`), 0o600)
+	os.WriteFile(b, []byte(`{"MODEL_KEY":"sk-customer","OTHER":""}`), 0o600)
+	s, err := NewSecretSource("file:" + a + ", file:" + b)
+	if err != nil || s.Load(t.Context()) != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("OTHER", "env-other")
+	s.Install()
+	if LookupEnv("EP_KEYS") != "sha256:aa" || LookupEnv("MODEL_KEY") != "sk-customer" || LookupEnv("OTHER") != "env-other" {
+		t.Fatalf("merged: EP_KEYS=%q MODEL_KEY=%q OTHER=%q", LookupEnv("EP_KEYS"), LookupEnv("MODEL_KEY"), LookupEnv("OTHER"))
+	}
+	if _, err := NewSecretSource("file:" + a + ",vault:x"); err == nil {
+		t.Fatal("bad second source accepted")
+	}
+	os.Remove(b)
+	if err := s.Load(t.Context()); err == nil {
+		t.Fatal("missing second source not reported")
+	}
+}
+
 func deployServer(t *testing.T, mutate func(*spec.Spec)) (*Server, *httptest.Server) {
 	t.Helper()
 	mock := &mockOpenAI{}

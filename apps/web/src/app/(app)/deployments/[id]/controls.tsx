@@ -1,10 +1,44 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, Field, useAction } from "@/components/form";
 import { LocalTime } from "@/components/local-time";
 import type { EndpointKey } from "@/lib/deploy-types";
-import { createEndpointKey, destroyDeployment, revokeEndpointKey } from "../actions";
+import { createEndpointKey, destroyDeployment, retryDeployment, revokeEndpointKey } from "../actions";
+
+/** Re-renders the page every few seconds while the deployment is changing. */
+export function AutoRefresh({ every = 5000 }: { every?: number }) {
+  const router = useRouter();
+  useEffect(() => {
+    const t = setInterval(() => router.refresh(), every);
+    return () => clearInterval(t);
+  }, [router, every]);
+  return null;
+}
+
+export function RetryButton({ deploymentId }: { deploymentId: string }) {
+  const router = useRouter();
+  const { pending, error, run } = useAction();
+  return (
+    <>
+      <Alert>{error}</Alert>
+      <button
+        type="button"
+        className="btn"
+        disabled={pending}
+        onClick={() =>
+          run(async () => {
+            const res = await retryDeployment(deploymentId);
+            if (res?.error) return res.error;
+            router.refresh();
+          })
+        }
+      >
+        {pending ? "Queuing…" : "Retry"}
+      </button>
+    </>
+  );
+}
 
 /** Shows a new key once, with a copy button. */
 export function NewKey({ apiKey }: { apiKey: string }) {

@@ -119,9 +119,9 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
 
   api:
-    name: Control-plane API (Go + Postgres)
+    name: Control-plane API and deploy worker (Go + Postgres)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:16-alpine
@@ -139,7 +139,9 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: services/api/go.mod
-          cache-dependency-path: services/api/go.sum
+          cache-dependency-path: |
+            services/api/go.sum
+            services/worker/go.sum
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -159,6 +161,12 @@ jobs:
             || { echo "::error::Run 'go run ./cmd/spectypes > ../../apps/web/src/lib/spec.generated.ts' in services/api and commit the result."; exit 1; }
       - name: go vet and test (race detector, real database)
         working-directory: services/api
+        run: |
+          set -o pipefail
+          go vet ./...
+          TEST_DATABASE_URL=$PG_URL go test -race -count=1 -v ./... 2>&1 | tail -40
+      - name: Deploy worker vet and test (Pulumi program with mocks, state machine on the real database)
+        working-directory: services/worker
         run: |
           set -o pipefail
           go vet ./...
@@ -253,7 +261,7 @@ jobs:
           sudo runsc install
           sudo systemctl restart docker
           docker info --format '{{json .Runtimes}}' | jq -e 'has("runsc")'
-      - name: Build and start migrate, api, builder, preview and web against a throwaway Postgres and Mailpit
+      - name: Build and start migrate, api, worker, builder, preview and web against a throwaway Postgres and Mailpit
         env:
           PREVIEW_RUNTIME: runsc
         run: docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build --wait --wait-timeout 600

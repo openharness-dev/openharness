@@ -5,6 +5,13 @@ Notable changes to OpenHarness. The format follows [Keep a Changelog](https://ke
 ## [Unreleased]
 
 ### Added
+- **Deploy worker:**
+  - creates deployments in customers' AWS accounts with Pulumi: two Secrets Manager secrets, a scoped instance role, a security group, and an IMDSv2-only instance;
+  - the instance runs the signed agent behind Caddy with Let's Encrypt;
+  - DNS on Cloudflare, or `<ip>.sslip.io` before the move;
+  - health wait, key sync, Retry of the failed step, and removal.
+- **Deploy console:** the page follows progress live, shows where to put model keys, and offers Retry.
+- **Runtime:** `--secrets` takes several sources.
 - **Cloud connections and deployments (control plane):**
   - an OIDC issuer (`/oidc`, ES256) and a CloudFormation template for connecting an AWS account with no shared keys, plus verification through STS;
   - deployments of an environment's version, with an event timeline and endpoint API keys stored hashed and shown once;

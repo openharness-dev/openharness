@@ -78,7 +78,7 @@ func main() {
 	defer stop()
 
 	s := &Server{log: log, started: time.Now(), version: version, commit: commit,
-		cloud: newAWSVerifier(), runDomain: env("RUN_DOMAIN", "run.openharness.tech")}
+		cloud: newAWSVerifier(), runDomain: env("RUN_DOMAIN", "run.openharness.tech"), workerToken: os.Getenv("WORKER_INTERNAL_TOKEN")}
 	if dsn := os.Getenv("DATABASE_URL"); dsn != "" {
 		cfg, err := pgxpool.ParseConfig(dsn)
 		if err != nil {

@@ -63,7 +63,7 @@ func TestRealDatabaseDeployments(t *testing.T) {
 	k := newTestKeys(t)
 	s := &Server{log: slog.New(slog.NewTextHandler(io.Discard, nil)), started: time.Now(),
 		store: pool{p}, harnesses: pool{p}, deploys: pool{p}, jobs: jobs, oidc: issuer, cloud: verifier,
-		runDomain: "run.example.test", verifier: NewVerifier(k.srv.URL, testIssuer)}
+		runDomain: "run.example.test", workerToken: "worker-secret", verifier: NewVerifier(k.srv.URL, testIssuer)}
 	h := s.Handler()
 
 	users := map[string]string{}
@@ -283,6 +283,71 @@ func TestRealDatabaseDeployments(t *testing.T) {
 	}
 	if out["heartbeat"].(map[string]any)["instanceId"] != "i-abc" || out["lastHeartbeatAt"] == nil {
 		t.Fatalf("heartbeat info = %v", out["heartbeat"])
+	}
+
+	// Retry: only a failed deployment.
+	code, out = call("dev", "POST", base+"/deployments/"+did+"/retry", nil)
+	expect(code, out, 409, "retry a pending deployment")
+	if err := (pool{p}).inOrgTx(ctx, orgA, true, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `update deployments set status = 'failed', status_message = 'provision: boom' where id = $1`, did)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	code, out = call("viewer", "POST", base+"/deployments/"+did+"/retry", nil)
+	expect(code, out, 403, "viewer retries")
+	code, out = call("dev", "POST", base+"/deployments/"+did+"/retry", nil)
+	expect(code, out, 202, "retry")
+	var lastJob string
+	p.QueryRow(ctx, `select args->>'action' from river_job where args->>'deploymentId' = $1 order by id desc limit 1`, did).Scan(&lastJob)
+	if lastJob != "deploy" {
+		t.Fatalf("retry queued %q", lastJob)
+	}
+	// A failed removal is retried as a removal.
+	if err := (pool{p}).inOrgTx(ctx, orgA, true, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `update deployments set status = 'failed', status_message = 'destroy: AccessDenied' where id = $1`, did)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	code, out = call("dev", "POST", base+"/deployments/"+did+"/retry", nil)
+	expect(code, out, 202, "retry a failed removal")
+	p.QueryRow(ctx, `select args->>'action' from river_job where args->>'deploymentId' = $1 order by id desc limit 1`, did).Scan(&lastJob)
+	if lastJob != "destroy" {
+		t.Fatalf("retrying a failed removal queued %q", lastJob)
+	}
+	code, out = call("dev", "DELETE", base+"/deployments/"+did, nil)
+	expect(code, out, 409, "remove while a removal is queued")
+	// Back to failed so the rest of the test can exercise removal itself.
+	(pool{p}).inOrgTx(ctx, orgA, true, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `update deployments set status = 'failed', status_message = 'provision: boom' where id = $1`, did)
+		return err
+	})
+
+	// The worker's token endpoint: its own shared secret, connection subjects only.
+	mint := func(bearer string, body any) (int, map[string]any) {
+		b, _ := json.Marshal(body)
+		req := httptest.NewRequest("POST", "/internal/oidc-token", bytes.NewReader(b))
+		req.Header.Set("Authorization", "Bearer "+bearer)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		var out map[string]any
+		json.Unmarshal(rec.Body.Bytes(), &out)
+		return rec.Code, out
+	}
+	subject := "org:" + orgA + ":connection:" + cid
+	if c, _ := mint("wrong", map[string]any{"subject": subject}); c != 404 {
+		t.Fatalf("mint with a wrong token = %d", c)
+	}
+	if c, _ := mint("worker-secret", map[string]any{"subject": "admin"}); c != 400 {
+		t.Fatalf("mint for a non-connection subject = %d", c)
+	}
+	c, mout := mint("worker-secret", map[string]any{"subject": subject})
+	if c != 200 {
+		t.Fatalf("mint = %d %v", c, mout)
+	}
+	if claims, err := verifyES256(mout["token"].(string), issuer.jwk()); err != nil || claims["sub"] != subject || claims["aud"] != "sts.amazonaws.com" {
+		t.Fatalf("minted token: %v %v", claims, err)
 	}
 
 	// Other orgs see nothing.

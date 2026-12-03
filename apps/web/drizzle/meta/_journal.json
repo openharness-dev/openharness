@@ -71,6 +71,13 @@
       "when": 1796292339426,
       "tag": "0009_deployments_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796293575071,
+      "tag": "0010_deployment_outputs",
+      "breakpoints": true
     }
   ]
 }

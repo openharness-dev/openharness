@@ -2,10 +2,12 @@ package main
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -72,6 +74,8 @@ func (s *Server) deployError(w http.ResponseWriter, r *http.Request, what string
 		writeError(w, http.StatusConflict, "no_version", "point this environment at a version before deploying it")
 	case errors.Is(err, errAlreadyDeployed):
 		writeError(w, http.StatusConflict, "already_deployed", "this environment already has a deployment; remove it first")
+	case errors.Is(err, errNotFailed):
+		writeError(w, http.StatusConflict, "not_failed", "only a failed deployment can be retried")
 	case errors.Is(err, errGone):
 		writeError(w, http.StatusConflict, "gone", "this deployment is being removed or was removed")
 	default:
@@ -338,6 +342,18 @@ func (s *Server) destroyDeployment(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusAccepted)
 }
 
+func (s *Server) retryDeployment(w http.ResponseWriter, r *http.Request) {
+	orgID, d, ok := s.deploymentAccess(w, r, true)
+	if !ok {
+		return
+	}
+	if err := s.deploys.RetryDeployment(r.Context(), orgID, d.ID, actor(r), s.jobs); err != nil {
+		s.deployError(w, r, "retry deployment", err)
+		return
+	}
+	w.WriteHeader(http.StatusAccepted)
+}
+
 func (s *Server) createEndpointKey(w http.ResponseWriter, r *http.Request) {
 	orgID, d, ok := s.deploymentAccess(w, r, true)
 	if !ok {
@@ -428,4 +444,40 @@ func (s *Server) heartbeat(w http.ResponseWriter, r *http.Request) {
 	default:
 		s.internalError(w, r, "record heartbeat", err)
 	}
+}
+
+// ------------------------------------------------------------------ worker
+
+var connectionSubjectRe = regexp.MustCompile(`^org:[0-9a-f-]{36}:connection:[0-9a-f-]{36}$`)
+
+// mintForWorker gives the deploy worker a 5-minute token for one
+// connection, so the OIDC signing key stays in this service. Internal only
+// (the web app does not forward /internal), with its own shared token.
+func (s *Server) mintForWorker(w http.ResponseWriter, r *http.Request) {
+	if s.oidc == nil || s.workerToken == "" {
+		writeError(w, http.StatusNotFound, "not_found", "no such route")
+		return
+	}
+	got, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if subtle.ConstantTimeCompare([]byte(got), []byte(s.workerToken)) != 1 {
+		writeError(w, http.StatusNotFound, "not_found", "no such route")
+		return
+	}
+	var body struct {
+		Subject string `json:"subject"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	if !connectionSubjectRe.MatchString(body.Subject) {
+		writeError(w, http.StatusBadRequest, "bad_request", "subject must be org:<id>:connection:<id>")
+		return
+	}
+	tok, err := s.oidc.Mint(body.Subject, "sts.amazonaws.com", 5*time.Minute)
+	if err != nil {
+		s.internalError(w, r, "mint token", err)
+		return
+	}
+	s.log.Info("minted cloud token for worker", "subject", body.Subject)
+	writeJSON(w, http.StatusOK, map[string]any{"token": tok})
 }

@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 import { statusPill, type DeploymentDetail } from "@/lib/deploy-types";
 import { can, requireOrg } from "@/lib/session";
 import { LocalTime } from "@/components/local-time";
-import { DestroyButton, KeysPanel } from "./controls";
+import { AutoRefresh, DestroyButton, KeysPanel, RetryButton } from "./controls";
 
 export const metadata: Metadata = { title: "Deployment" };
 
@@ -25,6 +25,10 @@ export default async function DeploymentPage({ params }: { params: Promise<{ id:
   const d = res.data;
   const canChange = can(role, { deployment: [d.environment === "production" ? "deployProduction" : "deploy"] });
   const live = d.status !== "destroyed" && d.status !== "destroying";
+  const changing = d.status === "pending" || d.status === "provisioning" || d.status === "destroying";
+  const secretName = d.outputs?.customerSecretName;
+  const needed = d.outputs?.customerEnv ?? [];
+  const secretExample = JSON.stringify(Object.fromEntries(needed.map((n) => [n, "…"])));
 
   return (
     <main className="page">
@@ -35,8 +39,37 @@ export default async function DeploymentPage({ params }: { params: Promise<{ id:
         {d.harnessName} <span className="pill muted">{d.environment}</span> <span className={`pill ${statusPill[d.status]}`}>{d.status}</span>
       </h1>
       <p className="page-sub">
-        v{d.version} on {d.instanceType} in {d.region} ({d.connectionName}){d.statusMessage ? ` · ${d.statusMessage}` : ""}
+        v{d.version} on {d.instanceType} in {d.region} ({d.connectionName})
+        {d.statusMessage && d.status !== "failed" ? ` · ${d.statusMessage}` : ""}
       </p>
+
+      {changing ? <AutoRefresh /> : null}
+      {d.status === "failed" && canChange ? (
+        <section className="card section">
+          <h2>Deployment failed</h2>
+          <p>{d.statusMessage}</p>
+          <p className="muted small">Every step is safe to repeat: Retry continues from whatever already exists in your account.</p>
+          <RetryButton deploymentId={d.id} />
+        </section>
+      ) : null}
+
+      {secretName && needed.length && live ? (
+        <section className="card section">
+          <h2>Your model keys</h2>
+          <p>
+            The agent reads {needed.join(", ")} from the secret <span className="mono">{secretName}</span> in your AWS account
+            ({d.region}). OpenHarness created it empty and never reads it. Set the value{needed.length > 1 ? "s" : ""} in the AWS
+            console (Secrets Manager → {secretName} → Retrieve secret value → Edit), or:
+          </p>
+          <pre className="verify">{`aws secretsmanager put-secret-value --region ${d.region} \
+  --secret-id ${secretName} \
+  --secret-string '${secretExample}'`}</pre>
+          <p className="muted small">
+            The agent picks it up within 5 minutes.{" "}
+            {d.heartbeat?.ready === false ? "Right now it reports not ready, most likely because a key is missing." : null}
+          </p>
+        </section>
+      ) : null}
 
       <section className="card section">
         <h2>Endpoint</h2>

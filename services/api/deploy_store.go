@@ -63,6 +63,7 @@ type Deployment struct {
 	EndpointURL     *string         `json:"endpointUrl"`
 	LastHeartbeatAt *time.Time      `json:"lastHeartbeatAt"`
 	Heartbeat       json.RawMessage `json:"heartbeat"`
+	Outputs         json.RawMessage `json:"outputs"`
 	CreatedBy       *string         `json:"createdBy"`
 	CreatedAt       time.Time       `json:"createdAt"`
 	UpdatedAt       time.Time       `json:"updatedAt"`
@@ -120,6 +121,7 @@ type DeployStore interface {
 	ListDeployments(ctx context.Context, orgID, harnessID string) ([]Deployment, error)
 	GetDeployment(ctx context.Context, orgID, id string) (DeploymentDetail, error)
 	DestroyDeployment(ctx context.Context, orgID, id string, a Actor, jobs Jobs) error
+	RetryDeployment(ctx context.Context, orgID, id string, a Actor, jobs Jobs) error
 	CreateEndpointKey(ctx context.Context, orgID, deploymentID string, a Actor, label string, jobs Jobs) (EndpointKey, string, error)
 	RevokeEndpointKey(ctx context.Context, orgID, deploymentID, keyID string, a Actor, jobs Jobs) error
 
@@ -289,7 +291,7 @@ func (p pool) DeleteConnection(ctx context.Context, orgID, id string, a Actor) e
 
 const deploymentColumns = `d.id, d.harness_id, h.name, d.environment, d.version_number, d.connection_id, c.name,
 	d.region, d.instance_type, d.slug, d.status, d.status_message, d.endpoint_url, d.last_heartbeat_at,
-	d.last_heartbeat, u.name, d.created_at, d.updated_at`
+	d.last_heartbeat, d.outputs, u.name, d.created_at, d.updated_at`
 
 const deploymentFrom = ` from deployments d
 	join harnesses h on h.id = d.harness_id
@@ -298,10 +300,13 @@ const deploymentFrom = ` from deployments d
 
 func scanDeployment(row pgx.Row) (Deployment, error) {
 	var d Deployment
-	var hb []byte
+	var hb, outs []byte
 	err := row.Scan(&d.ID, &d.HarnessID, &d.HarnessName, &d.Environment, &d.Version, &d.ConnectionID, &d.ConnectionName,
 		&d.Region, &d.InstanceType, &d.Slug, &d.Status, &d.StatusMessage, &d.EndpointURL, &d.LastHeartbeatAt,
-		&hb, &d.CreatedBy, &d.CreatedAt, &d.UpdatedAt)
+		&hb, &outs, &d.CreatedBy, &d.CreatedAt, &d.UpdatedAt)
+	if len(outs) > 0 {
+		d.Outputs = outs
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return d, errNotFound
 	}
@@ -495,6 +500,37 @@ func (p pool) DestroyDeployment(ctx context.Context, orgID, id string, a Actor, 
 			return err
 		}
 		return jobs.Enqueue(ctx, tx, DeploymentJob{OrgID: orgID, DeploymentID: id, Action: "destroy"})
+	})
+}
+
+var errNotFailed = errors.New("deployment has not failed")
+
+// RetryDeployment re-queues a failed deployment's deploy job; every step is
+// idempotent, so it picks up from whatever exists.
+func (p pool) RetryDeployment(ctx context.Context, orgID, id string, a Actor, jobs Jobs) error {
+	return p.inOrgTx(ctx, orgID, true, func(tx pgx.Tx) error {
+		d, err := liveDeployment(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if d.Status != "failed" {
+			return errNotFailed
+		}
+		// Retry whichever step failed: a removal that failed is removed again.
+		action, status, msg := "deploy", "pending", "Queued for retry"
+		if strings.HasPrefix(d.StatusMessage, "destroy:") {
+			action, status, msg = "destroy", "destroying", "Queued for removal"
+		}
+		if _, err := tx.Exec(ctx, `update deployments set status = $2, status_message = $3, updated_at = now() where id = $1`, id, status, msg); err != nil {
+			return err
+		}
+		if err := deploymentEvent(ctx, tx, orgID, id, "retry_requested", action, a); err != nil {
+			return err
+		}
+		if err := audit(ctx, tx, orgID, a, "deployment.retry", "deployment:"+id, d.HarnessName+" ("+d.Environment+"): "+action); err != nil {
+			return err
+		}
+		return jobs.Enqueue(ctx, tx, DeploymentJob{OrgID: orgID, DeploymentID: id, Action: action})
 	})
 }
 

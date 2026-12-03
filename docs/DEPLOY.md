@@ -95,7 +95,19 @@ Health checks come from the Dockerfiles: `web` → `/healthz`, `api` → `/healt
 
 ## Cloud deployments (AWS)
 
-Organizations connect their own AWS accounts and deploy a harness environment there. The deploy worker that creates the resources arrives in Phase 2c. Until then, a deployment is recorded and its job queued, but nothing is created in AWS.
+Organizations connect their own AWS accounts and deploy a harness environment there. The `worker` service runs the deploy jobs the API queues (River, in Postgres). It uses the Pulumi Automation API, with the Pulumi CLI and AWS provider pinned in its image.
+
+**What a deployment creates** in the customer's account (Starter tier, the default VPC):
+- two Secrets Manager secrets:
+  - `openharness/<connection>/<name>/platform`, managed by OpenHarness: endpoint key hashes and the heartbeat token;
+  - `…/env`, created empty for the customer's model keys and never touched again;
+- an instance role that can read only those two secrets;
+- a security group with 80 and 443 in;
+- an Amazon Linux 2023 instance: IMDSv2 only, encrypted disk.
+
+On first boot the instance downloads the agent (a signed build of the version) and Caddy, checks each against a pinned hash, and runs both as locked-down systemd services. Caddy gets a Let's Encrypt certificate for the hostname. The worker then waits for `https://<host>/healthz` and marks the deployment active. The deployment page tells the customer which keys to put in the `…/env` secret, and the agent picks them up within 5 minutes.
+
+Failures are shown with their step (build, provision, dns, health, destroy). **Retry** repeats that step from whatever already exists.
 
 **How a connection works:**
 - OpenHarness runs an OIDC issuer at `SITE_URL/oidc`, with its discovery document and JWKS public through `web`.
@@ -115,7 +127,22 @@ AWS must be able to fetch `https://app.openharness.tech/oidc/.well-known/openid-
 
 **Agents report back** to `SITE_URL/api/agents/heartbeat` with a per-deployment token: counts only, never prompts or replies. The tokens are stored only as SHA-256 hashes, in a table the tenant role can't read.
 
-**Endpoints** will be `https://<name>.run.openharness.tech`. Phase 2c creates the DNS records through Cloudflare's API, so openharness.tech's DNS needs to move from Namecheap to Cloudflare before then.
+**Endpoints** are `https://<name>.run.openharness.tech` once DNS is on Cloudflare: the worker creates the A records through Cloudflare's API. Until `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ZONE_ID` are set, each instance uses `https://<its-ip>.sslip.io`, which still has a real certificate.
+
+**Moving openharness.tech's DNS to Cloudflare** (free plan):
+1. In Cloudflare, **Add a domain** and enter openharness.tech. It imports the current records. Check that every record from Namecheap is there: `app`, `app.staging`, the root, `send` and `resend._domainkey` (Resend), and the MX and SPF records for email forwarding. Leave the app records **DNS only** (grey cloud), because Coolify's proxy issues their certificates.
+2. In Namecheap, under **Domain → Nameservers**, choose **Custom DNS** and enter the two nameservers Cloudflare shows. The change takes minutes to hours.
+3. In Cloudflare, create an API token with **Zone → DNS → Edit** for openharness.tech only. In Coolify, set it as `CLOUDFLARE_API_TOKEN` (secret), and the zone id from the domain's overview page as `CLOUDFLARE_ZONE_ID`.
+
+**Worker settings** (Coolify):
+
+| Variable | Value | Secret |
+|---|---|---|
+| `WORKER_INTERNAL_TOKEN` | random (`openssl rand -base64 32`); shared by `api` and `worker`, which asks the API for 5-minute cloud tokens | yes |
+| `PULUMI_CONFIG_PASSPHRASE` | random; encrypts secrets in the Pulumi state on the `worker-data` volume. **Back it up**: without it the stacks can't be updated or removed | yes |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ZONE_ID` | after the DNS move (above) | token: yes |
+
+The worker needs up to about 1 GB of memory while Pulumi runs. On the 4 GB server, that is a reason to resize to 8 GB before the public beta, as the plan says.
 
 ## Test instances in a gVisor sandbox
 

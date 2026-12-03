@@ -567,6 +567,19 @@ tc("CLD-06", "Endpoint keys", "P0", "Security", "S", "A deployment.",
 tc("CLD-07", "Heartbeats and usage", "P1", "Functional", "S", "A deployed agent (2c) or a manual POST with its token.",
    ["Send traffic to the agent; wait two minutes.", "Open the deployment."],
    "Last heartbeat shows the runtime version and instance; Usage shows today's requests, errors, tokens and a p95 bound.")
+tc("CLD-09", "End-to-end AWS deploy", "P0", "Functional", "S", "A verified connection; worker settings set; Cloudflare DNS (or none, for sslip.io).",
+   ["Deploy staging (t4g.small).", "Watch the deployment page without reloading.", "Put the model key in the …/env secret with the shown command.", "curl the endpoint with the API key."],
+   "Statuses advance on their own (provisioning, then active) within ~5 minutes; events list build, provisioned, active. After the key is set, /readyz is ready within 5 minutes and the chat answers. Without the API key: 401.")
+tc("CLD-10", "What the instance looks like", "P1", "Security", "S", "After CLD-09, in the AWS console.",
+   ["Inspect the instance, its role, security group and user data."],
+   "IMDSv2 required; encrypted root volume; only 80/443 open; the role reads only the two openharness/<conn>/<name> secrets; no keys or tokens in user data; every resource tagged openharness:connection.")
+tc("CLD-11", "Key rotation reaches the agent", "P1", "Functional", "S", "An active deployment.",
+   ["Create key B, revoke key A.", "Wait 5 minutes; call with A, then B."], "keys_synced event; A gets 401, B works.")
+tc("CLD-12", "Failure and retry", "P1", "Negative", "S", "",
+   ["Deploy to a region the account has disabled (or with too-narrow permissions).", "Fix it, press Retry."],
+   "Failed with step 'provision' and AWS's message; Retry continues and ends active.")
+tc("CLD-13", "Remove", "P0", "Functional", "S", "An active deployment.",
+   ["Remove it (type the name).", "Check AWS and DNS."], "Status destroyed; every tagged resource and both secrets gone; DNS record deleted; heartbeats with its token get 401.")
 tc("CLD-08", "Public OIDC documents", "P0", "Functional", "S", "",
    ["`curl <site>/oidc/.well-known/openid-configuration`", "`curl <site>/oidc/jwks`"],
    "issuer is <site>/oidc, ES256 only; JWKS has one P-256 key. Both public, no login.")
