@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/openharness-dev/openharness/security/advisories/new
+    about: Please report security problems privately, not as an issue.
+  - name: Deployment guide
+    url: https://github.com/openharness-dev/openharness/blob/main/docs/DEPLOY.md
+    about: Running OpenHarness yourself (Docker Compose, Coolify, environment variables).
