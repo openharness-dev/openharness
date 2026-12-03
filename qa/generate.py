@@ -518,6 +518,33 @@ tc("OBS-07", "Unwritable trace path", "P2", "Negative", "B", "traceFile=/root/no
 tc("OBS-08", "Validation", "P2", "Validation", "L", "", ["logLevel 'verbose'; logFormat 'xml'."], "Errors listing allowed values.")
 
 # =====================================================================
+section("RUN", "Production runtime: secrets, readiness, heartbeats",
+        "A downloaded binary (Env B) pointing at the mock, with a secrets file and the webhook fixture standing in for the control plane.")
+tc("RUN-01", "Secrets from a file", "P0", "Functional", "B",
+   "secrets.json = {\"QA_MODEL_KEY\":\"sk-from-secret\"}; spec apiKeyEnv=QA_MODEL_KEY; QA_MODEL_KEY unset in the shell.",
+   ["`./agent --secrets file:secrets.json`", "Send '[[echo-params]]'."],
+   "Mock sees Bearer sk-from-secret. Secret values win over the process environment.")
+tc("RUN-02", "Secret rotation without restart", "P1", "Functional", "B", "As RUN-01.",
+   ["Change the key in secrets.json.", "Wait 5 minutes, send '[[echo-params]]'."], "The new key is used; no restart.")
+tc("RUN-03", "Bad secret source", "P1", "Negative", "B", "",
+   ["`./agent --secrets file:missing.json`", "`./agent --secrets vault:x`"],
+   "Missing file: retries for about a minute, then exits with 'load secrets'. Unknown kind: exits at once naming aws-sm and file.")
+tc("RUN-04", "Readiness", "P0", "Functional", "B", "apiKeyEnv=QA_MODEL_KEY, not set anywhere.",
+   ["`curl -i localhost:8090/readyz`", "Set the key (env or secrets file) and restart; curl again.", "`curl localhost:8090/healthz`"],
+   "503 not_ready with checks.model_key naming QA_MODEL_KEY; then 200 ready. /healthz is 200 in both cases.")
+tc("RUN-05", "Hashed endpoint keys", "P0", "Security", "B",
+   "authMode=bearer, apiKeyEnv=EP_KEYS; secrets.json EP_KEYS = 'sha256:' + sha256 hex of 'ohk_test'.",
+   ["`curl -H 'Authorization: Bearer ohk_test' localhost:8090/v1/models`", "Same with a wrong key, and with the sha256:… string itself as the key."],
+   "200 for ohk_test; 401 for the wrong key and for the hash string.")
+tc("RUN-06", "Heartbeats carry counters only", "P0", "Security", "B",
+   "secrets.json adds OPENHARNESS_HEARTBEAT_URL=http://127.0.0.1:18099/hb and OPENHARNESS_DEPLOYMENT_TOKEN=dep-tok.",
+   ["Start the agent, send two chats with recognizable text.", "`inspect webhook`."],
+   "A POST at start and every 60 s with Bearer dep-tok: version, instanceId, uptime, requests, errors, tokens, latency buckets. No prompt or reply text anywhere.")
+tc("RUN-07", "Draining on shutdown", "P2", "Functional", "B", "OPENHARNESS_DRAIN_SECONDS=5",
+   ["Start a long request, send SIGTERM, curl /readyz during the 5 s."],
+   "/readyz 503 with checks.draining; the in-flight request completes; the process exits.")
+
+# =====================================================================
 section("PLAY", "Test playground (builder)", "Env L, fixtures running, a spec pointing at the mock (import qa-base).")
 tc("PLAY-01", "Start a test instance", "P0", "Functional", "L", "", ["Open Test → Start test instance."], "Status 'Test instance running at /preview/<id>/v1'; chat box focused.")
 tc("PLAY-02", "Chat with streaming and activity", "P0", "Functional", "L", "", ["Send '[[tool:calculator {\"expression\":\"2^10\"}]]'."],

@@ -2,12 +2,15 @@ package runtime
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"openharness/spec"
@@ -19,6 +22,12 @@ type Server struct {
 	spec    *spec.Spec
 	log     *Logger
 	created int64
+
+	// Metrics counts chat requests for heartbeats.
+	Metrics *Metrics
+	// Secrets, when set, is reported by /readyz.
+	Secrets  *SecretSource
+	draining atomic.Bool
 }
 
 func NewServer(ctx context.Context, s *spec.Spec) (*Server, error) {
@@ -28,7 +37,7 @@ func NewServer(ctx context.Context, s *spec.Spec) (*Server, error) {
 		log.Close()
 		return nil, err
 	}
-	return &Server{engine: e, spec: s, log: log, created: time.Now().Unix()}, nil
+	return &Server{engine: e, spec: s, log: log, created: time.Now().Unix(), Metrics: NewMetrics()}, nil
 }
 
 func (s *Server) Close() {
@@ -40,14 +49,95 @@ func (s *Server) Logger() *Logger { return s.log }
 
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	// Liveness: the process is up. Readiness: it can serve requests right now.
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"status": "ok", "agent": s.spec.Name})
+	})
+	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
+		ok, checks := s.Readiness()
+		code, status := 200, "ready"
+		if !ok {
+			code, status = 503, "not_ready"
+		}
+		writeJSON(w, code, map[string]any{"status": status, "agent": s.spec.Name, "checks": checks})
 	})
 	mux.HandleFunc("GET /v1/models", s.auth(s.handleModels))
 	mux.HandleFunc("GET /v1/models/{id}", s.auth(s.handleModels))
 	mux.HandleFunc("POST /v1/chat/completions", s.auth(s.handleChat))
 	mux.HandleFunc("GET /v1/harness", s.auth(s.handleHarness))
 	return s.cors(mux)
+}
+
+func usageOf(out *TurnOutput) Usage {
+	if out == nil {
+		return Usage{}
+	}
+	return out.Usage
+}
+
+// Drain marks the server as shutting down: /readyz fails so load balancers
+// stop sending new requests while in-flight ones finish.
+func (s *Server) Drain() { s.draining.Store(true) }
+
+// Readiness reports whether the agent can serve requests, with one entry per
+// check. It never calls the model provider: an outage there is not a reason
+// to take this instance out of rotation.
+func (s *Server) Readiness() (bool, map[string]string) {
+	checks := map[string]string{}
+	ok := true
+	fail := func(name, why string) { checks[name], ok = why, false }
+	if s.draining.Load() {
+		fail("draining", "shutting down")
+	}
+	if s.Secrets != nil {
+		if loaded, err := s.Secrets.Status(); loaded.IsZero() {
+			msg := "not loaded yet"
+			if err != nil {
+				msg = err.Error()
+			}
+			fail("secrets", msg)
+		} else if err != nil {
+			checks["secrets"] = "ok (last refresh failed; using values from " + loaded.UTC().Format(time.RFC3339) + ")"
+		} else {
+			checks["secrets"] = "ok"
+		}
+	}
+	if m := s.spec.Model; m.APIKey == "" && m.APIKeyEnv != "" {
+		if LookupEnv(m.APIKeyEnv) == "" {
+			fail("model_key", m.APIKeyEnv+" is not set")
+		} else {
+			checks["model_key"] = "ok"
+		}
+	}
+	if s.spec.Server.AuthMode == "bearer" {
+		if len(s.serverKeys()) == 0 {
+			fail("server_keys", s.spec.Server.APIKeyEnv+" is not set")
+		} else {
+			checks["server_keys"] = "ok"
+		}
+	}
+	return ok, checks
+}
+
+func (s *Server) serverKeys() []string {
+	var keys []string
+	for _, k := range strings.Split(LookupEnv(s.spec.Server.APIKeyEnv), ",") {
+		if k = strings.TrimSpace(k); k != "" {
+			keys = append(keys, k)
+		}
+	}
+	return keys
+}
+
+// keyMatches compares a presented key with an accepted entry in constant
+// time. Entries of the form sha256:<hex> hold only the key's SHA-256, so a
+// deployment's secret never contains its endpoint keys in the clear.
+func keyMatches(got, entry string) bool {
+	if h, ok := strings.CutPrefix(entry, "sha256:"); ok {
+		sum := sha256.Sum256([]byte(got))
+		return subtle.ConstantTimeCompare([]byte(hex.EncodeToString(sum[:])), []byte(strings.ToLower(h))) == 1
+	}
+	return subtle.ConstantTimeCompare([]byte(got), []byte(entry)) == 1
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
@@ -87,22 +177,22 @@ func (s *Server) auth(next http.HandlerFunc) http.HandlerFunc {
 		return next
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
-		var keys []string
-		for _, k := range strings.Split(LookupEnv(s.spec.Server.APIKeyEnv), ",") {
-			if k = strings.TrimSpace(k); k != "" {
-				keys = append(keys, k)
-			}
-		}
+		keys := s.serverKeys()
 		if len(keys) == 0 {
 			apiError(w, 500, "server_error", "server auth is enabled but "+s.spec.Server.APIKeyEnv+" is not set")
 			return
 		}
 		got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+		matched := false
 		for _, k := range keys {
-			if subtle.ConstantTimeCompare([]byte(got), []byte(k)) == 1 {
-				next(w, r)
-				return
+			// Check every entry so timing doesn't reveal which one matched.
+			if keyMatches(got, k) {
+				matched = true
 			}
+		}
+		if matched {
+			next(w, r)
+			return
 		}
 		apiError(w, 401, "invalid_request_error", "invalid API key")
 	}
@@ -189,9 +279,11 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 	id := newID("chatcmpl-")
 	created := time.Now().Unix()
 	model := s.spec.Server.ModelID
+	start := time.Now()
 
 	if !req.Stream {
 		out, err := s.engine.RunTurn(ctx, in, nil)
+		s.Metrics.Observe(time.Since(start), err != nil, usageOf(out))
 		if err != nil {
 			s.log.Error("turn failed", "err", err.Error())
 			apiError(w, 502, "server_error", err.Error())
@@ -231,6 +323,7 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 	go sse.keepAlive(done)
 	out, err := s.engine.RunTurn(ctx, in, sse)
 	close(done)
+	s.Metrics.Observe(time.Since(start), err != nil, usageOf(out))
 	if err != nil {
 		s.log.Error("turn failed", "err", err.Error())
 		sse.write(map[string]any{"error": map[string]any{"message": err.Error(), "type": "server_error"}})

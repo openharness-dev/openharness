@@ -5,6 +5,12 @@ Notable changes to OpenHarness. The format follows [Keep a Changelog](https://ke
 ## [Unreleased]
 
 ### Added
+- **Agent runtime, ready for deployment:**
+  - `--secrets aws-sm:<ARN>|file:<path>` loads key values from AWS Secrets Manager (instance role, SigV4, no SDK) or a file, refreshed every 5 minutes;
+  - endpoint keys can be stored as `sha256:` hashes;
+  - `/readyz` readiness checks;
+  - heartbeats with aggregate counters only;
+  - draining on SIGTERM.
 - **Test instances in a sandbox:** the editor's Test step runs in its own `preview` service, optionally under gVisor (`PREVIEW_RUNTIME=runsc`). The service has no secrets or volume, a read-only filesystem and no capabilities, and the builder refuses test instances.
 - **Signed downloads:** saved versions build into cached, minisign-signed binaries with 10-minute download links. Every build is recorded per organization and audited. The public key is at `/signing-key.pub`.
 - **The editor in the web app:** all builder steps, the Test step and Build & download, with autosave, conflict handling and server-side validation.

@@ -50,6 +50,7 @@ func main() {
 	check := flag.Bool("check", false, "validate the spec and exit")
 	healthcheck := flag.Bool("healthcheck", false, "probe a running instance on this port (for container health checks) and exit")
 	showVersion := flag.Bool("version", false, "print version and exit")
+	secretsRef := flag.String("secrets", os.Getenv("OPENHARNESS_SECRETS"), "load env-var values from a secret: aws-sm:<ARN> or file:<path.json> (env OPENHARNESS_SECRETS)")
 	flag.Parse()
 
 	if *showVersion {
@@ -110,16 +111,47 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	// Secrets first: the engine resolves env references (model keys, MCP
+	// headers) as it starts.
+	secrets, err := runtime.NewSecretSource(*secretsRef)
+	if err != nil {
+		fatal(err)
+	}
+	if secrets != nil {
+		if err := secrets.LoadWithRetry(ctx); err != nil {
+			fatal(err)
+		}
+		secrets.Install()
+	}
+
 	srv, err := runtime.NewServer(ctx, s)
 	if err != nil {
 		fatal(err)
 	}
 	defer srv.Close()
+	if secrets != nil {
+		srv.Secrets = secrets
+		go secrets.Refresh(ctx, 5*time.Minute, srv.Logger())
+	}
+	hb := &runtime.Heartbeater{
+		Version: version, Agent: s.Name, Metrics: srv.Metrics, Log: srv.Logger(),
+		Ready: func() bool { ok, _ := srv.Readiness(); return ok },
+	}
+	if hb.Enabled() {
+		go hb.Run(ctx)
+	}
 
 	addr := net.JoinHostPort(s.Server.Host, strconv.Itoa(s.Server.Port))
 	httpSrv := &http.Server{Addr: addr, Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
+		// Fail readiness first so a load balancer stops routing here, give it
+		// OPENHARNESS_DRAIN_SECONDS to notice, then finish in-flight requests.
+		srv.Drain()
+		if d, err := strconv.Atoi(os.Getenv("OPENHARNESS_DRAIN_SECONDS")); err == nil && d > 0 {
+			time.Sleep(time.Duration(min(d, 60)) * time.Second)
+		}
 		sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		_ = httpSrv.Shutdown(sctx)
