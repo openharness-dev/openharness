@@ -8,6 +8,24 @@ COPY . .
 RUN go test -short ./... \
  && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/openharness ./cmd/openharness
 
+# ---- preview image ----------------------------------------------------------
+# Test instances (the "Test" step) run visitors' agents. They get their own
+# service built from this stage: the same binary in its previews-only role,
+# on a distroless base (no shell, no package manager, no Go toolchain),
+# with no secrets and no volume. docker-compose.yml runs it under gVisor
+# when PREVIEW_RUNTIME=runsc.
+FROM gcr.io/distroless/static-debian12:nonroot AS preview
+COPY --from=build /out/openharness /usr/local/bin/openharness
+ENV OPENHARNESS_ADDR=0.0.0.0:7070 \
+    OPENHARNESS_PUBLIC=1 \
+    OPENHARNESS_TRUST_PROXY=1 \
+    OPENHARNESS_ROLE=preview
+USER nonroot
+EXPOSE 7070
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+  CMD ["/usr/local/bin/openharness", "--healthcheck"]
+ENTRYPOINT ["/usr/local/bin/openharness"]
+
 # ---- runtime image ----------------------------------------------------------
 # The Go toolchain stays in the final image on purpose: every download is a
 # fresh cross-compile of the agent runtime with the user's spec embedded.

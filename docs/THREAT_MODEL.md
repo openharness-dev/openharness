@@ -49,7 +49,7 @@ GitHub (main) ─[5]─▶ Coolify build ─▶ images
 | T8 | Download links shared, guessed or replayed | builder, api | Links are HMAC-SHA256 over the artifact key and expiry with a key derived from `BUILDER_INTERNAL_TOKEN`, valid 10 minutes; minted only by the API for members with the build permission in the artifact's org; artifacts are named by an unguessable 256-bit key; the builder's `/internal/*` endpoints need the shared token and the web app refuses them from outside | Per-user link binding |
 | R1 | No record of who did what | all | Append-only `audit_events` per org (org created or renamed, invites sent, cancelled or accepted, roles changed, members removed) with actor, IP and user agent; no update or delete policy, so rows cannot be changed even by the app; kept after the org is deleted. Structured JSON logs with request IDs, passed web → api | Account-level security events (2FA changes, new devices) and CSV export |
 | I1 | Neon credentials leak | api, migrate | Only in Coolify env; never logged (migrate logs no URL; api logs driver errors server-side only and returns generic errors) | Separate least-privilege roles for migrate and api |
-| I2 | Server secrets exfiltrated by a visitor's spec | builder | Public mode: env lookups return empty; no shell or stdio MCP in previews | Previews in gVisor sandboxes |
+| I2 | Server secrets exfiltrated by a visitor's spec | preview | Public mode: env lookups return empty; no shell or stdio MCP in previews; test instances run in the `preview` service, which has no secrets and no volume and shares a network only with web (Coolify may attach its own network too, so the private-address refusal (I3) is what holds there); the builder (signing key, internal token) refuses test instances | — |
 | I3 | SSRF to cloud metadata or internal services (`api:8080`, Coolify) | builder | Destination checked after DNS: loopback, private, link-local, CGNAT and multicast refused | Egress proxy with an allowlist |
 | I4 | XSS steals data or acts as the user | web | Nonce-based CSP with `strict-dynamic`, no inline scripts; React escaping; `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'` | Port the builder UI so it gets the same CSP (it has its own, older headers) |
 | I5 | Visitor's API key leaks | builder | Held in memory per test instance; never written or logged; HTTPS only; `Referrer-Policy` | Phase 1: encrypted vault (envelope encryption) for saved keys |
@@ -58,7 +58,7 @@ GitHub (main) ─[5]─▶ Coolify build ─▶ images
 | D1 | Build or preview floods exhaust the server | builder | Per-IP buckets (20 builds/h, 30 previews/h, 120 messages/h), global caps, `BUILD_CONCURRENCY=1`, container CPU/memory limits | Cloudflare WAF and rate rules; job queue (River) |
 | D2 | Large or slow request bodies | api, web | API caps bodies at 1 MB and sets read/write timeouts | Edge body limits |
 | D3 | One service's crash cascades | all | Liveness checks don't depend on the DB; the product site is a separate static deployment, so it stays up when the app or database is down | — |
-| E1 | Container escape from a preview | builder | Non-root user, in-process path confinement, resource limits | gVisor (`runsc`) for previews; Phase 4 moves them to their own server |
+| E1 | Container escape from a preview | preview | Own service on a distroless image (no shell, no toolchain), non-root, read-only root filesystem, all capabilities dropped, `no-new-privileges`, pids/CPU/memory limits, gVisor (`runsc`) when `PREVIEW_RUNTIME=runsc` (checked in CI) | Phase 4 moves them to their own server or per-visitor microVMs |
 | E2 | Privilege inside the database | api, web | RLS forced on tenant tables (see I7); auth tables are read only by the app's own code paths | Separate least-privilege roles for migrate, web and api |
 
 ## Security headers (as served)
@@ -83,5 +83,6 @@ GitHub (main) ─[5]─▶ Coolify build ─▶ images
 - No error tracking or tracing yet (structured logs and health checks only).
 - Rate limits are kept in the web process's memory: they reset on restart and won't be shared across instances (fine on one server; Redis when there are more).
 - Passwords are hashed with scrypt (Better Auth's default) rather than the plan's Argon2id.
-- Previews run in-process in the builder container, not in a sandbox.
+- Test instances of different visitors share one `preview` process (separated by per-instance temp directories, not by the kernel).
+- gVisor is opt-in per server (`PREVIEW_RUNTIME=runsc`) until it is installed on every host.
 - The download-signing key lives on the builder's volume (or in a Coolify variable), not in a KMS.

@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -70,7 +71,19 @@ func main() {
 	trustProxy := flag.Bool("trust-proxy", envBool("OPENHARNESS_TRUST_PROXY"), "read the client IP from X-Forwarded-For (only behind your own proxy; env OPENHARNESS_TRUST_PROXY)")
 	maxPreviews := flag.Int("max-previews", 0, "max concurrent test instances (default 4 local, 40 public)")
 	warm := flag.Bool("warm", false, "compile the runtime for every target once to fill the Go build cache, then exit")
+	role := flag.String("role", envOr("OPENHARNESS_ROLE", "all"), "which endpoints to serve: all, builder (no test instances) or preview (test instances only) (env OPENHARNESS_ROLE)")
+	health := flag.Bool("healthcheck", false, "GET /healthz on the listen address and exit 0 if it answers 200 (for images without curl)")
 	flag.Parse()
+
+	if *health {
+		os.Exit(healthcheck(*addr))
+	}
+	switch *role {
+	case "all", "builder", "preview":
+	default:
+		fmt.Fprintln(os.Stderr, "unknown role:", *role, "(want all, builder or preview)")
+		os.Exit(2)
+	}
 
 	if *warm {
 		for _, t := range builder.Targets {
@@ -108,39 +121,30 @@ func main() {
 		a.chatLimit = newLimiter(cfg.messagesPerHour/4, time.Hour/time.Duration(cfg.messagesPerHour))
 	}
 
-	// Signed, cached builds of saved harness versions, requested by the
-	// control-plane API over the private network (see artifacts.go).
-	dataDir := os.Getenv("OPENHARNESS_DATA_DIR")
-	if dataDir == "" {
-		base, err := os.UserCacheDir()
-		if err != nil {
-			base = os.TempDir()
+	var arts *artifacts
+	if *role != "preview" {
+		// Signed, cached builds of saved harness versions, requested by the
+		// control-plane API over the private network (see artifacts.go).
+		dataDir := os.Getenv("OPENHARNESS_DATA_DIR")
+		if dataDir == "" {
+			base, err := os.UserCacheDir()
+			if err != nil {
+				base = os.TempDir()
+			}
+			dataDir = filepath.Join(base, "openharness")
 		}
-		dataDir = filepath.Join(base, "openharness")
+		var err error
+		arts, err = newArtifacts(dataDir, os.Getenv("OPENHARNESS_SIGNING_KEY"), os.Getenv("OPENHARNESS_INTERNAL_TOKEN"))
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "signing key:", err)
+			os.Exit(1)
+		}
+		a.arts = arts
+		if arts.token == "" {
+			a.log.Warn("OPENHARNESS_INTERNAL_TOKEN not set; signed version builds are disabled")
+		}
 	}
-	arts, err := newArtifacts(dataDir, os.Getenv("OPENHARNESS_SIGNING_KEY"), os.Getenv("OPENHARNESS_INTERNAL_TOKEN"))
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "signing key:", err)
-		os.Exit(1)
-	}
-	a.arts = arts
-	if arts.token == "" {
-		a.log.Warn("OPENHARNESS_INTERNAL_TOKEN not set; signed version builds are disabled")
-	}
-
-	mux := http.NewServeMux()
-	mux.Handle("/", http.FileServerFS(web.FS))
-	mux.HandleFunc("POST /internal/artifacts", arts.handleCreate)
-	mux.HandleFunc("POST /internal/artifacts/{key}/link", arts.handleLink)
-	mux.HandleFunc("GET /dl/{token}/{file}", arts.handleDownload)
-	mux.HandleFunc("GET /signing-key.pub", arts.handlePublicKey)
-	mux.HandleFunc("GET /{$}", a.index)
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, map[string]any{"status": "ok"}) })
-	mux.HandleFunc("GET /api/catalog", a.catalog)
-	mux.HandleFunc("POST /api/validate", a.validate)
-	mux.HandleFunc("POST /api/preview", a.startPreview)
-	mux.HandleFunc("POST /api/build", a.build)
-	mux.HandleFunc("/preview/{id}/", a.routePreview)
+	mux := a.routes(*role)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -153,32 +157,86 @@ func main() {
 		a.closeAll()
 	}()
 	go a.janitor(ctx)
-	go func() {
-		t := time.NewTicker(24 * time.Hour)
-		defer t.Stop()
-		for {
-			if n := arts.prune(time.Now()); n > 0 {
-				a.log.Info("removed unused artifacts", "count", n)
+	if arts != nil {
+		go func() {
+			t := time.NewTicker(24 * time.Hour)
+			defer t.Stop()
+			for {
+				if n := arts.prune(time.Now()); n > 0 {
+					a.log.Info("removed unused artifacts", "count", n)
+				}
+				select {
+				case <-ctx.Done():
+					return
+				case <-t.C:
+				}
 			}
-			select {
-			case <-ctx.Done():
-				return
-			case <-t.C:
-			}
+		}()
+		if _, err := builder.GoToolchain(); err != nil {
+			a.log.Warn("binary builds will fail", "err", err.Error())
 		}
-	}()
-	if _, err := builder.GoToolchain(); err != nil {
-		a.log.Warn("binary builds will fail", "err", err.Error())
 	}
 	mode := "local"
 	if cfg.public {
 		mode = "public"
 	}
-	a.log.Info("OpenHarness builder running", "url", "http://"+*addr, "mode", mode)
+	a.log.Info("OpenHarness builder running", "url", "http://"+*addr, "mode", mode, "role", *role)
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+// routes registers the endpoints a role serves. Test instances run
+// visitors' agents; in production they get their own service (role
+// "preview": gVisor, no secrets, no volume), so they never share a process
+// with the signing key or the internal token. The builder role serves
+// everything else and refuses test instances.
+func (a *app) routes(role string) *http.ServeMux {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, map[string]any{"status": "ok"}) })
+	if role != "builder" {
+		mux.HandleFunc("POST /api/preview", a.startPreview)
+		mux.HandleFunc("/preview/{id}/", a.routePreview)
+	}
+	if role != "preview" {
+		mux.Handle("/", http.FileServerFS(web.FS))
+		mux.HandleFunc("POST /internal/artifacts", a.arts.handleCreate)
+		mux.HandleFunc("POST /internal/artifacts/{key}/link", a.arts.handleLink)
+		mux.HandleFunc("GET /dl/{token}/{file}", a.arts.handleDownload)
+		mux.HandleFunc("GET /signing-key.pub", a.arts.handlePublicKey)
+		mux.HandleFunc("GET /{$}", a.index)
+		mux.HandleFunc("GET /api/catalog", a.catalog)
+		mux.HandleFunc("POST /api/validate", a.validate)
+		mux.HandleFunc("POST /api/build", a.build)
+	}
+	return mux
+}
+
+func envOr(key, def string) string {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		return v
+	}
+	return def
+}
+
+// healthcheck asks this process's own /healthz, for HEALTHCHECK in images
+// that have no curl (the preview image is distroless).
+func healthcheck(addr string) int {
+	_, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return 1
+	}
+	c := &http.Client{Timeout: 4 * time.Second}
+	res, err := c.Get("http://127.0.0.1:" + port + "/healthz")
+	if err != nil {
+		return 1
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return 1
+	}
+	return 0
 }
 
 // limited applies a per-IP token bucket in public mode.
