@@ -182,6 +182,17 @@ Without `PREVIEW_RUNTIME`, `preview` runs with Docker's default runtime, `runc`,
 
 The `sandbox` network is only for `web` and `preview`. Coolify may also attach every service to the resource's own network. That's why public mode doesn't rely on networks alone: it refuses connections to private addresses after DNS resolution, wherever the preview runs.
 
+## What is public
+
+Everything in the app requires a signed-in, verified account: harnesses, the editor, test instances (`/api/preview`, `/preview/*`), the builder's catalog and validation, builds and deployments. The anonymous builder at `/build` is retired: it redirects to Harnesses, and the builder's open download endpoint (`/api/build`) answers 410. The builder and preview services have no public routes of their own; `web` forwards only what the app needs.
+
+Public by design:
+- sign-in, sign-up and account recovery pages, and `/healthz`;
+- `/oidc/*`, which cloud providers fetch to trust our tokens;
+- `/api/agents/heartbeat`, authenticated by a deployment token;
+- `/dl/*`, 10-minute signed links (instances download their binary through one);
+- `/signing-key.pub`, so anyone can verify a download.
+
 ## Signed downloads
 
 A saved version can be built from its harness page (**Builds**). The builder caches each build by the SHA-256 of the canonical spec, target and Docker option, signs it with [minisign](https://jedisct1.github.io/minisign/) (Ed25519 over BLAKE2b-512, the prehashed format), and hands out download links that work for 10 minutes. The public key is served at `/signing-key.pub`; anyone can check a download with:

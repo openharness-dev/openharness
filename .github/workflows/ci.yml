@@ -270,9 +270,18 @@ jobs:
           set -euo pipefail
           B=http://localhost:3000
           curl -fsS $B/healthz
-          # The legacy builder is reachable through the Next.js front door.
-          curl -fsS $B/build | grep -q "OpenHarness Builder"
-          curl -fsS $B/api/catalog | jq -e '.public == true'
+          # Everything is behind sign-in: the anonymous builder is retired,
+          # the open build endpoint is gone, and builder and test-instance
+          # endpoints need a session. Public: health, OIDC, heartbeats,
+          # signed downloads and the signing key.
+          code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+          [ "$(code $B/build)" = 308 ]
+          [ "$(code -X POST $B/api/build)" = 410 ]
+          for p in /api/catalog /preview/x/v1/models; do [ "$(code $B$p)" = 401 ] || { echo "::error::$p is open"; exit 1; }; done
+          for p in /api/preview /api/validate; do [ "$(code -X POST $B$p)" = 401 ] || { echo "::error::$p is open"; exit 1; }; done
+          # (Separate tests: a failing first half of "a && b" doesn't trip set -e.)
+          [ "$(code $B/index.html)" = 404 ]
+          [ "$(code $B/app.js)" = 404 ]
           # Security headers: nonce CSP on Next pages.
           curl -fsSI $B/sign-in | grep -i "content-security-policy: .*nonce-"
           # The app's front page is the dashboard (signed-out visitors go on to sign-in).
@@ -296,9 +305,7 @@ jobs:
           [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST $B/api/agents/heartbeat -d '{}')" = 401 ]
           # Test instances: their own service, under gVisor, reached through web.
           [ "$(docker inspect -f '{{.HostConfig.Runtime}}' "$($compose ps -q preview)")" = runsc ] || { echo "::error::preview is not running under runsc"; exit 1; }
-          spec=$(curl -fsS $B/api/catalog | jq -c '{spec: .defaults}')
-          pid=$(curl -fsS -X POST $B/api/preview -H 'content-type: application/json' -d "$spec" | jq -r .id)
-          curl -fsS "$B/preview/$pid/v1/models" | jq -e '.data[0].id'
+          # (A test instance through web is checked after sign-in, below.)
           # The builder (signing key, internal token) never runs them.
           $compose exec -T web node -e "fetch('http://builder:7070/api/preview',{method:'POST',body:'{}'}).then(r=>{console.log('builder /api/preview:',r.status);process.exit(r.status===404?0:1)})"
           # From the preview network, web answers but api and builder don't exist.
@@ -342,6 +349,14 @@ jobs:
           grep -q "Nothing deployed yet" deployments.html || { echo "::error::deployments page did not load"; sed 's/<[^>]*>/ /g' deployments.html | tr -s ' ' | head -c 800; exit 1; }
           curl -fsS -b jar $B/deployments/connections -o connections.html
           grep -q "Connect an AWS account" connections.html || { echo "::error::connections page did not load"; sed 's/<[^>]*>/ /g' connections.html | tr -s ' ' | head -c 800; exit 1; }
+          # Signed in: the builder catalog and a test instance (preview
+          # service, gVisor) work through web.
+          curl -fsS -b jar $B/api/catalog | jq -e '.public == true'
+          spec=$(curl -fsS -b jar $B/api/catalog | jq -c '{spec: .defaults}')
+          pid=$(curl -fsS -b jar -X POST $B/api/preview -H 'content-type: application/json' -d "$spec" | jq -r .id)
+          curl -fsS -b jar "$B/preview/$pid/v1/models" | jq -e '.data[0].id'
+          # The same test instance without the session cookie: refused.
+          [ "$(code "$B/preview/$pid/v1/models")" = 401 ]
       - name: Container logs
         if: always()
         run: docker compose -f docker-compose.yml -f docker-compose.local.yml logs --tail 80

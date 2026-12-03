@@ -4,6 +4,9 @@ Notable changes to OpenHarness. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+### Changed
+- **Everything requires an account.** The anonymous builder at `/build` is retired and redirects to Harnesses. The builder's open download endpoint is closed (410). Test instances and builder endpoints need a session. The public routes are listed in docs/DEPLOY.md.
+
 ### Added
 - **Download quota:** an organization can download binaries for at most `MAX_DOWNLOADABLE_HARNESSES` harnesses (default 1). More builds of the same harness are always allowed.
   - The editor's Build step now builds the saved draft through the API: signed, listed in the harness's build history, audited and counted.

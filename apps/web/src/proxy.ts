@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { auth } from "@/lib/auth";
 
 // Runs on every request except static files and /healthz (see the matcher):
 //  1. Production only: the app lives on one origin, SITE_URL
@@ -38,12 +39,43 @@ function toCanonicalHost(request: NextRequest): NextResponse | undefined {
   return NextResponse.redirect(new URL(pathname + search, app), 308);
 }
 
-export function proxy(request: NextRequest) {
+// Builder and test-instance endpoints need a signed-in user; everything the
+// app renders already does (src/lib/session.ts). The only public routes are
+// sign-in and account pages, health checks, the OIDC documents cloud
+// providers fetch, agent heartbeats (deployment tokens), signed download
+// links and the download-signing public key.
+const NEEDS_SESSION = /^\/(?:api\/(?:preview|catalog|validate)(?:\/|$)|preview\/)/;
+
+async function gate(request: NextRequest): Promise<NextResponse | undefined> {
+  const { pathname } = request.nextUrl;
+  // The anonymous builder is retired: harnesses are edited in the app.
+  if (pathname === "/build" || pathname.startsWith("/build/")) {
+    return NextResponse.redirect(new URL("/harnesses", request.url), 308);
+  }
+  // Downloads go through saved harnesses (signed, recorded, counted).
+  if (pathname === "/api/build") {
+    return NextResponse.json(
+      { error: { message: "Build and download from a saved harness in the app.", type: "gone" } },
+      { status: 410 },
+    );
+  }
+  if (!NEEDS_SESSION.test(pathname)) return;
+  const session = await auth()
+    .api.getSession({ headers: request.headers })
+    .catch(() => null);
+  if (!session) {
+    return NextResponse.json({ error: { message: "Sign in to use this.", type: "unauthenticated" } }, { status: 401 });
+  }
+}
+
+export async function proxy(request: NextRequest) {
   if (isInternal(request.nextUrl.pathname)) {
     return new NextResponse("Not found", { status: 404 });
   }
   const routed = toCanonicalHost(request);
   if (routed) return routed;
+  const gated = await gate(request);
+  if (gated) return gated;
   if (BUILDER_OR_API.test(request.nextUrl.pathname)) return NextResponse.next();
 
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");

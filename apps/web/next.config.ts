@@ -53,14 +53,22 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return {
       beforeFiles: [
-        { source: "/build", destination: `${builder}/` },
+        // Builder endpoints the app uses (src/proxy.ts requires a session for
+        // the API ones). Downloads are signed capability links; the public
+        // key lets anyone verify them.
+        { source: "/api/catalog", destination: `${builder}/api/catalog` },
+        { source: "/api/validate", destination: `${builder}/api/validate` },
+        { source: "/dl/:path*", destination: `${builder}/dl/:path*` },
+        { source: "/signing-key.pub", destination: `${builder}/signing-key.pub` },
         { source: "/api/preview", destination: `${preview}/api/preview` },
         { source: "/preview/:path*", destination: `${preview}/preview/:path*` },
         { source: "/oidc/:path*", destination: `${apiUrl}/oidc/:path*` },
         { source: "/api/agents/heartbeat", destination: `${apiUrl}/v1/agents/heartbeat` },
       ],
+      // No catch-all to the builder: its anonymous UI and open build
+      // endpoint are not reachable from outside.
       afterFiles: [],
-      fallback: [{ source: "/:path*", destination: `${builder}/:path*` }],
+      fallback: [],
     };
   },
 };
