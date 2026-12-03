@@ -39,7 +39,7 @@ migrate (one-shot) ─▶ applies ./apps/web/drizzle migrations before api and w
    - the **direct** connection string (pooling off) → `DATABASE_URL_UNPOOLED`
 3. Paste them only into Coolify's environment variables (below). They are secrets: never commit them or send them anywhere else.
 
-Migrations live in `apps/web/drizzle` (generated from `apps/web/src/db/schema.ts` with `npm run db:generate`). The `migrate` service applies them on every deploy; if it fails, `api` and `web` do not start and the deploy is marked failed, leaving the previous containers running.
+Migrations live in `apps/web/drizzle` (generated from `apps/web/src/db/schema.ts` with `npm run db:generate`). The `migrate` service applies them on every deploy; if it fails, `api` and `web` do not start and the deploy is marked failed. Coolify's Docker Compose deploys remove the old containers before starting the new ones, so a failed migration takes the app down until a deploy succeeds: check the `migrate` container's log (it names the problem but never the connection string), fix it, and redeploy.
 
 Tenant tables (today: `audit_events`) use Postgres row-level security keyed on a per-transaction `app.org_id` setting. Tenant transactions also switch to `openharness_tenant`, a role created by migration 0003 that cannot log in or bypass row-level security, so isolation holds even though the app connects as Neon's owner role. That migration needs the connecting role to have `CREATEROLE`, which Neon's default owner role has.
 
@@ -67,7 +67,7 @@ With `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` set (Cloudflare dashboard �
 
 1. **DNS:** add an A record for `app.openharness.tech` pointing at the server (and keep the existing `openharness.prakhargurunani.com` if you want it to redirect).
    Accounts live on one origin, `SITE_URL`: sign-in cookies, passkeys and API tokens are tied to it. Requests on any other domain attached to `web` are redirected there (308, same path), so an old domain keeps working as a redirect. The app's own `/` goes to the dashboard (or sign-in).
-2. **Resource:** Docker Compose build pack, `docker-compose.yml`, branch `main`. After pulling a new version of the compose file, click **Reload Compose File**.
+2. **Resource:** Docker Compose build pack, `docker-compose.yml`, branch `main` (production) or `staging`. Choose the **GitHub App** source, installed on the `openharness-dev` organization with access to this repo: that is what makes pushes deploy automatically (keep **Auto Deploy** on under Advanced). A resource added as a public repository has no webhook and only deploys when you click **Deploy**, unless you add the GitHub webhook from the resource's **Webhooks** tab to the repo by hand. After pulling a new version of the compose file, click **Reload Compose File**.
 3. **Domains:** only on the **`web`** service, port **3000**: `https://app.openharness.tech:3000` and `https://openharness.prakhargurunani.com:3000` (the port is the container port; visitors use plain HTTPS). Remove any domain still attached to the old `openharness` service.
 4. **Environment variables** (Coolify lists them after the compose file is loaded):
 
