@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { api } from "@/lib/api";
-import type { EnvName, HarnessSummary, VersionSummary } from "@/lib/harness-types";
+import type { BuildLink, EnvName, HarnessSummary, VersionSummary } from "@/lib/harness-types";
 import { requireOrg } from "@/lib/session";
 
 // Every harness change goes through the Go API, which checks the caller's
@@ -57,6 +57,33 @@ export async function promote(id: string, env: EnvName, version: number): Promis
   const res = await api(`${await base(id)}/environments/${env}`, { method: "PUT", body: { version: Number(version) } });
   if (!res.ok) return { error: res.message };
   revalidatePath(`/harnesses/${id}`);
+}
+
+// ------------------------------------------------------------------ builds
+
+export type BuildResult = { ok: true; link: BuildLink } | { ok: false; error: string; problems?: string[] };
+
+/** Builds a signed binary of a saved version (cached by spec and target). */
+export async function buildVersion(id: string, version: number, target: string, docker: boolean): Promise<BuildResult> {
+  const [os, arch] = String(target).split("/");
+  const res = await api<BuildLink>(`${await base(id)}/versions/${Number(version)}/builds`, {
+    method: "POST",
+    body: { os, arch, docker: docker === true },
+    // A first build for a target compiles from scratch; Docker bundles build three binaries.
+    timeoutMs: 420_000,
+  });
+  if (!res.ok) {
+    return { ok: false, error: res.message, problems: Array.isArray(res.details?.problems) ? (res.details.problems as string[]) : undefined };
+  }
+  revalidatePath(`/harnesses/${id}`);
+  return { ok: true, link: res.data };
+}
+
+/** A fresh 10-minute link for an earlier build. */
+export async function buildLink(id: string, buildId: string): Promise<BuildResult> {
+  if (!ID.test(buildId)) return { ok: false, error: "No such build." };
+  const res = await api<BuildLink>(`${await base(id)}/builds/${buildId}/link`, { method: "POST" });
+  return res.ok ? { ok: true, link: res.data } : { ok: false, error: res.message };
 }
 
 // ------------------------------------------------------------------ editor

@@ -81,12 +81,34 @@ With `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` set (Cloudflare dashboard �
    | `GITHUB_CLIENT_ID`/`_SECRET`, `GOOGLE_CLIENT_ID`/`_SECRET` | optional, see [Sign-in with GitHub or Google](#sign-in-with-github-or-google-optional) | secrets: yes |
    | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | optional, see [Bot protection](#bot-protection-optional) | secret key: yes |
    | `OPENHARNESS_GA_ID` | your GA4 Measurement ID, or empty | no |
+   | `BUILDER_INTERNAL_TOKEN` | 32+ random bytes: `openssl rand -base64 32`. The API uses it to ask the builder for signed builds of saved versions over the private network; it also keys the download links. Unset, the **Builds** panel answers "not configured". Use a different value on staging and production. | yes |
+   | `OPENHARNESS_SIGNING_KEY` | optional: a base64 Ed25519 seed for signing downloads. Unset, the builder makes one on first start and keeps it on the volume (see [Signed downloads](#signed-downloads)). | yes |
 
    The API reads `SITE_URL` too (as the expected token issuer). Enable **"Include Source Commit in Build"** so `SOURCE_COMMIT` reaches the containers.
-5. **Volume:** `openharness-data` is created from the compose file and mounted at `/data` in `builder` (Go build cache).
+5. **Volume:** `openharness-data` is created from the compose file and mounted at `/data` in `builder`: the Go build cache, cached version builds (`/data/openharness/artifacts`, pruned 30 days after the last download) and the download-signing key (`/data/openharness/signing.key`).
 6. **Deploy**, then open `https://app.openharness.tech`, create an account, click the link in the verification email, and open **Org → Audit log**: it should list "Created the organization". That one page exercises the web app, email, the database, the Go API and its token check.
 
 Health checks come from the Dockerfiles: `web` → `/healthz`, `api` → `/healthz` (liveness; `/readyz` also checks the database), `builder` → `/healthz`.
+
+## Signed downloads
+
+A saved version can be built from its harness page (**Builds**). The builder caches each build by the SHA-256 of the canonical spec, target and Docker option, signs it with [minisign](https://jedisct1.github.io/minisign/) (Ed25519 over BLAKE2b-512, the prehashed format), and hands out download links that work for 10 minutes. The public key is served at `/signing-key.pub`; anyone can check a download with:
+
+```bash
+curl -fsSLO https://app.openharness.tech/signing-key.pub
+```
+
+```bash
+minisign -Vm agent-linux-amd64 -p signing-key.pub
+```
+
+The signing key is made on the builder's first start. **Back it up** (it is the file `/data/openharness/signing.key` in the `builder` container, mode 0600): losing the volume means a new key, and downloads signed before then no longer verify against the published one. To keep it out of the volume, generate a seed once and put it in Coolify as `OPENHARNESS_SIGNING_KEY` (secret):
+
+```bash
+openssl rand -base64 32
+```
+
+Each environment (staging, production) should have its own key and its own `BUILDER_INTERNAL_TOKEN`. Builds are recorded per org (who built which version for which platform, with the SHA-256) and audited as `build.create`.
 
 ## Running the stack locally
 
@@ -122,6 +144,9 @@ The `builder` image already sets everything it needs; `docker-compose.yml` passe
 | `OPENHARNESS_PUBLIC_URL` | unset | Absolute site URL used in link-preview tags (WhatsApp, Slack, X), e.g. `https://harness.example.com`. When unset, it's taken from the proxy's `X-Forwarded-Proto`/`X-Forwarded-Host`. |
 | `OPENHARNESS_GA_ID` | unset | Google Analytics 4 Measurement ID (`G-…`). When set, the site loads the GA4 tag and reports step views plus a few product events; when unset, no Google script loads. See [Analytics](#analytics). |
 | `OPENHARNESS_BUILD_CONCURRENCY` | `2` (`1` in compose) | Parallel binary builds. Each is CPU-bound and uses a few hundred MB of RAM. |
+| `OPENHARNESS_INTERNAL_TOKEN` | unset (compose: `BUILDER_INTERNAL_TOKEN`) | Bearer token for `/internal/*`, the API's build endpoints. Unset, those answer 404. The web app also refuses `/internal/*` from outside. |
+| `OPENHARNESS_DATA_DIR` | user cache dir (compose: `/data/openharness`) | Cached version builds and the signing key. |
+| `OPENHARNESS_SIGNING_KEY` | unset | Base64 Ed25519 seed for download signatures; unset, a key is made in the data dir. |
 
 **Do not put model API keys in Coolify's environment.** Public mode never reads server environment variables for visitors' agents anyway.
 

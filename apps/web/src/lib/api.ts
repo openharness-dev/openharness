@@ -12,7 +12,7 @@ export type ApiResult<T> = { ok: true; status: number; data: T } | ({ ok: false 
  * itself; nothing here grants access. The visitor's IP and user agent are
  * passed along for the audit log (the API is only reachable from here).
  */
-export async function api<T>(path: string, init?: { method?: string; body?: unknown }): Promise<ApiResult<T>> {
+export async function api<T>(path: string, init?: { method?: string; body?: unknown; timeoutMs?: number }): Promise<ApiResult<T>> {
   const h = await headers();
   let token: string;
   try {
@@ -24,7 +24,7 @@ export async function api<T>(path: string, init?: { method?: string; body?: unkn
     const res = await fetch(`${env().API_INTERNAL_URL}${path}`, {
       method: init?.method ?? "GET",
       cache: "no-store",
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(init?.timeoutMs ?? 10_000),
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: "application/json",

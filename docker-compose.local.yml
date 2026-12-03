@@ -32,10 +32,12 @@ services:
     environment:
       DATABASE_URL: postgres://openharness:openharness@db:5432/openharness
       AUTH_ISSUER: http://localhost:3000
+      BUILDER_INTERNAL_TOKEN: local-builder-token
 
   builder:
     environment:
       OPENHARNESS_TRUST_PROXY: "0"
+      OPENHARNESS_INTERNAL_TOKEN: local-builder-token
 
   web:
     ports:

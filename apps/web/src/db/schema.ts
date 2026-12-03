@@ -4,7 +4,7 @@
 // Auth tables follow Better Auth's model (the export names are what its
 // adapter looks up); the SQL table names are plural.
 import { sql } from "drizzle-orm";
-import { boolean, check, foreignKey, index, integer, jsonb, pgTable, text, timestamp, unique, uniqueIndex } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, foreignKey, index, integer, jsonb, pgTable, text, timestamp, unique, uniqueIndex } from "drizzle-orm/pg-core";
 
 const createdAt = timestamp({ withTimezone: true }).notNull().defaultNow();
 const updatedAt = timestamp({ withTimezone: true })
@@ -271,5 +271,40 @@ export const harnessEnvironments = pgTable(
       foreignColumns: [harnessVersions.id, harnessVersions.harnessId, harnessVersions.orgId],
     }),
     check("harness_environments_name", sql`${t.name} in ('dev', 'staging', 'production')`),
+  ],
+);
+
+// ------------------------------------------------------------------ builds
+//
+// One row per build of a saved version for a target. The artifact itself is
+// cached by the build service under artifact_key and signed (minisign); the
+// row records who built what, its SHA-256 and signature. Rows are immutable
+// and tenant-scoped (migration 0007).
+export const builds = pgTable(
+  "builds",
+  {
+    id: text().primaryKey(),
+    orgId: text().notNull(),
+    harnessId: text().notNull(),
+    versionId: text().notNull(),
+    versionNumber: integer().notNull(),
+    os: text().notNull(),
+    arch: text().notNull(),
+    docker: boolean().notNull().default(false),
+    artifactKey: text().notNull(),
+    filename: text().notNull(),
+    sha256: text().notNull(),
+    size: bigint({ mode: "number" }).notNull(),
+    signature: text().notNull(),
+    buildMs: integer().notNull().default(0),
+    createdBy: text(),
+    createdAt,
+  },
+  (t) => [
+    index().on(t.harnessId, t.createdAt.desc()),
+    foreignKey({
+      columns: [t.versionId, t.harnessId, t.orgId],
+      foreignColumns: [harnessVersions.id, harnessVersions.harnessId, harnessVersions.orgId],
+    }).onDelete("cascade"),
   ],
 );

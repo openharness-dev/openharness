@@ -102,6 +102,9 @@ type HarnessStore interface {
 	GetVersion(ctx context.Context, orgID, id string, number int) (Version, error)
 	RestoreVersion(ctx context.Context, orgID, id string, a Actor, number int) (HarnessSummary, error)
 	SetEnvironment(ctx context.Context, orgID, id string, a Actor, env string, number int) error
+	RecordBuild(ctx context.Context, orgID, harnessID string, a Actor, number int, goos, goarch string, docker bool, art Artifact) (BuildRecord, error)
+	ListBuilds(ctx context.Context, orgID, harnessID string) ([]BuildRecord, error)
+	GetBuild(ctx context.Context, orgID, harnessID, buildID string) (BuildRecord, error)
 }
 
 // newID returns a UUIDv7 (time-ordered), matching the web app's ids.
@@ -443,4 +446,98 @@ func (p pool) SetEnvironment(ctx context.Context, orgID, id string, a Actor, env
 		}
 		return audit(ctx, tx, orgID, a, "environment.promote", "harness:"+id, fmt.Sprintf("%s → v%d", env, number))
 	})
+}
+
+// ------------------------------------------------------------------ builds
+
+type BuildRecord struct {
+	ID        string    `json:"id"`
+	Version   int       `json:"version"`
+	OS        string    `json:"os"`
+	Arch      string    `json:"arch"`
+	Docker    bool      `json:"docker"`
+	Filename  string    `json:"filename"`
+	Sha256    string    `json:"sha256"`
+	Size      int64     `json:"size"`
+	Signature string    `json:"signature"`
+	BuildMs   int64     `json:"buildMs"`
+	CreatedBy *string   `json:"createdBy"`
+	CreatedAt time.Time `json:"createdAt"`
+	key       string
+}
+
+const buildColumns = `b.id, b.version_number, b.os, b.arch, b.docker, b.filename, b.sha256, b.size, b.signature, b.build_ms, u.name, b.created_at, b.artifact_key`
+
+func scanBuild(row pgx.Row) (BuildRecord, error) {
+	var b BuildRecord
+	err := row.Scan(&b.ID, &b.Version, &b.OS, &b.Arch, &b.Docker, &b.Filename, &b.Sha256, &b.Size, &b.Signature, &b.BuildMs, &b.CreatedBy, &b.CreatedAt, &b.key)
+	return b, err
+}
+
+// RecordBuild stores a finished build of a version and audits it.
+func (p pool) RecordBuild(ctx context.Context, orgID, harnessID string, a Actor, number int, goos, goarch string, docker bool, art Artifact) (BuildRecord, error) {
+	var b BuildRecord
+	err := p.inOrgTx(ctx, orgID, true, func(tx pgx.Tx) error {
+		var versionID string
+		err := tx.QueryRow(ctx, `
+			select v.id from harness_versions v join harnesses h on h.id = v.harness_id and h.deleted_at is null
+			where v.harness_id = $1 and v.number = $2`, harnessID, number).Scan(&versionID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errNotFound
+		}
+		if err != nil {
+			return err
+		}
+		id := newID()
+		if _, err := tx.Exec(ctx, `
+			insert into builds (id, org_id, harness_id, version_id, version_number, os, arch, docker,
+			                    artifact_key, filename, sha256, size, signature, build_ms, created_by)
+			values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+			id, orgID, harnessID, versionID, number, goos, goarch, docker,
+			art.Key, art.Filename, art.Sha256, art.Size, art.Signature, art.BuildMs, a.UserID); err != nil {
+			return err
+		}
+		kind := goos + "/" + goarch
+		if docker {
+			kind += " + Docker"
+		}
+		if err := audit(ctx, tx, orgID, a, "build.create", "harness:"+harnessID, fmt.Sprintf("v%d for %s (sha256 %s…)", number, kind, art.Sha256[:12])); err != nil {
+			return err
+		}
+		b, err = scanBuild(tx.QueryRow(ctx, `select `+buildColumns+` from builds b left join users u on u.id = b.created_by where b.id = $1`, id))
+		return err
+	})
+	return b, err
+}
+
+func (p pool) ListBuilds(ctx context.Context, orgID, harnessID string) ([]BuildRecord, error) {
+	var out []BuildRecord
+	err := p.inOrgTx(ctx, orgID, false, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `select `+buildColumns+`
+			from builds b join harnesses h on h.id = b.harness_id and h.deleted_at is null
+			left join users u on u.id = b.created_by
+			where b.harness_id = $1 order by b.created_at desc limit 50`, harnessID)
+		if err != nil {
+			return err
+		}
+		out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (BuildRecord, error) { return scanBuild(r) })
+		return err
+	})
+	return out, err
+}
+
+func (p pool) GetBuild(ctx context.Context, orgID, harnessID, buildID string) (BuildRecord, error) {
+	var b BuildRecord
+	err := p.inOrgTx(ctx, orgID, false, func(tx pgx.Tx) error {
+		var err error
+		b, err = scanBuild(tx.QueryRow(ctx, `select `+buildColumns+`
+			from builds b join harnesses h on h.id = b.harness_id and h.deleted_at is null
+			left join users u on u.id = b.created_by
+			where b.harness_id = $1 and b.id = $2`, harnessID, buildID))
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errNotFound
+		}
+		return err
+	})
+	return b, err
 }
