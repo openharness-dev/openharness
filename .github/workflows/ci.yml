@@ -147,6 +147,12 @@ jobs:
           npm ci
           DATABASE_URL_UNPOOLED=$PG_URL node scripts/migrate.mjs
           DATABASE_URL_UNPOOLED=$PG_URL node scripts/migrate.mjs
+      - name: Spec types for the web editor are up to date
+        working-directory: services/api
+        run: |
+          go run ./cmd/spectypes > /tmp/spec.generated.ts
+          diff -u ../../apps/web/src/lib/spec.generated.ts /tmp/spec.generated.ts \
+            || { echo "::error::Run 'go run ./cmd/spectypes > ../../apps/web/src/lib/spec.generated.ts' in services/api and commit the result."; exit 1; }
       - name: go vet and test (race detector, real database)
         working-directory: services/api
         run: |

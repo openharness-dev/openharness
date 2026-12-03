@@ -42,6 +42,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/status", s.status)
 	mux.HandleFunc("GET /v1/me", s.requireAuth(s.me))
 	mux.HandleFunc("GET /v1/orgs/{orgId}/audit-events", s.requireAuth(s.auditEvents))
+	mux.HandleFunc("GET /v1/catalog", s.requireAuth(s.catalog))
+	mux.HandleFunc("POST /v1/validate", s.requireAuth(s.validateSpec))
 	h := func(f http.HandlerFunc) http.HandlerFunc { return s.requireAuth(s.requireHarnesses(f)) }
 	mux.HandleFunc("GET /v1/orgs/{orgId}/harnesses", h(s.listHarnesses))
 	mux.HandleFunc("POST /v1/orgs/{orgId}/harnesses", h(s.createHarness))
