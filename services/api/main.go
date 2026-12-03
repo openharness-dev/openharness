@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -74,15 +75,25 @@ func main() {
 		}
 		cfg.MaxConns = 5 // Neon's free tier allows few connections; the pooled URL multiplexes them
 		cfg.MaxConnIdleTime = 5 * time.Minute
+		// Unnamed prepared statements only: safe behind Neon's pooler
+		// (PgBouncer in transaction mode).
+		cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeExec
 		p, err := pgxpool.NewWithConfig(ctx, cfg)
 		if err != nil {
 			log.Error("database pool", "err", err.Error())
 			os.Exit(1)
 		}
 		defer p.Close()
-		s.db, s.migs = pool{p}, pool{p}
+		s.db, s.migs, s.store = pool{p}, pool{p}, pool{p}
 	} else {
 		log.Warn("DATABASE_URL not set; /readyz will report not_ready")
+	}
+	// Access tokens are issued by the web app; AUTH_ISSUER is its public URL
+	// (the token's iss), and the keys come from its JWKS over the private network.
+	if issuer := os.Getenv("AUTH_ISSUER"); issuer != "" {
+		s.verifier = NewVerifier(env("AUTH_JWKS_URL", "http://web:3000/api/auth/jwks"), issuer)
+	} else {
+		log.Warn("AUTH_ISSUER not set; authenticated routes will answer 503")
 	}
 
 	srv := &http.Server{

@@ -21,15 +21,17 @@ type MigrationCounter interface {
 	AppliedMigrations(ctx context.Context) (int, error)
 }
 
-// Server is the OpenHarness control-plane API. Phase 0 serves only health
-// and status; authenticated resources arrive in Phase 1.
+// Server is the OpenHarness control-plane API: health, status, and the
+// authenticated /v1 resources.
 type Server struct {
-	db      Pinger           // nil when DATABASE_URL is not set
-	migs    MigrationCounter // nil when DATABASE_URL is not set
-	log     *slog.Logger
-	started time.Time
-	version string
-	commit  string
+	db       Pinger           // nil when DATABASE_URL is not set
+	migs     MigrationCounter // nil when DATABASE_URL is not set
+	store    Store            // nil when DATABASE_URL is not set
+	verifier *Verifier        // nil when AUTH_ISSUER is not set
+	log      *slog.Logger
+	started  time.Time
+	version  string
+	commit   string
 }
 
 func (s *Server) Handler() http.Handler {
@@ -37,11 +39,17 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("GET /readyz", s.readyz)
 	mux.HandleFunc("GET /v1/status", s.status)
+	mux.HandleFunc("GET /v1/me", s.requireAuth(s.me))
+	mux.HandleFunc("GET /v1/orgs/{orgId}/audit-events", s.requireAuth(s.auditEvents))
 	// GET-only so a wrong method on a real route still answers 405, not 404.
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusNotFound, map[string]any{"error": map[string]any{"code": "not_found", "message": "no such route"}})
+		writeError(w, http.StatusNotFound, "not_found", "no such route")
 	})
 	return s.recoverer(s.requestID(s.logRequests(securityHeaders(limitBody(mux)))))
+}
+
+func writeError(w http.ResponseWriter, code int, errCode, message string) {
+	writeJSON(w, code, map[string]any{"error": map[string]any{"code": errCode, "message": message}})
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {

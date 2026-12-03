@@ -1,31 +1,39 @@
 import "server-only";
 import { headers } from "next/headers";
 import { env } from "@/env";
+import { auth } from "@/lib/auth";
 
-export type ApiStatus = {
-  service: string;
-  version: string;
-  commit: string;
-  uptimeSeconds: number;
-  db: { status: "ok" | "down" | "not_configured"; latencyMs?: number; migrations?: number };
-};
+export type ApiResult<T> = { ok: true; data: T } | { ok: false; status: number; error: string };
 
-export type Reachability<T> = { ok: true; data: T } | { ok: false; error: string };
-
-// Calls the internal control-plane API from server code only. The browser
-// never talks to the API directly; Phase 1 adds a short-lived JWT here.
-export async function getApiStatus(): Promise<Reachability<ApiStatus>> {
-  const requestId = (await headers()).get("x-request-id") ?? undefined;
+/**
+ * Calls the Go control-plane API as the signed-in user, with a 5-minute
+ * access token minted for this request. The API checks the user's role
+ * itself; nothing here grants access.
+ */
+export async function api<T>(path: string, init?: RequestInit): Promise<ApiResult<T>> {
+  const h = await headers();
+  let token: string;
   try {
-    const res = await fetch(`${env().API_INTERNAL_URL}/v1/status`, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(3000),
-      headers: requestId ? { "X-Request-Id": requestId } : undefined,
-    });
-    if (!res.ok) return { ok: false, error: `API answered HTTP ${res.status}` };
-    return { ok: true, data: (await res.json()) as ApiStatus };
+    ({ token } = await auth().api.getToken({ headers: h }));
   } catch {
-    // Network details stay in server logs; the page only says it is unreachable.
-    return { ok: false, error: "API unreachable" };
+    return { ok: false, status: 401, error: "Not signed in" };
+  }
+  try {
+    const res = await fetch(`${env().API_INTERNAL_URL}${path}`, {
+      ...init,
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+      headers: {
+        ...init?.headers,
+        Authorization: `Bearer ${token}`,
+        Accept: "application/json",
+        "X-Request-Id": h.get("x-request-id") ?? crypto.randomUUID(),
+      },
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) return { ok: false, status: res.status, error: body?.error?.message ?? `HTTP ${res.status}` };
+    return { ok: true, data: body as T };
+  } catch {
+    return { ok: false, status: 503, error: "The API is unreachable right now." };
   }
 }
