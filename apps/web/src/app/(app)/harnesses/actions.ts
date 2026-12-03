@@ -58,3 +58,30 @@ export async function promote(id: string, env: EnvName, version: number): Promis
   if (!res.ok) return { error: res.message };
   revalidatePath(`/harnesses/${id}`);
 }
+
+// ------------------------------------------------------------------ editor
+
+export type SaveDraftResult =
+  | { ok: true; revision: number }
+  | { ok: false; conflict?: { revision: number; updatedBy: string | null }; error: string };
+
+/** Autosave from the editor; a stale revision comes back as a conflict. */
+export async function saveDraft(id: string, spec: unknown, revision: number, force = false): Promise<SaveDraftResult> {
+  const res = await api<HarnessSummary>(`${await base(id)}/draft`, {
+    method: "PUT",
+    body: { spec, revision: Number(revision), force: force === true },
+  });
+  if (res.ok) return { ok: true, revision: res.data.revision };
+  if (res.code === "draft_conflict") {
+    const current = (res.details?.current ?? {}) as { revision?: number; updatedBy?: string | null };
+    return { ok: false, error: res.message, conflict: { revision: current.revision ?? 0, updatedBy: current.updatedBy ?? null } };
+  }
+  return { ok: false, error: res.message };
+}
+
+/** spec.Validate on the server: the same checks that gate saving a version. */
+export async function validateSpec(spec: unknown): Promise<{ errors: string[] } | { error: string }> {
+  await requireOrg();
+  const res = await api<{ errors: string[] }>("/v1/validate", { method: "POST", body: { spec } });
+  return res.ok ? { errors: res.data.errors } : { error: res.message };
+}

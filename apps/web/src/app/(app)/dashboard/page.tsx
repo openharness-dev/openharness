@@ -25,7 +25,7 @@ export default async function Dashboard() {
         </Link>
         <a className="card tile" href="/build">
           <h3>Open the builder ↗</h3>
-          <p>Sketch a new agent without saving it. To autosave, open it from a harness.</p>
+          <p>Sketch an agent without saving it. To keep it, create a harness instead.</p>
         </a>
         <Link className="card tile" href="/settings/org">
           <h3>Members</h3>

@@ -2,9 +2,12 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -143,5 +146,36 @@ func TestStoreErrorsAreGeneric(t *testing.T) {
 	rec, body := get(t, s.Handler(), "/v1/me", bearer("user-1"))
 	if rec.Code != 500 || fmt.Sprint(body) != "map[error:map[code:internal message:something went wrong]]" {
 		t.Fatalf("got %d %v", rec.Code, body)
+	}
+}
+
+func TestCatalogAndValidate(t *testing.T) {
+	s, bearer := authedServer(t, &fakeStore{})
+	rec, body := get(t, s.Handler(), "/v1/catalog", bearer("user-1"))
+	if rec.Code != 200 || len(body["components"].([]any)) != 14 || body["defaults"] == nil {
+		t.Fatalf("catalog = %d %v", rec.Code, body)
+	}
+	post := func(payload string) (int, map[string]any) {
+		req := httptest.NewRequest("POST", "/v1/validate", strings.NewReader(payload))
+		for k, v := range bearer("user-1") {
+			req.Header.Set(k, v)
+		}
+		rec := httptest.NewRecorder()
+		s.Handler().ServeHTTP(rec, req)
+		var out map[string]any
+		_ = json.Unmarshal(rec.Body.Bytes(), &out)
+		return rec.Code, out
+	}
+	if code, out := post(`{"spec":{"name":"ok-agent"}}`); code != 200 || len(out["errors"].([]any)) != 0 {
+		t.Fatalf("valid spec = %d %v", code, out)
+	}
+	if code, out := post(`{"spec":{"name":"bad name!"}}`); code != 200 || len(out["errors"].([]any)) == 0 {
+		t.Fatalf("invalid spec = %d %v", code, out)
+	}
+	if code, _ := post(`{"spec":"nope"}`); code != 400 {
+		t.Fatalf("non-object spec = %d", code)
+	}
+	if rec, _ := get(t, s.Handler(), "/v1/catalog", nil); rec.Code != 401 {
+		t.Fatalf("catalog without token = %d", rec.Code)
 	}
 }
