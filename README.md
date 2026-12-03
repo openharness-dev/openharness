@@ -1,6 +1,7 @@
 # OpenHarness
 
 [![CI](https://github.com/openharness-dev/openharness/actions/workflows/ci.yml/badge.svg)](https://github.com/openharness-dev/openharness/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 Build an AI agent by customizing **every component of its harness**: model, prompt, tools, skills, memory, sessions, context management, loop, sub-agents, permissions, guardrails, hooks and observability. Test it live, then download it as a **single binary that serves an OpenAI-compatible API**.
 
@@ -95,3 +96,15 @@ CI (`.github/workflows/ci.yml`) runs on every push and pull request:
 - **API:** migrations applied twice against Postgres, then vet and race tests including a real-database test.
 - **Stack:** the full Compose stack with a throwaway Postgres and Mailpit: signs up, verifies by email, loads the dashboard and the audit log (through the Go API), and checks the `/build` bridge and the CSP.
 - **Docker:** builds the production image and runs it in public mode. Then, through the live API, it exports a distroless agent bundle and a Debian one, builds both images, and checks they come up healthy and serve `/v1/models`.
+
+## Contributing
+
+Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md): it covers setup, the checks CI runs and how pull requests are reviewed. Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+Found a security problem? Please report it privately; see [SECURITY.md](SECURITY.md).
+
+Notable changes are listed in the [changelog](CHANGELOG.md).
+
+## License
+
+OpenHarness is licensed under the [Apache License 2.0](LICENSE). Agent binaries built with OpenHarness include its runtime and are covered by the same license. If you redistribute one, include the [LICENSE](LICENSE) and [NOTICE](NOTICE). Your agent spec stays yours.

@@ -1,0 +1,26 @@
+# Weekly dependency updates, grouped per ecosystem to keep the PR count low.
+# Security updates are separate and immediate (enable them in Settings →
+# Code security).
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directories: ["/", "/services/api"]
+    schedule: { interval: weekly }
+    groups:
+      go: { patterns: ["*"] }
+  - package-ecosystem: npm
+    directory: /apps/web
+    schedule: { interval: weekly }
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      actions: { patterns: ["*"] }
+  - package-ecosystem: docker
+    directories: ["/", "/apps/web", "/services/api"]
+    schedule: { interval: weekly }
+    groups:
+      docker: { patterns: ["*"] }

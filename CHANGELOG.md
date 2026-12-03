@@ -1,0 +1,23 @@
+# Changelog
+
+Notable changes to OpenHarness. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions will follow [Semantic Versioning](https://semver.org/) from the first tagged release. Until then, changes are grouped by roadmap phase.
+
+## [Unreleased]
+
+### Added
+- **Test instances in a sandbox:** the editor's Test step runs in its own `preview` service, optionally under gVisor (`PREVIEW_RUNTIME=runsc`). The service has no secrets or volume, a read-only filesystem and no capabilities, and the builder refuses test instances.
+- **Signed downloads:** saved versions build into cached, minisign-signed binaries with 10-minute download links. Every build is recorded per organization and audited. The public key is at `/signing-key.pub`.
+- **The editor in the web app:** all builder steps, the Test step and Build & download, with autosave, conflict handling and server-side validation.
+- **Saved harnesses:** drafts, immutable versions with SHA-256 checksums, diffs, restore, and dev/staging/production environments.
+- **Accounts and organizations:**
+  - email and password with verification, GitHub and Google sign-in, TOTP two-factor and passkeys;
+  - organizations with invites and roles (owner, admin, developer, viewer, billing);
+  - an append-only audit log;
+  - Postgres row-level security behind a Go control-plane API.
+- **The deployable stack:** Next.js front door, Go API, Drizzle migrations, Docker Compose for Coolify, and a CI job that runs the whole stack.
+- **The builder:** export for macOS, Linux or Windows (x86-64 and ARM64), optionally as a Docker bundle; public mode with sandboxed previews and rate limits; link previews; opt-in Google Analytics 4.
+- **The runtime:** a single binary serving an OpenAI-compatible API. It includes the agent loop, model adapters (OpenAI-compatible, Anthropic), tools, MCP, memory, sessions, context compaction, sub-agents, permissions, guardrails, hooks and observability.
+- QA test set, fixtures and an end-to-end smoke test.
+- Open-source project files: Apache-2.0 license, NOTICE, contributing guide, code of conduct, security policy, issue and pull request templates, and Dependabot.
+
+[Unreleased]: https://github.com/openharness-dev/openharness/commits/main
