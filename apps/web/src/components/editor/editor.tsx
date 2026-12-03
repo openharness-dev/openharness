@@ -42,7 +42,7 @@ const STEP_EDITORS: Record<string, () => ReactNode> = {
 };
 
 const SHIP_STEPS = [
-  { id: "test", title: "Test", summary: "Spin up an in-process instance of this exact spec and chat with it.", seam: "", why: "" },
+  { id: "test", title: "Test", summary: "Spin up a live instance of this exact spec and chat with it.", seam: "", why: "" },
   { id: "build", title: "Build & download", summary: "Validate the spec, compile a self-contained binary for your target, and run it anywhere.", seam: "", why: "" },
 ];
 

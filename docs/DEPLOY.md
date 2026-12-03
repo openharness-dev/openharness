@@ -82,13 +82,51 @@ With `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` set (Cloudflare dashboard �
    | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | optional, see [Bot protection](#bot-protection-optional) | secret key: yes |
    | `OPENHARNESS_GA_ID` | your GA4 Measurement ID, or empty | no |
    | `BUILDER_INTERNAL_TOKEN` | 32+ random bytes: `openssl rand -base64 32`. The API uses it to ask the builder for signed builds of saved versions over the private network; it also keys the download links. Unset, the **Builds** panel answers "not configured". Use a different value on staging and production. | yes |
+   | `PREVIEW_RUNTIME` | optional: `runsc` once gVisor is installed on the server (see [Test instances in a gVisor sandbox](#test-instances-in-a-gvisor-sandbox)); unset means `runc` | no |
    | `OPENHARNESS_SIGNING_KEY` | optional: a base64 Ed25519 seed for signing downloads. Unset, the builder makes one on first start and keeps it on the volume (see [Signed downloads](#signed-downloads)). | yes |
 
    The API reads `SITE_URL` too (as the expected token issuer). Enable **"Include Source Commit in Build"** so `SOURCE_COMMIT` reaches the containers.
 5. **Volume:** `openharness-data` is created from the compose file and mounted at `/data` in `builder`: the Go build cache, cached version builds (`/data/openharness/artifacts`, pruned 30 days after the last download) and the download-signing key (`/data/openharness/signing.key`).
 6. **Deploy**, then open `https://app.openharness.tech`, create an account, click the link in the verification email, and open **Org → Audit log**: it should list "Created the organization". That one page exercises the web app, email, the database, the Go API and its token check.
 
-Health checks come from the Dockerfiles: `web` → `/healthz`, `api` → `/healthz` (liveness; `/readyz` also checks the database), `builder` → `/healthz`.
+Health checks come from the Dockerfiles: `web` → `/healthz`, `api` → `/healthz` (liveness; `/readyz` also checks the database), `builder` and `preview` → `/healthz`.
+
+## Test instances in a gVisor sandbox
+
+The **Test** step runs a visitor's agent on the server. Those test instances run in their own service, `preview`. It uses the same binary in a previews-only role, on a distroless image:
+- no shell and no Go toolchain;
+- no secrets and no volume;
+- a read-only filesystem and no Linux capabilities;
+- a network shared only with `web`.
+
+The `builder`, which holds the signing key and the internal token, refuses test instances.
+
+On top of that, `preview` can run under [gVisor](https://gvisor.dev) (`runsc`). gVisor puts a user-space kernel between the agent and the host kernel, so a bug in the agent runtime does not reach the host. To turn it on:
+
+1. On the server, install gVisor and register it with Docker:
+   ```bash
+   curl -fsSL https://gvisor.dev/archive.key | sudo gpg --dearmor -o /usr/share/keyrings/gvisor-archive-keyring.gpg
+   ```
+   ```bash
+   echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/gvisor-archive-keyring.gpg] https://storage.googleapis.com/gvisor/releases release main" | sudo tee /etc/apt/sources.list.d/gvisor.list
+   ```
+   ```bash
+   sudo apt-get update && sudo apt-get install -y runsc && sudo runsc install && sudo systemctl restart docker
+   ```
+   Restarting Docker restarts every container on the server, Coolify included, for a few seconds.
+2. Check that Docker lists it. The output should include `runsc`:
+   ```bash
+   docker info --format '{{json .Runtimes}}'
+   ```
+3. In Coolify, set `PREVIEW_RUNTIME` to `runsc` on the resource, then **Reload Compose File** and **Redeploy**.
+4. Check that it took effect. The output should be `runsc`:
+   ```bash
+   docker inspect -f '{{.HostConfig.Runtime}}' $(docker ps -qf name=preview)
+   ```
+
+Without `PREVIEW_RUNTIME`, `preview` runs with Docker's default runtime, `runc`, and keeps every other restriction. If `PREVIEW_RUNTIME=runsc` is set on a server without gVisor, the `preview` container fails to start, and so does `web`, which waits for it. Install gVisor first.
+
+The `sandbox` network is only for `web` and `preview`. Coolify may also attach every service to the resource's own network. That's why public mode doesn't rely on networks alone: it refuses connections to private addresses after DNS resolution, wherever the preview runs.
 
 ## Signed downloads
 
@@ -144,6 +182,7 @@ The `builder` image already sets everything it needs; `docker-compose.yml` passe
 | `OPENHARNESS_PUBLIC_URL` | unset | Absolute site URL used in link-preview tags (WhatsApp, Slack, X), e.g. `https://harness.example.com`. When unset, it's taken from the proxy's `X-Forwarded-Proto`/`X-Forwarded-Host`. |
 | `OPENHARNESS_GA_ID` | unset | Google Analytics 4 Measurement ID (`G-…`). When set, the site loads the GA4 tag and reports step views plus a few product events; when unset, no Google script loads. See [Analytics](#analytics). |
 | `OPENHARNESS_BUILD_CONCURRENCY` | `2` (`1` in compose) | Parallel binary builds. Each is CPU-bound and uses a few hundred MB of RAM. |
+| `OPENHARNESS_ROLE` | `all` (compose: `builder`; the preview image: `preview`) | `builder` serves everything except test instances; `preview` serves only `/healthz`, `/api/preview` and `/preview/…`. |
 | `OPENHARNESS_INTERNAL_TOKEN` | unset (compose: `BUILDER_INTERNAL_TOKEN`) | Bearer token for `/internal/*`, the API's build endpoints. Unset, those answer 404. The web app also refuses `/internal/*` from outside. |
 | `OPENHARNESS_DATA_DIR` | user cache dir (compose: `/data/openharness`) | Cached version builds and the signing key. |
 | `OPENHARNESS_SIGNING_KEY` | unset | Base64 Ed25519 seed for download signatures; unset, a key is made in the data dir. |
@@ -163,10 +202,11 @@ Previews run a stranger's spec on your server, so public mode applies these rule
 | Abuse and cost | Per-IP token buckets: 20 builds/h, 30 test instances/h, 120 messages/h. At most 2 test instances per visitor and 40 overall. Idle instances close after 30 min. |
 | Clickjacking / MIME sniffing | `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` |
 
+Previews run in the separate `preview` service, with no secrets, no volume, a read-only filesystem and no capabilities. With `PREVIEW_RUNTIME=runsc` they also run under gVisor (see [above](#test-instances-in-a-gvisor-sandbox)).
+
 **Not covered:**
-- Previews still run *in-process*. `read_file`/`list_dir`/`write_file` are confined to the preview's temp directory, but a bug in that path check would expose the container.
-- For stronger isolation, run each preview in its own microVM (e.g. Fly Machines or Firecracker) and keep the builder as the router.
-- Container-level limits (Coolify resource limits, a non-root user, which the image already uses) are your second line of defense.
+- Test instances share one `preview` process. `read_file`, `list_dir` and `write_file` are confined to each instance's temp directory. A bug in that path check could expose another visitor's instance in the same process, but not the builder, the database or other services.
+- For per-visitor isolation, run each preview in its own microVM (e.g. Fly Machines or Firecracker) and keep `preview` as the router. That is Phase 4 in the plan.
 
 ## Running elsewhere
 
