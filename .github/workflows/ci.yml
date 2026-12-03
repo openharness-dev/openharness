@@ -266,7 +266,9 @@ jobs:
             [ -n "$id" ] && break; sleep 1
           done
           [ -n "$id" ] || { echo "::error::no verification email arrived"; exit 1; }
-          link=$(curl -fsS localhost:8025/api/v1/message/$id | jq -r .Text | grep -o 'http://localhost:3000/api/auth/verify-email[^ ]*' | head -1)
+          # Email bodies use CRLF line endings: drop the \r so it isn't part of the link.
+          link=$(curl -fsS localhost:8025/api/v1/message/$id | jq -r .Text | tr -d '\r' | grep -o 'http://localhost:3000/api/auth/verify-email[^[:space:]]*' | head -1)
+          [ -n "$link" ] || { echo "::error::no verification link in the email"; curl -fsS localhost:8025/api/v1/message/$id | jq -r .Text; exit 1; }
           curl -fsS -c jar -b jar -L "$link" -o dashboard.html
           grep -q "Hi," dashboard.html || { echo "::error::dashboard did not render after verification"; head -c 800 dashboard.html; exit 1; }
           # The audit log is served by the Go API (token from the web app,
