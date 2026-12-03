@@ -12,6 +12,11 @@ import { normalizeSpec } from "./spec-path";
 import { IdentityStep } from "./steps/identity";
 import { ModelStep } from "./steps/model";
 import { PromptStep } from "./steps/prompt";
+import { ToolsStep } from "./steps/tools";
+import { ContextStep, MemoryStep, ObservabilityStep, SessionsStep, SkillsStep } from "./steps/simple";
+import { LoopStep } from "./steps/loop";
+import { GuardrailsStep, PermissionsStep, SubagentsStep } from "./steps/agents-permissions";
+import { HooksStep } from "./steps/hooks";
 
 type Status = "saved" | "unsaved" | "saving" | "conflict" | "error" | "readonly";
 
@@ -19,6 +24,17 @@ const STEP_EDITORS: Record<string, () => ReactNode> = {
   identity: IdentityStep,
   model: ModelStep,
   prompt: PromptStep,
+  tools: ToolsStep,
+  skills: SkillsStep,
+  memory: MemoryStep,
+  sessions: SessionsStep,
+  context: ContextStep,
+  loop: LoopStep,
+  subagents: SubagentsStep,
+  permissions: PermissionsStep,
+  guardrails: GuardrailsStep,
+  hooks: HooksStep,
+  observability: ObservabilityStep,
 };
 
 const SHIP_STEPS = [

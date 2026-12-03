@@ -129,3 +129,53 @@
   .ed-steps { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
   .editor .grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------------------------------------------------------------- tools */
+.tool-list { gap: 0.5rem; }
+.tool-row { border: 1px solid var(--border); background: var(--bg); }
+.tool-row.on { border-color: var(--border-strong); }
+.tool-row-main { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.7rem 0.9rem; }
+.tool-row-main > input { margin: 0.25rem 0 0; accent-color: var(--text); width: 16px; height: 16px; flex: none; }
+.tool-label { flex: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.6rem; cursor: pointer; min-width: 0; }
+.tool-name { font-weight: 600; font-size: 0.88rem; }
+.tool-desc { flex-basis: 100%; color: var(--muted); font-size: 0.83rem; }
+.tool-policy { font-size: 0.78rem; color: var(--text-2); white-space: nowrap; flex: none; }
+.risk { font-size: 0.68rem; padding: 0.05rem 0.45rem; font-weight: 600; letter-spacing: 0.02em; border: 1px solid currentColor; }
+.risk-low { color: var(--muted); }
+.risk-medium { color: var(--text-2); }
+.risk-high { color: var(--bad); }
+.editor .grid.nested { padding: 0.2rem 0.9rem 0.9rem 2.55rem; }
+
+/* ---------------------------------------------------------------- permissions */
+.table-wrap { overflow-x: auto; border: 1px solid var(--border); }
+.policy-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.policy-table th { text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; padding: 0.55rem 0.8rem; background: var(--surface-2); }
+.policy-table td { padding: 0.45rem 0.8rem; border-top: 1px solid var(--border); vertical-align: middle; }
+.policy-table tr.inactive code { opacity: 0.6; }
+.policy-table select { width: auto; min-width: 140px; padding: 0.35rem 0.5rem; font-size: 0.85rem; }
+.inline-add { display: flex; gap: 0.5rem; max-width: 460px; }
+
+/* ---------------------------------------------------------------- hooks */
+.event-list { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1rem; margin: 0.4rem 0 0; font-size: 0.86rem; }
+.event-list > div { display: contents; }
+.event-list dt, .event-list dd { margin: 0; }
+.event-list dd { color: var(--text-2); }
+
+/* ---------------------------------------------------------------- loop diagram */
+.loop-diagram { display: flex; flex-direction: column; gap: 0.8rem; font-size: 0.8rem; overflow-x: auto; }
+.ld-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.ld-node { display: inline-flex; flex-direction: column; gap: 0.1rem; padding: 0.35rem 0.6rem; border: 1px solid var(--border-strong); background: var(--bg); }
+.ld-sub { font-size: 0.7rem; color: var(--muted); font-family: var(--mono); }
+.ld-hook { flex-direction: row; align-items: center; gap: 0.4rem; border-style: dashed; color: var(--text-2); }
+.ld-hook.active { border-style: solid; border-color: var(--text); color: var(--text); font-weight: 600; }
+.ld-count { background: var(--accent); color: var(--on-accent); font-size: 0.68rem; padding: 0 0.4rem; font-weight: 700; }
+.ld-model { border-color: var(--text); font-weight: 600; }
+.ld-plan { background: var(--surface-2); }
+.ld-arrow { color: var(--muted); }
+.ld-loop { display: flex; flex-direction: column; gap: 0.45rem; padding: 0.6rem 0.7rem; border: 2px solid var(--text); }
+.ld-loop.single { border-color: var(--border-strong); border-width: 1px; }
+.ld-caption { font-size: 0.7rem; color: var(--text-2); font-family: var(--mono); }
+.ld-loop.single .ld-caption { color: var(--muted); }
+.ld-tools { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.5rem 0.6rem; background: var(--surface-2); }
+.ld-tools .ld-caption { color: var(--muted); }
+.ld-error { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; padding-top: 0.6rem; border-top: 1px dashed var(--border); }

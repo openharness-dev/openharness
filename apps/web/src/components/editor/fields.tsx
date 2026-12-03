@@ -72,6 +72,8 @@ type FieldProps = {
   options?: (string | [string, string] | Option)[];
   /** json: what shape to accept */
   expect?: "object" | "stringMap" | "any";
+  /** json: the value an emptied field takes (default: the key is removed) */
+  emptyValue?: unknown;
   validate?: (v: never) => string;
   /** Runs inside the same update, after the value is set. */
   after?: (draft: Spec, old: never) => void;
@@ -324,7 +326,7 @@ function TextShape({
       const parts = t.includes("\n") ? t.split("\n").map((s) => s.trim()) : t.split(/\s+/);
       return { ok: true, v: parts.filter(Boolean) };
     }
-    if (t.trim() === "") return { ok: true, v: undefined };
+    if (t.trim() === "") return { ok: true, v: p.emptyValue === undefined ? undefined : structuredClone(p.emptyValue) };
     let v: unknown;
     try {
       v = JSON.parse(t);
@@ -454,6 +456,19 @@ export function Section({ title, desc, right, children }: { title?: string; desc
     </section>
   );
 }
+
+/** A link-styled button that jumps to another step. */
+export function StepLink({ step, children }: { step: string; children: ReactNode }) {
+  const { goTo } = useEditor();
+  return (
+    <button type="button" className="linklike" onClick={() => goTo(step)}>
+      {children}
+    </button>
+  );
+}
+
+export const NAME_RE = /^[a-zA-Z0-9_-]{1,64}$/;
+export const nameCheck = (v: string) => (NAME_RE.test(v ?? "") ? "" : "Use letters, digits, - or _");
 
 export function Callout({ kind, children }: { kind: "info" | "warn" | "danger"; children: ReactNode }) {
   return (
