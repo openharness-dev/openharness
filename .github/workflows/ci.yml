@@ -150,8 +150,9 @@ jobs:
       - name: go vet and test (race detector, real database)
         working-directory: services/api
         run: |
+          set -o pipefail
           go vet ./...
-          TEST_DATABASE_URL=$PG_URL go test -race -count=1 -v ./... 2>&1 | tail -30
+          TEST_DATABASE_URL=$PG_URL go test -race -count=1 -v ./... 2>&1 | tail -40
 
   docker:
     name: Docker image & exported bundles
@@ -226,28 +227,50 @@ jobs:
           for c in $(docker ps -aq); do echo "::group::$(docker inspect -f '{{.Name}}' $c)"; docker logs "$c" 2>&1 | tail -50; echo "::endgroup::"; done
 
   stack:
-    name: Full stack (compose, Phase 0 gate)
+    name: Full stack (compose, sign-up to audit log)
     runs-on: ubuntu-latest
     needs: [web, api]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Build and start migrate, api, builder and web against a throwaway Postgres
+      - name: Build and start migrate, api, builder and web against a throwaway Postgres and Mailpit
         run: docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build --wait --wait-timeout 600
-      - name: Phase 0 gate checks
+      - name: Gate checks (sign-up to audit log, end to end)
         run: |
           set -euo pipefail
-          curl -fsS localhost:3000/healthz
-          status=$(curl -fsS localhost:3000/status)
-          echo "$status" | grep -q "Operational" || { echo "::error::status page not operational"; exit 1; }
-          # Web, API and database all operational; the baseline migration is applied.
-          [ "$(echo "$status" | grep -o 'Operational' | wc -l)" -ge 3 ] || { echo "::error::a component is down"; echo "$status" | sed 's/<[^>]*>/ /g' | tr -s ' ' | head -c 600; exit 1; }
-          echo "$status" | grep -q "1 migrations" || { echo "::error::baseline migration not applied"; exit 1; }
+          B=http://localhost:3000
+          curl -fsS $B/healthz
           # The legacy builder is reachable through the Next.js front door.
-          curl -fsS localhost:3000/build | grep -q "OpenHarness Builder"
-          curl -fsS localhost:3000/api/catalog | jq -e '.public == true'
+          curl -fsS $B/build | grep -q "OpenHarness Builder"
+          curl -fsS $B/api/catalog | jq -e '.public == true'
           # Security headers: nonce CSP on Next pages.
-          curl -fsSI localhost:3000/ | grep -i "content-security-policy: .*nonce-"
+          curl -fsSI $B/ | grep -i "content-security-policy: .*nonce-"
+          # Signed out: app pages redirect to sign-in.
+          [ "$(curl -s -o /dev/null -w '%{http_code}' $B/dashboard)" = 307 ]
+          # The API rejects requests without a valid token.
+          compose="docker compose -f docker-compose.yml -f docker-compose.local.yml"
+          $compose exec -T web node -e "fetch('http://api:8080/v1/me',{headers:{Authorization:'Bearer a.b.c'}}).then(r=>{console.log('api /v1/me with a forged token:',r.status);process.exit(r.status===401?0:1)})"
+
+          # Sign up, verify by email (Mailpit), land on the dashboard.
+          email="ci-$(openssl rand -hex 4)@example.test"
+          password="ci-$(openssl rand -hex 12)"
+          curl -fsS -X POST $B/api/auth/sign-up/email -H 'content-type: application/json' -H "origin: $B" \
+            -d "{\"name\":\"CI User\",\"email\":\"$email\",\"password\":\"$password\",\"callbackURL\":\"/dashboard\"}" > /dev/null
+          [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST $B/api/auth/sign-in/email -H 'content-type: application/json' -H "origin: $B" \
+            -d "{\"email\":\"$email\",\"password\":\"$password\"}")" = 403 ] || { echo "::error::unverified sign-in was not refused"; exit 1; }
+          id=""
+          for i in $(seq 1 30); do
+            id=$(curl -fsS localhost:8025/api/v1/messages | jq -r --arg to "$email" '[.messages[] | select(.To[0].Address == $to)][0].ID // empty')
+            [ -n "$id" ] && break; sleep 1
+          done
+          [ -n "$id" ] || { echo "::error::no verification email arrived"; exit 1; }
+          link=$(curl -fsS localhost:8025/api/v1/message/$id | jq -r .Text | grep -o 'http://localhost:3000/api/auth/verify-email[^ ]*' | head -1)
+          curl -fsS -c jar -b jar -L "$link" -o dashboard.html
+          grep -q "Hi," dashboard.html || { echo "::error::dashboard did not render after verification"; head -c 800 dashboard.html; exit 1; }
+          # The audit log is served by the Go API (token from the web app,
+          # role check, row-level security) and shows the new workspace.
+          curl -fsS -b jar $B/settings/org/audit -o audit.html
+          grep -q "Created the organization" audit.html || { echo "::error::audit log missing"; sed 's/<[^>]*>/ /g' audit.html | tr -s ' ' | head -c 800; exit 1; }
       - name: Container logs
         if: always()
         run: docker compose -f docker-compose.yml -f docker-compose.local.yml logs --tail 80

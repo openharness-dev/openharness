@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -136,5 +137,90 @@ func TestRealDatabase(t *testing.T) {
 	}
 	if n, ok := db["migrations"].(float64); !ok || n < 1 {
 		t.Fatalf("expected at least one applied migration, got %v", db["migrations"])
+	}
+}
+
+// TestRealDatabaseTenancy checks the store and row-level security against a
+// migrated Postgres: one org can never read another org's audit events, and
+// the audit log cannot be written without the org set, or changed at all.
+func TestRealDatabaseTenancy(t *testing.T) {
+	dsn := os.Getenv("TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	p, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	st := pool{p}
+
+	suffix := time.Now().Format("150405.000000")
+	id := func(n int) string {
+		return fmt.Sprintf("0190b%03d-%s-7000-8000-%012d", n, "0000", time.Now().UnixNano()%1e12+int64(n))
+	}
+	userID, a, b := id(1), id(2), id(3)
+	mustExec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := p.Exec(ctx, sql, args...); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+	}
+	mustExec(`insert into users (id, name, email, email_verified) values ($1, 'T', $2, true)`, userID, "t-"+suffix+"@example.test")
+	mustExec(`insert into organizations (id, name, slug) values ($1, 'A', $2), ($3, 'B', $4)`, a, "a-"+suffix, b, "b-"+suffix)
+	mustExec(`insert into members (id, organization_id, user_id, role) values ($1, $2, $3, 'admin')`, id(4), a, userID)
+	for i, org := range []string{a, b} {
+		tx, err := p.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = tx.Exec(ctx, `select set_config('app.org_id', $1, true)`, org)
+		if _, err := tx.Exec(ctx, `insert into audit_events (id, org_id, action, resource) values ($1, $2, 'test', 'r')`, id(10+i), org); err != nil {
+			t.Fatal(err)
+		}
+		if err := tx.Commit(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if role, _ := st.RoleOf(ctx, a, userID); role != "admin" {
+		t.Fatalf("RoleOf(a) = %q", role)
+	}
+	if role, _ := st.RoleOf(ctx, b, userID); role != "" {
+		t.Fatalf("RoleOf(b) = %q, want not a member", role)
+	}
+	ms, err := st.Memberships(ctx, userID)
+	if err != nil || len(ms) != 1 || ms[0].OrgID != a {
+		t.Fatalf("Memberships = %v %v", ms, err)
+	}
+	for _, org := range []string{a, b} {
+		events, err := st.AuditEvents(ctx, org, "", 50)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(events) != 1 {
+			t.Fatalf("org %s sees %d events, want exactly its own 1", org, len(events))
+		}
+	}
+	// Without app.org_id: nothing visible, nothing insertable.
+	var n int
+	if err := p.QueryRow(ctx, `select count(*) from audit_events where org_id in ($1, $2)`, a, b).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("unscoped read saw %d rows (%v), want 0", n, err)
+	}
+	if _, err := p.Exec(ctx, `insert into audit_events (id, org_id, action, resource) values ($1, $2, 'x', 'r')`, id(30), a); err == nil {
+		t.Fatal("unscoped insert succeeded")
+	}
+	// Scoped, but append-only: updates and deletes match no rows.
+	tx, _ := p.Begin(ctx)
+	defer tx.Rollback(ctx)
+	_, _ = tx.Exec(ctx, `select set_config('app.org_id', $1, true)`, a)
+	tag, err := tx.Exec(ctx, `update audit_events set action = 'tampered' where org_id = $1`, a)
+	if err != nil || tag.RowsAffected() != 0 {
+		t.Fatalf("update affected %d rows (%v), want 0", tag.RowsAffected(), err)
+	}
+	tag, err = tx.Exec(ctx, `delete from audit_events where org_id = $1`, a)
+	if err != nil || tag.RowsAffected() != 0 {
+		t.Fatalf("delete affected %d rows (%v), want 0", tag.RowsAffected(), err)
 	}
 }

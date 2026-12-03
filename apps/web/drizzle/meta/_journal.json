@@ -8,6 +8,20 @@
       "when": 1796250956460,
       "tag": "0000_baseline",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796255024520,
+      "tag": "0001_auth_orgs_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796255025193,
+      "tag": "0002_audit_rls",
+      "breakpoints": true
     }
   ]
 }

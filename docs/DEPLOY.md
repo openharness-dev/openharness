@@ -3,11 +3,12 @@
 OpenHarness runs as one Docker Compose stack on a single Coolify server (the production plan's single-server phase). Next.js is the front door; the original Go builder keeps serving the agent builder behind it until its React port lands.
 
 ```
-Internet ─▶ Cloudflare (optional) ─▶ Coolify proxy (Traefik, HTTPS) ─▶ web :3000 (Next.js)
-                                                                       ├─ /, /status       Next.js pages (nonce CSP)
-                                                                       ├─ server code ───▶ api :8080 (Go) ───▶ Neon Postgres
+Internet ─▶ Cloudflare (optional) ─▶ Coolify proxy (Traefik, HTTPS) ─▶ web :3000 (Next.js) ──────────▶ Neon Postgres
+                                                                       ├─ landing, sign-in, dashboard, settings (nonce CSP)
+                                                                       ├─ /api/auth/*      accounts, orgs, 2FA, passkeys, JWKS
+                                                                       ├─ server code ─(5-min token)─▶ api :8080 (Go) ─▶ Neon
                                                                        └─ /build and everything else ─▶ builder :7070 (Go)
-migrate (one-shot) ─▶ applies ./apps/web/drizzle migrations before api starts
+migrate (one-shot) ─▶ applies ./apps/web/drizzle migrations before api and web start
 ```
 
 | Service | What | Port | Memory limit |
@@ -38,9 +39,32 @@ migrate (one-shot) ─▶ applies ./apps/web/drizzle migrations before api start
 
 Migrations live in `apps/web/drizzle` (generated from `apps/web/src/db/schema.ts` with `npm run db:generate`). The `migrate` service applies them on every deploy; if it fails, `api` and `web` do not start and the deploy is marked failed, leaving the previous containers running.
 
+Tenant tables (today: `audit_events`) use Postgres row-level security keyed on a per-transaction `app.org_id` setting, forced even for the table owner, so the app can connect as Neon's default owner role.
+
+## Email (SMTP)
+
+Sign-up verification, password resets and invitations are emailed, so production needs SMTP; the web app refuses to start auth without it. Any provider works (Resend, Postmark, Amazon SES, Mailgun, your own server). Set:
+
+- `SMTP_URL`: e.g. `smtps://USER:PASSWORD@smtp.example.com:465` (URL-encode special characters in the password)
+- `EMAIL_FROM`: e.g. `OpenHarness <no-reply@openharness.tech>`; the domain must be verified with the provider (SPF and DKIM records), or mail lands in spam.
+
+## Sign-in with GitHub or Google (optional)
+
+Each provider turns on when both its variables are set; the buttons appear automatically.
+
+- **GitHub:** Settings → Developer settings → OAuth Apps → New. Homepage `https://app.staging.openharness.tech`, callback `https://app.staging.openharness.tech/api/auth/callback/github`. Set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
+- **Google:** Google Cloud console → APIs & Services → Credentials → OAuth client ID (Web). Authorized redirect URI `https://app.staging.openharness.tech/api/auth/callback/google`. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+
+A GitHub or Google sign-in links to an existing account only when the provider has verified the same email address.
+
+## Bot protection (optional)
+
+With `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` set (Cloudflare dashboard → Turnstile → Add widget, domain `app.staging.openharness.tech`), sign-up, sign-in and password reset show a Cloudflare Turnstile check. Auth endpoints are rate limited either way (5 sign-in attempts a minute per IP, 5 sign-ups an hour).
+
 ## Coolify setup
 
 1. **DNS:** add an A record for each domain, pointing at the server: `app.staging.openharness.tech` (and the existing `openharness.prakhargurunani.com`).
+   Accounts live on one origin, `SITE_URL`: sign-in cookies, passkeys and API tokens are tied to it. Pages requested on any other domain attached to `web` are redirected there (308, same path), so the old domain keeps working as a redirect.
 2. **Resource:** Docker Compose build pack, `docker-compose.yml`, branch `main`. After pulling a new version of the compose file, click **Reload Compose File**.
 3. **Domains:** only on the **`web`** service, port **3000**: `https://app.staging.openharness.tech:3000` and `https://openharness.prakhargurunani.com:3000` (the port is the container port; visitors use plain HTTPS). Remove any domain still attached to the old `openharness` service.
 4. **Environment variables** (Coolify lists them after the compose file is loaded):
@@ -50,11 +74,15 @@ Migrations live in `apps/web/drizzle` (generated from `apps/web/src/db/schema.ts
    | `DATABASE_URL` | Neon pooled connection string | yes |
    | `DATABASE_URL_UNPOOLED` | Neon direct connection string | yes |
    | `SITE_URL` | `https://app.staging.openharness.tech` | no |
+   | `BETTER_AUTH_SECRET` | 32+ random bytes: `openssl rand -base64 32`. Signs sessions and encrypts the token-signing keys; changing it signs everyone out. | yes |
+   | `SMTP_URL`, `EMAIL_FROM` | see [Email](#email-smtp) | `SMTP_URL`: yes |
+   | `GITHUB_CLIENT_ID`/`_SECRET`, `GOOGLE_CLIENT_ID`/`_SECRET` | optional, see [Sign-in with GitHub or Google](#sign-in-with-github-or-google-optional) | secrets: yes |
+   | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | optional, see [Bot protection](#bot-protection-optional) | secret key: yes |
    | `OPENHARNESS_GA_ID` | your GA4 Measurement ID, or empty | no |
 
-   Enable **"Include Source Commit in Build"** so `SOURCE_COMMIT` reaches the status page.
+   The API reads `SITE_URL` too (as the expected token issuer). Enable **"Include Source Commit in Build"** so `SOURCE_COMMIT` reaches the containers.
 5. **Volume:** `openharness-data` is created from the compose file and mounted at `/data` in `builder` (Go build cache).
-6. **Deploy**, then check `https://app.staging.openharness.tech/status`: Web app, Control-plane API and Database should all read **Operational**, with `1 migrations`.
+6. **Deploy**, then open `https://app.staging.openharness.tech`, create an account, click the link in the verification email, and open **Org → Audit log**: it should list "Created the organization". That one page exercises the web app, email, the database, the Go API and its token check.
 
 Health checks come from the Dockerfiles: `web` → `/healthz`, `api` → `/healthz` (liveness; `/readyz` also checks the database), `builder` → `/healthz`.
 
@@ -64,7 +92,7 @@ Health checks come from the Dockerfiles: `web` → `/healthz`, `api` → `/healt
 docker compose -f docker-compose.yml -f docker-compose.local.yml up --build   # http://localhost:3000
 ```
 
-The local override adds a throwaway Postgres in place of Neon. CI runs exactly this and checks the status page, the builder bridge and the security headers.
+The local override adds a throwaway Postgres in place of Neon and [Mailpit](http://localhost:8025), which catches every email (verification links, invites). CI runs exactly this: it signs up, verifies through Mailpit, and loads the dashboard and the audit log, then checks the builder bridge and the security headers.
 
 Without Docker, run the three services directly:
 
@@ -73,11 +101,11 @@ go run ./cmd/openharness --addr 127.0.0.1:7070
 ```
 
 ```bash
-(cd services/api && PORT=8080 DATABASE_URL=postgres://… go run .)
+(cd services/api && PORT=8080 DATABASE_URL=postgres://… AUTH_ISSUER=http://localhost:3000 AUTH_JWKS_URL=http://127.0.0.1:3000/api/auth/jwks go run .)
 ```
 
 ```bash
-(cd apps/web && BUILDER_INTERNAL_URL=http://127.0.0.1:7070 API_INTERNAL_URL=http://127.0.0.1:8080 npm run dev)
+(cd apps/web && cp .env.example .env.local && npm run db:migrate && npm run dev)   # fill in .env.local first
 ```
 
 ### Builder service settings
@@ -119,7 +147,7 @@ Any Docker host that runs Compose works the same way (a plain VPS, Render, Railw
 
 ## Analytics
 
-Google Analytics 4 is opt-in. `OPENHARNESS_GA_ID` is passed to both `web` (landing and status pages) and `builder` (the builder at `/build`):
+Google Analytics 4 is opt-in. `OPENHARNESS_GA_ID` is passed to both `web` (the Next.js pages) and `builder` (the builder at `/build`):
 
 1. In Google Analytics, go to **Admin → Create → Property**. Then **Data streams → Web**, enter your domain, and copy the **Measurement ID** (`G-…`).
 2. In Coolify, add the environment variable `OPENHARNESS_GA_ID=G-…` to the resource and redeploy.
