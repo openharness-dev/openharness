@@ -1,0 +1,107 @@
+"use client";
+import type { ReactNode } from "react";
+import type { Spec } from "@/lib/spec.generated";
+import { Field, RadioCards, Section, useEditor } from "../fields";
+import { HOOK_EVENT_INFO } from "./hooks";
+
+/** The lifecycle of one request, with hook points and live numbers. */
+function LoopDiagram({ s }: { s: Spec }) {
+  const l = s.loop;
+  const counts: Record<string, number> = {};
+  for (const hk of s.hooks) counts[hk.event] = (counts[hk.event] ?? 0) + 1;
+  const guardIn = s.guardrails.inputRules.length + (s.guardrails.redactPII ? 1 : 0);
+  const guardOut = s.guardrails.outputRules.length + (s.guardrails.redactPII ? 1 : 0);
+  const rules = (n: number) => (n ? `${n} rule${n === 1 ? "" : "s"}` : "none");
+
+  const hook = (ev: string) => (
+    <span key={ev} className={`ld-node ld-hook${counts[ev] ? " active" : ""}`} title={HOOK_EVENT_INFO[ev]}>
+      <span className="mono">{ev}</span>
+      {counts[ev] ? <span className="ld-count">{counts[ev]}</span> : null}
+    </span>
+  );
+  const node = (label: string, sub?: string, extra = "") => (
+    <span key={label} className={`ld-node ${extra}`}>
+      <span>{label}</span>
+      {sub ? <span className="ld-sub">{sub}</span> : null}
+    </span>
+  );
+  const flow = (...items: (ReactNode | false)[]) =>
+    items
+      .filter(Boolean)
+      .flatMap((it, i) => (i ? [<span key={`a${i}`} className="ld-arrow" aria-hidden="true">→</span>, it] : [it]));
+
+  return (
+    <div className="loop-diagram" role="img" aria-label="Agent loop lifecycle diagram">
+      <div className="ld-row ld-main">
+        {flow(
+          node("request"),
+          node("input guardrails", rules(guardIn)),
+          hook("turn_start"),
+          l.strategy === "plan_execute" && node("plan", "planning call", "ld-plan"),
+          <div key="loop" className={`ld-loop${l.strategy === "single_shot" ? " single" : ""}`}>
+            <span className="ld-caption">
+              {l.strategy === "single_shot" ? "one model call" : `repeat ≤ ${l.maxSteps} steps · ≤ ${l.maxToolCalls} tool calls · ${l.timeBudgetSec}s`}
+            </span>
+            <div className="ld-row">{flow(hook("pre_step"), node("model call", s.model.model || "model", "ld-model"))}</div>
+            {l.strategy !== "single_shot" ? (
+              <div className="ld-tools">
+                <span className="ld-caption">for each tool call{s.tools.parallel ? ` (≤${s.tools.maxParallel} in parallel)` : ""}</span>
+                <div className="ld-row">
+                  {flow(hook("pre_tool"), node("permission check", `${s.permissions.defaultPolicy} by default`), node("execute"), hook("post_tool"))}
+                </div>
+              </div>
+            ) : null}
+          </div>,
+          l.selfCheck.enabled && node("self-check", `≤ ${l.selfCheck.maxRevisions} revision${l.selfCheck.maxRevisions === 1 ? "" : "s"}`, "ld-plan"),
+          node("output guardrails", rules(guardOut)),
+          hook("turn_end"),
+          node("response"),
+        )}
+      </div>
+      <div className="ld-error">
+        {hook("on_error")}
+        <span className="muted small">
+          fires on any model or tool error · on tool error: {l.onToolError} · at limits: {l.onMaxSteps}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export function LoopStep() {
+  const { spec } = useEditor();
+  const l = spec.loop;
+  return (
+    <>
+      <Section title="Lifecycle of one request" desc="Highlighted events are where hooks fire. A number shows how many hooks you have configured there.">
+        <div className="field wide">
+          <LoopDiagram s={spec} />
+        </div>
+      </Section>
+      <Section title="Strategy">
+        <RadioCards
+          path="loop.strategy"
+          label="Loop driver"
+          options={[
+            { value: "react", title: "ReAct", desc: "Think, call tools, observe, repeat until the model answers. The default for tool-using agents." },
+            { value: "plan_execute", title: "Plan, then execute", desc: "One planning call writes a numbered plan first; the ReAct loop then follows it." },
+            { value: "single_shot", title: "Single shot", desc: "One model call, no tool loop. Lowest latency; a smarter prompt proxy." },
+          ]}
+        />
+        <Field path="loop.planningPrompt" label="Planning prompt" type="textarea" rows={3} dim={l.strategy !== "plan_execute"} dimNote="Only used by plan, then execute." />
+      </Section>
+      <Section title="Limits">
+        <Field path="loop.maxSteps" label="Max steps" type="number" min={1} help="Model calls per request." />
+        <Field path="loop.maxToolCalls" label="Max tool calls" type="number" min={0} help="Across all steps in a request." />
+        <Field path="loop.timeBudgetSec" label="Time budget" type="number" suffix="sec" min={0} help="Wall clock for the whole loop." />
+        <Field path="loop.onToolError" label="On tool error" type="select" options={[["continue", "continue — show the error to the model"], ["stop", "stop — end the turn with an error"]]} />
+        <Field path="loop.onMaxSteps" label="On hitting a limit" type="select" options={[["summarize", "summarize — final answer from what it has"], ["error", "error — return an error to the client"]]} />
+      </Section>
+      <Section title="Self-check" desc="Before replying, the agent reviews its draft and may revise it.">
+        <Field path="loop.selfCheck.enabled" label="Enable self-check" type="toggle" />
+        <Field path="loop.selfCheck.maxRevisions" label="Max revisions" type="number" min={0} dim={!l.selfCheck.enabled} />
+        <Field path="loop.selfCheck.prompt" label="Review prompt" type="textarea" rows={4} dim={!l.selfCheck.enabled} help="Reply APPROVED to keep the draft, or return the corrected answer." />
+      </Section>
+    </>
+  );
+}
