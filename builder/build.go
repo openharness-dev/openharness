@@ -54,6 +54,9 @@ func findTarget(goos, goarch string) (Target, bool) {
 	return Target{}, false
 }
 
+// SupportedTarget reports whether goos/goarch is one of the offered targets.
+func SupportedTarget(goos, goarch string) bool { return validTarget(goos, goarch) }
+
 func validTarget(goos, goarch string) bool {
 	_, ok := findTarget(goos, goarch)
 	return ok

@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
-import { ENVIRONMENTS, type HarnessDetail } from "@/lib/harness-types";
+import { ENVIRONMENTS, type BuildRecord, type HarnessDetail } from "@/lib/harness-types";
 import { can, requireOrg } from "@/lib/session";
 import { LocalTime } from "@/components/local-time";
+import { BuildsPanel } from "./builds";
 import { DangerZone, DetailsForm, EnvironmentsPanel, SaveVersionForm, VersionActions } from "./controls";
 
 export const metadata: Metadata = { title: "Harness" };
@@ -13,7 +14,10 @@ export default async function HarnessPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const { org, role } = await requireOrg();
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
-  const res = await api<HarnessDetail>(`/v1/orgs/${org.id}/harnesses/${id}`);
+  const [res, builds] = await Promise.all([
+    api<HarnessDetail>(`/v1/orgs/${org.id}/harnesses/${id}`),
+    api<{ builds: BuildRecord[] }>(`/v1/orgs/${org.id}/harnesses/${id}/builds`),
+  ]);
   if (!res.ok && res.status === 404) notFound();
   if (!res.ok) {
     return (
@@ -25,6 +29,7 @@ export default async function HarnessPage({ params }: { params: Promise<{ id: st
   const h = res.data;
   const canWrite = can(role, { harness: ["write"] });
   const canProd = can(role, { deployment: ["deployProduction"] });
+  const canBuild = can(role, { harness: ["build"] });
   const latest = h.versions[0];
 
   return (
@@ -111,6 +116,13 @@ export default async function HarnessPage({ params }: { params: Promise<{ id: st
         current={h.environmentList.map((e) => ({ ...e }))}
         canWrite={canWrite}
         canProd={canProd}
+      />
+
+      <BuildsPanel
+        id={h.id}
+        versions={h.versions.map((v) => v.number)}
+        builds={builds.ok ? builds.data.builds : []}
+        canBuild={canBuild}
       />
 
       {canWrite ? (

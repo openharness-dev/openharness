@@ -29,6 +29,33 @@ export type HarnessDetail = HarnessSummary & {
   environmentList: { name: EnvName; version: number; updatedBy: string | null; updatedAt: string }[];
 };
 
+export type BuildRecord = {
+  id: string;
+  version: number;
+  os: string;
+  arch: string;
+  docker: boolean;
+  filename: string;
+  sha256: string;
+  size: number;
+  signature: string;
+  buildMs: number;
+  createdBy: string | null;
+  createdAt: string;
+};
+
+export type BuildLink = { build: BuildRecord; downloadUrl: string; signatureUrl: string; expiresAt: string; cached?: boolean };
+
+// The builder's targets (builder/build.go); it rejects anything else.
+export const BUILD_TARGETS = [
+  { value: "linux/amd64", label: "Linux x86-64" },
+  { value: "linux/arm64", label: "Linux ARM64" },
+  { value: "darwin/arm64", label: "macOS Apple silicon" },
+  { value: "darwin/amd64", label: "macOS Intel" },
+  { value: "windows/amd64", label: "Windows x64" },
+  { value: "windows/arm64", label: "Windows ARM64" },
+] as const;
+
 export type Version = VersionSummary & { spec: Record<string, unknown> };
 
 export const PRESETS = [

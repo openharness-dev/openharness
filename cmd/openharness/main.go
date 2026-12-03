@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"sync"
 	"syscall"
@@ -54,6 +55,7 @@ type app struct {
 	log      *slog.Logger
 
 	buildLimit, previewLimit, chatLimit *limiter
+	arts                                *artifacts
 }
 
 func main() {
@@ -106,8 +108,32 @@ func main() {
 		a.chatLimit = newLimiter(cfg.messagesPerHour/4, time.Hour/time.Duration(cfg.messagesPerHour))
 	}
 
+	// Signed, cached builds of saved harness versions, requested by the
+	// control-plane API over the private network (see artifacts.go).
+	dataDir := os.Getenv("OPENHARNESS_DATA_DIR")
+	if dataDir == "" {
+		base, err := os.UserCacheDir()
+		if err != nil {
+			base = os.TempDir()
+		}
+		dataDir = filepath.Join(base, "openharness")
+	}
+	arts, err := newArtifacts(dataDir, os.Getenv("OPENHARNESS_SIGNING_KEY"), os.Getenv("OPENHARNESS_INTERNAL_TOKEN"))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "signing key:", err)
+		os.Exit(1)
+	}
+	a.arts = arts
+	if arts.token == "" {
+		a.log.Warn("OPENHARNESS_INTERNAL_TOKEN not set; signed version builds are disabled")
+	}
+
 	mux := http.NewServeMux()
 	mux.Handle("/", http.FileServerFS(web.FS))
+	mux.HandleFunc("POST /internal/artifacts", arts.handleCreate)
+	mux.HandleFunc("POST /internal/artifacts/{key}/link", arts.handleLink)
+	mux.HandleFunc("GET /dl/{token}/{file}", arts.handleDownload)
+	mux.HandleFunc("GET /signing-key.pub", arts.handlePublicKey)
 	mux.HandleFunc("GET /{$}", a.index)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, map[string]any{"status": "ok"}) })
 	mux.HandleFunc("GET /api/catalog", a.catalog)
@@ -127,6 +153,20 @@ func main() {
 		a.closeAll()
 	}()
 	go a.janitor(ctx)
+	go func() {
+		t := time.NewTicker(24 * time.Hour)
+		defer t.Stop()
+		for {
+			if n := arts.prune(time.Now()); n > 0 {
+				a.log.Info("removed unused artifacts", "count", n)
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+			}
+		}
+	}()
 	if _, err := builder.GoToolchain(); err != nil {
 		a.log.Warn("binary builds will fail", "err", err.Error())
 	}
@@ -180,6 +220,7 @@ func (a *app) catalog(w http.ResponseWriter, r *http.Request) {
 		"hostTarget":   builder.HostTarget(),
 		"defaults":     spec.Default(),
 		"public":       a.cfg.public,
+		"signingKey":   a.arts.signer.PublicKey(),
 	})
 }
 
