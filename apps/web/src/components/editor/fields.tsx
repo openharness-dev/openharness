@@ -21,6 +21,8 @@ export type EditorCtx = {
   update: (fn: (draft: Spec) => void) => void;
   readOnly: boolean;
   goTo: (step: string) => void;
+  /** Problems from the Go validator; null while unknown. */
+  errors: string[] | null;
 };
 
 export const Editor = createContext<EditorCtx | null>(null);
