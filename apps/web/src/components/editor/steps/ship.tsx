@@ -1,7 +1,8 @@
 "use client";
-// Test (a live test instance and chat) and Build & download. Both talk to the
-// Go builder service, which the app proxies on the same origin: /api/catalog,
-// /api/preview, the preview's /v1/chat/completions stream, and /api/build.
+// Test (a live test instance and chat) and Build & download. Both talk to Go
+// services the app proxies on the same origin: the builder (/api/catalog,
+// /api/build) and, for test instances, the sandboxed preview service
+// (/api/preview and the preview's /v1/chat/completions stream).
 //
 // State lives in ShipProvider so a running test instance, its conversation
 // and the chosen target survive moving between steps.
@@ -175,11 +176,14 @@ export function TestStep() {
             the server only while the test instance runs. It is never saved with the harness, and server environment variables are
             never read.
           </p>
-          <p>For safety, shell commands and stdio MCP servers are disabled here, and tools cannot reach private networks. They all work in the binary you download.</p>
+          <p>
+            For safety, test instances run in an isolated sandbox: shell commands and stdio MCP servers are disabled, and tools cannot
+            reach private networks. They all work in the binary you download.
+          </p>
         </Callout>
       ) : info ? (
         <Callout kind="info">
-          The test instance runs inside the build service, so it uses that service&apos;s environment variables.{" "}
+          The test instance runs on the server that serves test instances, so it uses that server&apos;s environment variables.{" "}
           {envs.length ? (
             <>
               Make sure{" "}

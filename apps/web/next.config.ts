@@ -5,6 +5,11 @@ import type { NextConfig } from "next";
 // `/build` and every path Next.js does not handle itself fall through to it.
 // Rewrites are fixed at build time, so the default is the compose service name.
 const builder = process.env.BUILDER_INTERNAL_URL ?? "http://builder:7070";
+// Test instances run in their own sandboxed service (compose: preview). In
+// local development without Docker, one builder process serves both, so an
+// explicit BUILDER_INTERNAL_URL stands in for it.
+const preview =
+  process.env.PREVIEW_INTERNAL_URL ?? (process.env.BUILDER_INTERNAL_URL ? builder : "http://preview:7070");
 
 const securityHeaders = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
@@ -43,7 +48,11 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     return {
-      beforeFiles: [{ source: "/build", destination: `${builder}/` }],
+      beforeFiles: [
+        { source: "/build", destination: `${builder}/` },
+        { source: "/api/preview", destination: `${preview}/api/preview` },
+        { source: "/preview/:path*", destination: `${preview}/preview/:path*` },
+      ],
       afterFiles: [],
       fallback: [{ source: "/:path*", destination: `${builder}/:path*` }],
     };
