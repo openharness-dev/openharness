@@ -15,7 +15,7 @@ Build an AI agent by customizing **every component of its harness**: model, prom
 go run ./cmd/openharness
 ```
 
-Then open http://127.0.0.1:7070. The journey:
+Then open http://127.0.0.1:7070. (In the full stack, opening the builder from a saved harness, `/build?harness=<id>`, autosaves the draft to your organization.) The journey:
 
 1. Pick a preset.
 2. Walk through the 14 harness components.
@@ -80,7 +80,7 @@ On macOS, a downloaded binary may need `xattr -d com.apple.quarantine ./my-agent
 | `web/` | Builder UI: plain HTML/CSS/JS, embedded into the server binary |
 | `apps/web/` | Next.js app (app.openharness.tech): accounts (Better Auth: email, GitHub/Google, 2FA, passkeys), orgs, invites, roles, audit log; proxies `/build` to the builder. Drizzle schema and migrations |
 | `brand/` | Logos (dark and light tiles, transparent mark) and `build.py`, which generates every favicon, app icon and the link-preview mark |
-| `services/api/` | Go control-plane API (own module): verifies the web app's short-lived tokens, deny-by-default role checks, tenant data behind row-level security |
+| `services/api/` | Go control-plane API (own module): verifies the web app's short-lived tokens, deny-by-default role checks, saved harnesses (drafts, versions, environments) behind row-level security |
 
 ```bash
 go test ./...              # unit tests

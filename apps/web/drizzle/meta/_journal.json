@@ -29,6 +29,20 @@
       "when": 1796257624183,
       "tag": "0003_tenant_role",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796282577187,
+      "tag": "0004_harnesses",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796282577850,
+      "tag": "0005_harnesses_rls",
+      "breakpoints": true
     }
   ]
 }

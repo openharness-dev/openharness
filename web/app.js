@@ -321,6 +321,9 @@ function errorMessage(j, res) {
 /* ------------------------------------------------------------------------ */
 
 function save() {
+  // A saved harness (opened as /build?harness=<id>) lives in the user's
+  // account, not in this browser: send it to the server instead.
+  if (remote.id) { scheduleRemoteSave(); return; }
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       spec: state.spec, started: state.started, step: state.step,
@@ -345,6 +348,168 @@ function scheduleSave() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(save, 250);
 }
+
+/* ------------------------------------------------------------------------ */
+/* Saved harnesses (account autosave)                                        */
+/* ------------------------------------------------------------------------ */
+// /build?harness=<id> edits a harness saved in the user's organization. The
+// draft autosaves through the web app (/api/app/harnesses/<id>/draft), which
+// checks the session and role. Each save carries the revision it was based
+// on; if someone else saved in between, the server refuses (409) and the user
+// chooses to reload theirs or overwrite.
+
+const remote = {
+  id: null, name: '', revision: 0, canWrite: false,
+  status: 'idle', error: '', conflict: null,
+  lastSaved: '', timer: null, inflight: false, again: false, discard: false,
+};
+
+function remoteIdFromURL() {
+  const id = new URLSearchParams(window.location.search).get('harness') || '';
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id) ? id : null;
+}
+
+async function loadRemote(id) {
+  let res;
+  try {
+    res = await fetch(`/api/app/harnesses/${id}`, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+  } catch {
+    toast('Could not reach the server to open this harness.', 'error');
+    return false;
+  }
+  if (res.status === 401) {
+    window.location.href = '/sign-in?next=' + encodeURIComponent(window.location.pathname + window.location.search);
+    return false;
+  }
+  const j = await readJSON(res);
+  if (!res.ok || !j || !isPlainObject(j.draft)) {
+    toast('Could not open this harness: ' + errorMessage(j, res), 'error');
+    return false;
+  }
+  remote.id = id;
+  remote.name = j.name;
+  remote.revision = j.revision;
+  remote.canWrite = false; // not until the draft is loaded, so loading doesn't save
+  resumeDraft({ spec: j.draft, step: null, visited: null, showSpec: false });
+  remote.lastSaved = JSON.stringify(state.spec);
+  remote.canWrite = !!j.canWrite;
+  remote.status = remote.canWrite ? 'saved' : 'readonly';
+  renderRemote();
+  return true;
+}
+
+function scheduleRemoteSave() {
+  if (!remote.canWrite || remote.conflict) return;
+  if (JSON.stringify(state.spec) === remote.lastSaved) return;
+  remote.status = 'unsaved';
+  renderRemote();
+  clearTimeout(remote.timer);
+  remote.timer = setTimeout(() => pushRemote(false), 1200);
+}
+
+async function pushRemote(force) {
+  if (remote.inflight) { remote.again = true; return; }
+  const body = JSON.stringify(state.spec);
+  if (!force && body === remote.lastSaved) { remote.status = 'saved'; renderRemote(); return; }
+  remote.inflight = true;
+  remote.status = 'saving';
+  renderRemote();
+  try {
+    const res = await fetch(`/api/app/harnesses/${remote.id}/draft`, {
+      method: 'PUT',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ spec: state.spec, revision: remote.revision, force: !!force }),
+    });
+    const j = await readJSON(res);
+    if (res.ok && j) {
+      remote.revision = j.revision;
+      remote.lastSaved = body;
+      remote.status = 'saved';
+      remote.conflict = null;
+    } else if (res.status === 409 && j && j.error && j.error.code === 'draft_conflict') {
+      remote.conflict = j.error.current || {};
+      remote.status = 'conflict';
+    } else if (res.status === 401) {
+      remote.status = 'error';
+      remote.error = 'You were signed out. Sign in again in another tab, then retry.';
+    } else {
+      remote.status = 'error';
+      remote.error = errorMessage(j, res);
+    }
+  } catch {
+    remote.status = 'error';
+    remote.error = 'Network error';
+  } finally {
+    remote.inflight = false;
+    renderRemote();
+    if (remote.again) { remote.again = false; scheduleRemoteSave(); }
+  }
+}
+
+function renderRemote() {
+  const box = document.getElementById('remote-status');
+  const banner = document.getElementById('remote-banner');
+  if (!box || !banner) return;
+  box.hidden = !remote.id;
+  if (!remote.id) return;
+
+  // Inline: the harness name (back to its page) and a short state.
+  box.replaceChildren();
+  box.dataset.state = remote.status;
+  const link = document.createElement('a');
+  link.href = `/harnesses/${remote.id}`;
+  link.textContent = remote.name;
+  link.className = 'remote-name';
+  const text = document.createElement('span');
+  text.textContent = {
+    saved: 'Saved', saving: 'Saving…', unsaved: 'Unsaved', readonly: 'Read-only',
+    conflict: 'Not saved', error: 'Not saved',
+  }[remote.status] || '';
+  box.append(link, text);
+
+  // Below the top bar: what went wrong and what to do about it.
+  banner.replaceChildren();
+  const message = {
+    readonly: 'You can look around and test, but your role cannot save changes to this harness.',
+    conflict: `${(remote.conflict && remote.conflict.updatedBy) || 'Someone'} saved a newer draft while you were editing. Autosave is paused.`,
+    error: `Your changes are not saved: ${remote.error}`,
+  }[remote.status];
+  banner.hidden = !message;
+  if (!message) return;
+  banner.dataset.state = remote.status;
+  const p = document.createElement('span');
+  p.textContent = message;
+  banner.append(p);
+  const action = (label, fn, primary) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = primary ? 'btn btn-sm' : 'btn btn-ghost btn-sm';
+    b.textContent = label;
+    b.addEventListener('click', fn);
+    banner.append(b);
+  };
+  if (remote.status === 'conflict') {
+    action('Load their draft', () => {
+      // Discarding local edits is the point here: skip the leave-page warning.
+      remote.discard = true;
+      window.location.reload();
+    }, true);
+    action('Overwrite with mine', () => {
+      if (!window.confirm('Replace their draft with yours? Their changes are lost unless they saved a version.')) return;
+      remote.conflict = null;
+      pushRemote(true);
+    });
+  } else if (remote.status === 'error') {
+    action('Retry', () => pushRemote(false), true);
+  }
+}
+
+window.addEventListener('beforeunload', (e) => {
+  if (remote.id && !remote.discard && ['unsaved', 'saving', 'conflict', 'error'].includes(remote.status) && remote.canWrite) {
+    e.preventDefault();
+  }
+});
 
 /* ------------------------------------------------------------------------ */
 /* Change propagation                                                        */
@@ -2272,6 +2437,11 @@ async function importFile(file) {
 }
 
 function resetAll() {
+  if (remote.id) {
+    // A saved harness keeps its history in versions; "reset" means going back to it.
+    window.location.href = `/harnesses/${remote.id}`;
+    return;
+  }
   if (!window.confirm('Discard this agent and start over? Export the spec first if you want to keep it.')) return;
   clearSaved();
   resetPreviewState();
@@ -2349,6 +2519,7 @@ function wireTheme() {
 function wireTopbar() {
   wireTheme();
   document.getElementById('brand').addEventListener('click', () => {
+    if (remote.id) { window.location.href = `/harnesses/${remote.id}`; return; }
     if (!state.started) return;
     state.started = false;
     // Keep the draft marked as started so the start screen offers "Resume".
@@ -2378,6 +2549,14 @@ function wireTopbar() {
 async function init() {
   wireTopbar();
   await loadCatalog();
+  const harnessId = remoteIdFromURL();
+  if (harnessId) {
+    document.getElementById('btn-reset').textContent = 'Back to harness';
+    if (await loadRemote(harnessId)) {
+      if (!state.target) state.target = hostTargetKey();
+      return;
+    }
+  }
   const saved = loadSaved();
   if (saved && saved.spec && saved.started) {
     resumeDraft(saved);

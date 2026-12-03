@@ -84,7 +84,7 @@ func main() {
 			os.Exit(1)
 		}
 		defer p.Close()
-		s.db, s.migs, s.store = pool{p}, pool{p}, pool{p}
+		s.db, s.migs, s.store, s.harnesses = pool{p}, pool{p}, pool{p}, pool{p}
 	} else {
 		log.Warn("DATABASE_URL not set; /readyz will report not_ready")
 	}

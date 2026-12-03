@@ -25,6 +25,12 @@ const ACTIONS: Record<string, string> = {
   "invitation.accept": "Accepted an invitation:",
   "member.role": "Changed a role:",
   "member.remove": "Removed a member",
+  "harness.create": "Created harness",
+  "harness.update": "Updated a harness:",
+  "harness.delete": "Deleted harness",
+  "version.create": "Saved version",
+  "version.restore": "Restored",
+  "environment.promote": "Promoted",
 };
 
 export default async function AuditPage({ searchParams }: { searchParams: Promise<{ before?: string }> }) {
@@ -38,7 +44,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
     return (
       <div className="card section">
         <h2>Audit log</h2>
-        <p className="alert error">Couldn&apos;t load the audit log: {res.error}</p>
+        <p className="alert error">Couldn&apos;t load the audit log: {res.message}</p>
       </div>
     );
   }
@@ -46,7 +52,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   return (
     <div className="card section">
       <h2>Audit log</h2>
-      <p>Every change to members, invitations and settings. Kept for a year, even after the organization is deleted.</p>
+      <p>Every change to members, invitations, settings and harnesses. Kept for a year, even after the organization is deleted.</p>
       {events.length === 0 ? (
         <p className="empty">Nothing yet.</p>
       ) : (
