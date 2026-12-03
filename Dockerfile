@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---- build the builder ----------------------------------------------------
-FROM golang:1.26-bookworm AS build
+FROM golang:1.27-bookworm AS build
 WORKDIR /src
 COPY . .
 # -short skips the test that compiles three full binaries (slow, memory-hungry).
@@ -29,7 +29,7 @@ ENTRYPOINT ["/usr/local/bin/openharness"]
 # ---- runtime image ----------------------------------------------------------
 # The Go toolchain stays in the final image on purpose: every download is a
 # fresh cross-compile of the agent runtime with the user's spec embedded.
-FROM golang:1.26-bookworm
+FROM golang:1.27-bookworm
 
 ENV GOTOOLCHAIN=local \
     GOPROXY=off \
