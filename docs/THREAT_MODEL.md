@@ -51,7 +51,7 @@ GitHub (main) ─[5]─▶ Coolify build ─▶ images
 | I4 | XSS steals data or acts as the user | web | Nonce-based CSP with `strict-dynamic`, no inline scripts; React escaping; `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'` | Port the builder UI so it gets the same CSP (it has its own, older headers) |
 | I5 | Visitor's API key leaks | builder | Held in memory per test instance; never written or logged; HTTPS only; `Referrer-Policy` | Phase 1: encrypted vault (envelope encryption) for saved keys |
 | I6 | Account enumeration | web | Password reset answers the same whether or not the account exists; invite pages answer "not found" for both missing invites and invites addressed to someone else | Same treatment for sign-up |
-| I7 | One org reads another org's data | api, db | Postgres row-level security on tenant tables, forced for the owner role, keyed on a per-transaction `app.org_id`; the API returns 404 (not 403) to non-members; tested against a real database in CI | RLS on every new tenant table (harnesses next) |
+| I7 | One org reads another org's data | api, db | Postgres row-level security on tenant tables keyed on a per-transaction `app.org_id`; tenant transactions run as `openharness_tenant` (no login, no BYPASSRLS, minimal grants), so RLS holds even if the connecting role is a superuser or has BYPASSRLS; the API returns 404 (not 403) to non-members; tested in CI as a superuser and locally as an owner role | RLS on every new tenant table (harnesses next) |
 | D1 | Build or preview floods exhaust the server | builder | Per-IP buckets (20 builds/h, 30 previews/h, 120 messages/h), global caps, `BUILD_CONCURRENCY=1`, container CPU/memory limits | Cloudflare WAF and rate rules; job queue (River) |
 | D2 | Large or slow request bodies | api, web | API caps bodies at 1 MB and sets read/write timeouts | Edge body limits |
 | D3 | One service's crash cascades | all | Liveness checks don't depend on the DB; the product site is a separate static deployment, so it stays up when the app or database is down | — |
@@ -68,7 +68,7 @@ GitHub (main) ─[5]─▶ Coolify build ─▶ images
 
 - Secrets live only in Coolify environment variables (encrypted at rest by Coolify). They are never committed; `.env*` files are excluded from Git and from every Docker build context.
 - Images contain no secrets. The agent spec and binaries never contain secrets; agents read keys from their own environment at run time.
-- `BETTER_AUTH_SECRET` signs sessions and encrypts the token-signing private keys at rest in the `jwks` table. Rotating it signs everyone out.
+- `BETTER_AUTH_SECRET` signs sessions and encrypts the token-signing private keys at rest in the `jwks` table. Rotating it signs everyone out; clear `jwks` at the same time so new keys are generated.
 - Pooled (`DATABASE_URL`) and direct (`DATABASE_URL_UNPOOLED`) Neon strings are separate variables, so the direct one can later be limited to `migrate`.
 - Rotation: reset the Neon role password, update both variables in Coolify, redeploy. No code change is needed.
 - `npm audit --omit=dev --audit-level=high` runs in CI; Go modules are pinned by `go.sum`.

@@ -64,11 +64,17 @@ func (p pool) Memberships(ctx context.Context, userID string) ([]Membership, err
 	})
 }
 
-// inOrg runs fn in a transaction scoped to one org: row-level security on
-// tenant tables only shows (and only accepts) that org's rows.
+// inOrg runs fn in a read-only transaction scoped to one org, as the
+// openharness_tenant role: row-level security on tenant tables only shows
+// that org's rows.
 func (p pool) inOrg(ctx context.Context, orgID string, fn func(pgx.Tx) error) error {
 	return pgx.BeginTxFunc(ctx, p.Pool, pgx.TxOptions{AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `select set_config('app.org_id', $1, true)`, orgID); err != nil {
+			return err
+		}
+		// Run as the tenant role so row-level security applies even if the
+		// connection's role could bypass it (superuser or BYPASSRLS).
+		if _, err := tx.Exec(ctx, `set local role openharness_tenant`); err != nil {
 			return err
 		}
 		return fn(tx)

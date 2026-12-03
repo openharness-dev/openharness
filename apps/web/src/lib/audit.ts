@@ -32,13 +32,16 @@ type AuditInput = {
 
 /**
  * Appends an audit event. audit_events has row-level security keyed on the
- * transaction's app.org_id, so the insert sets it first; a write for another
- * org would be rejected by the database.
+ * transaction's app.org_id, so the insert sets it first and runs as the
+ * tenant role; a write for another org would be rejected by the database.
  */
 export async function recordAudit(e: AuditInput): Promise<void> {
   const info = requestInfo.getStore() ?? {};
   await db().transaction(async (tx) => {
     await tx.execute(sql`select set_config('app.org_id', ${e.orgId}, true)`);
+    // Row-level security must apply even if the connection's role could
+    // bypass it (see drizzle/0003_tenant_role.sql).
+    await tx.execute(sql`set local role openharness_tenant`);
     await tx.insert(auditEvents).values({
       id: uuidv7(),
       orgId: e.orgId,

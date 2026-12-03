@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -176,6 +177,7 @@ func TestRealDatabaseTenancy(t *testing.T) {
 			t.Fatal(err)
 		}
 		_, _ = tx.Exec(ctx, `select set_config('app.org_id', $1, true)`, org)
+		_, _ = tx.Exec(ctx, `set local role openharness_tenant`)
 		if _, err := tx.Exec(ctx, `insert into audit_events (id, org_id, action, resource) values ($1, $2, 'test', 'r')`, id(10+i), org); err != nil {
 			t.Fatal(err)
 		}
@@ -203,24 +205,54 @@ func TestRealDatabaseTenancy(t *testing.T) {
 			t.Fatalf("org %s sees %d events, want exactly its own 1", org, len(events))
 		}
 	}
-	// Without app.org_id: nothing visible, nothing insertable.
-	var n int
-	if err := p.QueryRow(ctx, `select count(*) from audit_events where org_id in ($1, $2)`, a, b).Scan(&n); err != nil || n != 0 {
-		t.Fatalf("unscoped read saw %d rows (%v), want 0", n, err)
+	// As the tenant role without app.org_id: nothing visible, nothing
+	// insertable. (Checked as that role because CI connects as a superuser,
+	// which bypasses RLS; the app always switches role, see inOrg.)
+	asTenant := func(fn func(tx pgx.Tx)) {
+		t.Helper()
+		tx, err := p.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback(ctx)
+		if _, err := tx.Exec(ctx, `set local role openharness_tenant`); err != nil {
+			t.Fatal(err)
+		}
+		fn(tx)
 	}
-	if _, err := p.Exec(ctx, `insert into audit_events (id, org_id, action, resource) values ($1, $2, 'x', 'r')`, id(30), a); err == nil {
-		t.Fatal("unscoped insert succeeded")
-	}
-	// Scoped, but append-only: updates and deletes match no rows.
-	tx, _ := p.Begin(ctx)
-	defer tx.Rollback(ctx)
-	_, _ = tx.Exec(ctx, `select set_config('app.org_id', $1, true)`, a)
-	tag, err := tx.Exec(ctx, `update audit_events set action = 'tampered' where org_id = $1`, a)
-	if err != nil || tag.RowsAffected() != 0 {
-		t.Fatalf("update affected %d rows (%v), want 0", tag.RowsAffected(), err)
-	}
-	tag, err = tx.Exec(ctx, `delete from audit_events where org_id = $1`, a)
-	if err != nil || tag.RowsAffected() != 0 {
-		t.Fatalf("delete affected %d rows (%v), want 0", tag.RowsAffected(), err)
-	}
+	asTenant(func(tx pgx.Tx) {
+		var n int
+		if err := tx.QueryRow(ctx, `select count(*) from audit_events where org_id in ($1, $2)`, a, b).Scan(&n); err != nil || n != 0 {
+			t.Fatalf("unscoped read saw %d rows (%v), want 0", n, err)
+		}
+	})
+	asTenant(func(tx pgx.Tx) {
+		if _, err := tx.Exec(ctx, `insert into audit_events (id, org_id, action, resource) values ($1, $2, 'x', 'r')`, id(30), a); err == nil {
+			t.Fatal("unscoped insert succeeded")
+		}
+	})
+	// Scoped to org a: other orgs' rows stay invisible, and the log is
+	// append-only (no update or delete privilege, and no policy for them).
+	asTenant(func(tx pgx.Tx) {
+		_, _ = tx.Exec(ctx, `select set_config('app.org_id', $1, true)`, a)
+		var n int
+		if err := tx.QueryRow(ctx, `select count(*) from audit_events where org_id = $1`, b).Scan(&n); err != nil || n != 0 {
+			t.Fatalf("org a read %d of org b's rows (%v), want 0", n, err)
+		}
+		if _, err := tx.Exec(ctx, `insert into audit_events (id, org_id, action, resource) values ($1, $2, 'x', 'r')`, id(31), b); err == nil {
+			t.Fatal("org a inserted a row for org b")
+		}
+	})
+	asTenant(func(tx pgx.Tx) {
+		_, _ = tx.Exec(ctx, `select set_config('app.org_id', $1, true)`, a)
+		if _, err := tx.Exec(ctx, `update audit_events set action = 'tampered' where org_id = $1`, a); err == nil {
+			t.Fatal("update succeeded")
+		}
+	})
+	asTenant(func(tx pgx.Tx) {
+		_, _ = tx.Exec(ctx, `select set_config('app.org_id', $1, true)`, a)
+		if _, err := tx.Exec(ctx, `delete from audit_events where org_id = $1`, a); err == nil {
+			t.Fatal("delete succeeded")
+		}
+	})
 }

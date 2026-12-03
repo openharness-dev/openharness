@@ -41,7 +41,7 @@ migrate (one-shot) ─▶ applies ./apps/web/drizzle migrations before api and w
 
 Migrations live in `apps/web/drizzle` (generated from `apps/web/src/db/schema.ts` with `npm run db:generate`). The `migrate` service applies them on every deploy; if it fails, `api` and `web` do not start and the deploy is marked failed, leaving the previous containers running.
 
-Tenant tables (today: `audit_events`) use Postgres row-level security keyed on a per-transaction `app.org_id` setting, forced even for the table owner, so the app can connect as Neon's default owner role.
+Tenant tables (today: `audit_events`) use Postgres row-level security keyed on a per-transaction `app.org_id` setting. Tenant transactions also switch to `openharness_tenant`, a role created by migration 0003 that cannot log in or bypass row-level security, so isolation holds even though the app connects as Neon's owner role. That migration needs the connecting role to have `CREATEROLE`, which Neon's default owner role has.
 
 ## Email (SMTP)
 
@@ -76,7 +76,7 @@ With `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` set (Cloudflare dashboard �
    | `DATABASE_URL` | Neon pooled connection string | yes |
    | `DATABASE_URL_UNPOOLED` | Neon direct connection string | yes |
    | `SITE_URL` | `https://app.openharness.tech` | no |
-   | `BETTER_AUTH_SECRET` | 32+ random bytes: `openssl rand -base64 32`. Signs sessions and encrypts the token-signing keys; changing it signs everyone out. | yes |
+   | `BETTER_AUTH_SECRET` | 32+ random bytes: `openssl rand -base64 32`. Signs sessions and encrypts the token-signing keys. Changing it signs everyone out, and you must also run `delete from jwks;` so new signing keys are made with the new secret. | yes |
    | `SMTP_URL`, `EMAIL_FROM` | see [Email](#email-smtp) | `SMTP_URL`: yes |
    | `GITHUB_CLIENT_ID`/`_SECRET`, `GOOGLE_CLIENT_ID`/`_SECRET` | optional, see [Sign-in with GitHub or Google](#sign-in-with-github-or-google-optional) | secrets: yes |
    | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | optional, see [Bot protection](#bot-protection-optional) | secret key: yes |
