@@ -1,7 +1,9 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"regexp"
 	"time"
@@ -36,6 +38,9 @@ func (s *Server) buildVersion(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "bad_request", "os and arch are required")
 		return
 	}
+	if !s.downloadAllowed(w, r, orgID, id) {
+		return
+	}
 	// A first build for a target can outlast the server's default write timeout.
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(7 * time.Minute))
 
@@ -44,7 +49,73 @@ func (s *Server) buildVersion(w http.ResponseWriter, r *http.Request) {
 		s.storeError(w, r, "get version", err)
 		return
 	}
-	art, err := s.builds.Build(r.Context(), v.Spec, body.OS, body.Arch, body.Docker)
+	s.finishBuild(w, r, orgID, id, n, v.Spec, body.OS, body.Arch, body.Docker)
+}
+
+// buildDraft builds the current draft (the editor's Build step): signed,
+// recorded and counted like a version build.
+func (s *Server) buildDraft(w http.ResponseWriter, r *http.Request) {
+	if s.builds == nil {
+		writeError(w, http.StatusServiceUnavailable, "unavailable", "builds are not configured")
+		return
+	}
+	orgID, id, ok := s.harnessAccess(w, r, HarnessBuild)
+	if !ok {
+		return
+	}
+	var body struct {
+		OS     string `json:"os"`
+		Arch   string `json:"arch"`
+		Docker bool   `json:"docker"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	if !goTarget.MatchString(body.OS) || !goTarget.MatchString(body.Arch) {
+		writeError(w, http.StatusBadRequest, "bad_request", "os and arch are required")
+		return
+	}
+	if !s.downloadAllowed(w, r, orgID, id) {
+		return
+	}
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(7 * time.Minute))
+	h, err := s.harnesses.GetHarness(r.Context(), orgID, id)
+	if err != nil {
+		s.storeError(w, r, "get harness", err)
+		return
+	}
+	s.finishBuild(w, r, orgID, id, 0, h.Draft, body.OS, body.Arch, body.Docker)
+}
+
+// downloadAllowed enforces the download quota: binaries for at most
+// s.downloadLimit harnesses per org (0 = unlimited). More builds of a
+// harness that already has one are always allowed.
+func (s *Server) downloadAllowed(w http.ResponseWriter, r *http.Request, orgID, harnessID string) bool {
+	if s.downloadLimit <= 0 {
+		return true
+	}
+	n, err := s.harnesses.OtherDownloadedHarnesses(r.Context(), orgID, harnessID)
+	if err != nil {
+		s.storeError(w, r, "count downloads", err)
+		return false
+	}
+	if n >= s.downloadLimit {
+		noun := "harness"
+		if s.downloadLimit != 1 {
+			noun = "harnesses"
+		}
+		writeJSON(w, http.StatusForbidden, map[string]any{"error": map[string]any{
+			"code":    "download_limit",
+			"message": fmt.Sprintf("Your plan includes binary downloads for %d %s, and this organization already downloads another. Build that harness, or delete it to free its place.", s.downloadLimit, noun),
+			"limit":   s.downloadLimit,
+		}})
+		return false
+	}
+	return true
+}
+
+func (s *Server) finishBuild(w http.ResponseWriter, r *http.Request, orgID, id string, n int, spec json.RawMessage, goos, goarch string, docker bool) {
+	art, err := s.builds.Build(r.Context(), spec, goos, goarch, docker)
 	var bad badRequest
 	switch {
 	case errors.As(err, &bad):
@@ -54,7 +125,7 @@ func (s *Server) buildVersion(w http.ResponseWriter, r *http.Request) {
 		s.storeError(w, r, "build version", err)
 		return
 	}
-	rec, err := s.harnesses.RecordBuild(r.Context(), orgID, id, actor(r), n, body.OS, body.Arch, body.Docker, art)
+	rec, err := s.harnesses.RecordBuild(r.Context(), orgID, id, actor(r), n, goos, goarch, docker, art)
 	if err != nil {
 		s.storeError(w, r, "record build", err)
 		return

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -39,6 +40,15 @@ func (p pool) AppliedMigrations(ctx context.Context) (int, error) {
 func env(key, def string) string {
 	if v := os.Getenv(key); v != "" {
 		return v
+	}
+	return def
+}
+
+func envInt(key string, def int) int {
+	if v := os.Getenv(key); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+			return n
+		}
 	}
 	return def
 }
@@ -78,7 +88,7 @@ func main() {
 	defer stop()
 
 	s := &Server{log: log, started: time.Now(), version: version, commit: commit,
-		cloud: newAWSVerifier(), runDomain: env("RUN_DOMAIN", "run.openharness.tech"), workerToken: os.Getenv("WORKER_INTERNAL_TOKEN")}
+		cloud: newAWSVerifier(), runDomain: env("RUN_DOMAIN", "run.openharness.tech"), workerToken: os.Getenv("WORKER_INTERNAL_TOKEN"), downloadLimit: envInt("MAX_DOWNLOADABLE_HARNESSES", 1)}
 	if dsn := os.Getenv("DATABASE_URL"); dsn != "" {
 		cfg, err := pgxpool.ParseConfig(dsn)
 		if err != nil {

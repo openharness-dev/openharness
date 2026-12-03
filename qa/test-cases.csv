@@ -361,6 +361,12 @@ CLD-12,Cloud connections and deployments (web app),Failure and retry,P1,Negative
 2. Fix it, press Retry.",Failed with step 'provision' and AWS's message; Retry continues and ends active.,,,,,
 CLD-13,Cloud connections and deployments (web app),Remove,P0,Functional,S,An active deployment.,"1. Remove it (type the name).
 2. Check AWS and DNS.",Status destroyed; every tagged resource and both secrets gone; DNS record deleted; heartbeats with its token get 401.,,,,,
+CLD-14,Cloud connections and deployments (web app),Several AWS accounts,P1,Functional,S,Two AWS accounts (or two connections to one).,"1. Connect both.
+2. Deploy staging to the first and production to the second.","Both verified; each deployment shows its own connection, account and region.",,,,,
+CLD-15,Cloud connections and deployments (web app),Download quota,P0,Functional,S,MAX_DOWNLOADABLE_HARNESSES=1 (default); an org with no builds yet.,"1. Build harness A (editor Build step or a version).
+2. Build A again for another platform.
+3. Build harness B.
+4. Delete A; build B.","A builds and downloads (twice). B: 'Your plan includes binary downloads for 1 harness…'. After deleting A, B builds.",,,,,
 CLD-08,Cloud connections and deployments (web app),Public OIDC documents,P0,Functional,S,,"1. `curl <site>/oidc/.well-known/openid-configuration`
 2. `curl <site>/oidc/jwks`","issuer is <site>/oidc, ES256 only; JWKS has one P-256 key. Both public, no login.",,,,,
 PLAY-01,Test playground (builder),Start a test instance,P0,Functional,L,,1. Open Test → Start test instance.,Status 'Test instance running at /preview/<id>/v1'; chat box focused.,,,,,

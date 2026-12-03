@@ -580,6 +580,11 @@ tc("CLD-12", "Failure and retry", "P1", "Negative", "S", "",
    "Failed with step 'provision' and AWS's message; Retry continues and ends active.")
 tc("CLD-13", "Remove", "P0", "Functional", "S", "An active deployment.",
    ["Remove it (type the name).", "Check AWS and DNS."], "Status destroyed; every tagged resource and both secrets gone; DNS record deleted; heartbeats with its token get 401.")
+tc("CLD-14", "Several AWS accounts", "P1", "Functional", "S", "Two AWS accounts (or two connections to one).",
+   ["Connect both.", "Deploy staging to the first and production to the second."], "Both verified; each deployment shows its own connection, account and region.")
+tc("CLD-15", "Download quota", "P0", "Functional", "S", "MAX_DOWNLOADABLE_HARNESSES=1 (default); an org with no builds yet.",
+   ["Build harness A (editor Build step or a version).", "Build A again for another platform.", "Build harness B.", "Delete A; build B."],
+   "A builds and downloads (twice). B: 'Your plan includes binary downloads for 1 harness…'. After deleting A, B builds.")
 tc("CLD-08", "Public OIDC documents", "P0", "Functional", "S", "",
    ["`curl <site>/oidc/.well-known/openid-configuration`", "`curl <site>/oidc/jwks`"],
    "issuer is <site>/oidc, ES256 only; JWKS has one P-256 key. Both public, no login.")

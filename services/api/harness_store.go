@@ -105,6 +105,7 @@ type HarnessStore interface {
 	RecordBuild(ctx context.Context, orgID, harnessID string, a Actor, number int, goos, goarch string, docker bool, art Artifact) (BuildRecord, error)
 	ListBuilds(ctx context.Context, orgID, harnessID string) ([]BuildRecord, error)
 	GetBuild(ctx context.Context, orgID, harnessID, buildID string) (BuildRecord, error)
+	OtherDownloadedHarnesses(ctx context.Context, orgID, harnessID string) (int, error)
 }
 
 // newID returns a UUIDv7 (time-ordered), matching the web app's ids.
@@ -452,7 +453,7 @@ func (p pool) SetEnvironment(ctx context.Context, orgID, id string, a Actor, env
 
 type BuildRecord struct {
 	ID        string    `json:"id"`
-	Version   int       `json:"version"`
+	Version   *int      `json:"version"` // nil: a build of the draft
 	OS        string    `json:"os"`
 	Arch      string    `json:"arch"`
 	Docker    bool      `json:"docker"`
@@ -478,22 +479,28 @@ func scanBuild(row pgx.Row) (BuildRecord, error) {
 func (p pool) RecordBuild(ctx context.Context, orgID, harnessID string, a Actor, number int, goos, goarch string, docker bool, art Artifact) (BuildRecord, error) {
 	var b BuildRecord
 	err := p.inOrgTx(ctx, orgID, true, func(tx pgx.Tx) error {
-		var versionID string
-		err := tx.QueryRow(ctx, `
-			select v.id from harness_versions v join harnesses h on h.id = v.harness_id and h.deleted_at is null
-			where v.harness_id = $1 and v.number = $2`, harnessID, number).Scan(&versionID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return errNotFound
-		}
-		if err != nil {
-			return err
+		// number 0 is a build of the draft: no version row.
+		var versionID *string
+		var versionNumber *int
+		if number > 0 {
+			var vid string
+			err := tx.QueryRow(ctx, `
+				select v.id from harness_versions v join harnesses h on h.id = v.harness_id and h.deleted_at is null
+				where v.harness_id = $1 and v.number = $2`, harnessID, number).Scan(&vid)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return errNotFound
+			}
+			if err != nil {
+				return err
+			}
+			versionID, versionNumber = &vid, &number
 		}
 		id := newID()
 		if _, err := tx.Exec(ctx, `
 			insert into builds (id, org_id, harness_id, version_id, version_number, os, arch, docker,
 			                    artifact_key, filename, sha256, size, signature, build_ms, created_by)
 			values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
-			id, orgID, harnessID, versionID, number, goos, goarch, docker,
+			id, orgID, harnessID, versionID, versionNumber, goos, goarch, docker,
 			art.Key, art.Filename, art.Sha256, art.Size, art.Signature, art.BuildMs, a.UserID); err != nil {
 			return err
 		}
@@ -501,9 +508,14 @@ func (p pool) RecordBuild(ctx context.Context, orgID, harnessID string, a Actor,
 		if docker {
 			kind += " + Docker"
 		}
-		if err := audit(ctx, tx, orgID, a, "build.create", "harness:"+harnessID, fmt.Sprintf("v%d for %s (sha256 %s…)", number, kind, art.Sha256[:12])); err != nil {
+		what := fmt.Sprintf("v%d", number)
+		if number == 0 {
+			what = "draft"
+		}
+		if err := audit(ctx, tx, orgID, a, "build.create", "harness:"+harnessID, fmt.Sprintf("%s for %s (sha256 %s…)", what, kind, art.Sha256[:12])); err != nil {
 			return err
 		}
+		var err error
 		b, err = scanBuild(tx.QueryRow(ctx, `select `+buildColumns+` from builds b left join users u on u.id = b.created_by where b.id = $1`, id))
 		return err
 	})
@@ -540,4 +552,17 @@ func (p pool) GetBuild(ctx context.Context, orgID, harnessID, buildID string) (B
 		return err
 	})
 	return b, err
+}
+
+// OtherDownloadedHarnesses counts the org's other live harnesses that have
+// at least one build: the download quota (MAX_DOWNLOADABLE_HARNESSES).
+// Deleting a harness frees its place.
+func (p pool) OtherDownloadedHarnesses(ctx context.Context, orgID, harnessID string) (int, error) {
+	var n int
+	err := p.inOrgTx(ctx, orgID, false, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `select count(distinct b.harness_id) from builds b
+			join harnesses h on h.id = b.harness_id and h.deleted_at is null
+			where b.harness_id <> $1`, harnessID).Scan(&n)
+	})
+	return n, err
 }

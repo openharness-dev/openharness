@@ -301,8 +301,9 @@ export const builds = pgTable(
     id: text().primaryKey(),
     orgId: text().notNull(),
     harnessId: text().notNull(),
-    versionId: text().notNull(),
-    versionNumber: integer().notNull(),
+    // Null for a build of the draft (from the editor's Build step).
+    versionId: text(),
+    versionNumber: integer(),
     os: text().notNull(),
     arch: text().notNull(),
     docker: boolean().notNull().default(false),
@@ -317,6 +318,9 @@ export const builds = pgTable(
   },
   (t) => [
     index().on(t.harnessId, t.createdAt.desc()),
+    // Download quota: distinct harnesses with builds per org.
+    index().on(t.orgId, t.harnessId),
+    foreignKey({ columns: [t.harnessId, t.orgId], foreignColumns: [harnesses.id, harnesses.orgId] }).onDelete("cascade"),
     foreignKey({
       columns: [t.versionId, t.harnessId, t.orgId],
       foreignColumns: [harnessVersions.id, harnessVersions.harnessId, harnessVersions.orgId],

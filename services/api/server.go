@@ -33,13 +33,17 @@ type Server struct {
 	jobs        Jobs             // nil until River is set up
 	oidc        *OIDCIssuer      // nil when AUTH_ISSUER is not set
 	cloud       CloudVerifier
-	runDomain   string    // deployments get <slug>.<runDomain>
-	workerToken string    // shared with the deploy worker (WORKER_INTERNAL_TOKEN)
-	verifier    *Verifier // nil when AUTH_ISSUER is not set
-	log         *slog.Logger
-	started     time.Time
-	version     string
-	commit      string
+	runDomain   string // deployments get <slug>.<runDomain>
+	workerToken string // shared with the deploy worker (WORKER_INTERNAL_TOKEN)
+	// downloadLimit is how many harnesses an org can download binaries
+	// for (MAX_DOWNLOADABLE_HARNESSES; 0 = unlimited). One number for now;
+	// per-plan entitlements replace it with billing.
+	downloadLimit int
+	verifier      *Verifier // nil when AUTH_ISSUER is not set
+	log           *slog.Logger
+	started       time.Time
+	version       string
+	commit        string
 }
 
 func (s *Server) Handler() http.Handler {
@@ -63,6 +67,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/orgs/{orgId}/harnesses/{id}/versions/{n}/restore", h(s.restoreVersion))
 	mux.HandleFunc("PUT /v1/orgs/{orgId}/harnesses/{id}/environments/{env}", h(s.setEnvironment))
 	mux.HandleFunc("POST /v1/orgs/{orgId}/harnesses/{id}/versions/{n}/builds", h(s.buildVersion))
+	mux.HandleFunc("POST /v1/orgs/{orgId}/harnesses/{id}/draft/builds", h(s.buildDraft))
 	mux.HandleFunc("GET /v1/orgs/{orgId}/harnesses/{id}/builds", h(s.listBuilds))
 	mux.HandleFunc("POST /v1/orgs/{orgId}/harnesses/{id}/builds/{buildId}/link", h(s.buildLink))
 	d := func(f http.HandlerFunc) http.HandlerFunc { return s.requireAuth(s.requireDeploys(f)) }

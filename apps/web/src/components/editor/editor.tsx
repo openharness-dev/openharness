@@ -171,8 +171,17 @@ export function HarnessEditor({
   }, []);
 
   const ctx = useMemo(
-    () => ({ spec, update, readOnly: !harness.canWrite, goTo, catalog, errors }),
-    [spec, update, harness.canWrite, goTo, catalog, errors],
+    () => ({
+      spec,
+      update,
+      readOnly: !harness.canWrite,
+      goTo,
+      catalog,
+      errors,
+      harnessId: harness.id,
+      saved: status === "saved" || status === "readonly",
+    }),
+    [spec, update, harness.canWrite, goTo, catalog, errors, harness.id, status],
   );
 
   // ------------------------------------------------------------ errors

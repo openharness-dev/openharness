@@ -187,6 +187,30 @@ func TestRealDatabaseDeployments(t *testing.T) {
 	code, out = call("dev", "POST", base+"/harnesses/"+hid+"/deployments", dep)
 	expect(code, out, 409, "second staging deployment")
 
+	// Several cloud accounts per org, even from the same provider: production
+	// goes to a second AWS account while staging stays on the first.
+	code, out = call("owner", "POST", base+"/connections", map[string]any{"name": "Prod AWS", "accountId": "210987654321", "defaultRegion": "us-east-1"})
+	expect(code, out, 201, "second connection")
+	cid2 := out["id"].(string)
+	code, out = call("owner", "POST", base+"/connections/"+cid2+"/verify", map[string]any{"roleArn": "arn:aws:iam::210987654321:role/OpenHarnessDeployer-y"})
+	if code != 200 || out["status"] != "verified" || verifier.subject != "org:"+orgA+":connection:"+cid2 {
+		t.Fatalf("verify second connection: %d %v (subject %q)", code, out, verifier.subject)
+	}
+	code, out = call("owner", "POST", base+"/connections", map[string]any{"name": "Same account, other region", "accountId": "123456789012", "defaultRegion": "ap-south-1"})
+	expect(code, out, 201, "second connection to the same account")
+	code, out = call("owner", "POST", base+"/harnesses/"+hid+"/deployments", map[string]any{"environment": "production", "connectionId": cid2, "region": "us-east-1", "instanceType": "t3.small"})
+	expect(code, out, 201, "production to the second account")
+	prodID := out["deployment"].(map[string]any)["id"].(string)
+	if out["deployment"].(map[string]any)["connectionName"] != "Prod AWS" {
+		t.Fatalf("production deployment = %v", out)
+	}
+	code, out = call("viewer", "GET", base+"/connections", nil)
+	if n := len(out["connections"].([]any)); n != 3 {
+		t.Fatalf("connections = %d", n)
+	}
+	code, out = call("owner", "DELETE", base+"/deployments/"+prodID, nil)
+	expect(code, out, 202, "remove the production deployment")
+
 	// Reading: viewers see deployments, never key material.
 	code, out = call("viewer", "GET", base+"/deployments/"+did, nil)
 	expect(code, out, 200, "viewer reads deployment")
@@ -199,7 +223,7 @@ func TestRealDatabaseDeployments(t *testing.T) {
 	}
 	code, out = call("viewer", "GET", base+"/harnesses/"+hid+"/deployments", nil)
 	expect(code, out, 200, "list per harness")
-	if len(out["deployments"].([]any)) != 1 {
+	if len(out["deployments"].([]any)) != 2 { // staging, and production (being removed)
 		t.Fatalf("list = %v", out)
 	}
 

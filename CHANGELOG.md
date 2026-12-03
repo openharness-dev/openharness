@@ -5,6 +5,9 @@ Notable changes to OpenHarness. The format follows [Keep a Changelog](https://ke
 ## [Unreleased]
 
 ### Added
+- **Download quota:** an organization can download binaries for at most `MAX_DOWNLOADABLE_HARNESSES` harnesses (default 1). More builds of the same harness are always allowed.
+  - The editor's Build step now builds the saved draft through the API: signed, listed in the harness's build history, audited and counted.
+- **Several cloud accounts per organization**, including more than one connection to the same AWS account; each environment can deploy to a different account.
 - **Deploy worker:**
   - creates deployments in customers' AWS accounts with Pulumi: two Secrets Manager secrets, a scoped instance role, a security group, and an IMDSv2-only instance;
   - the instance runs the signed agent behind Caddy with Let's Encrypt;

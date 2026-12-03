@@ -47,6 +47,9 @@ services:
       OIDC_SIGNING_KEY: ${OIDC_SIGNING_KEY:-}
       # Shared with the deploy worker, which asks for 5-minute cloud tokens.
       WORKER_INTERNAL_TOKEN: ${WORKER_INTERNAL_TOKEN:-}
+      # How many harnesses an org can download binaries for (0 = unlimited).
+      # Builds of a harness that already has one are always allowed.
+      MAX_DOWNLOADABLE_HARNESSES: ${MAX_DOWNLOADABLE_HARNESSES:-1}
       # Deployments get https://<name>.<RUN_DOMAIN>.
       RUN_DOMAIN: ${RUN_DOMAIN:-run.openharness.tech}
     depends_on:
