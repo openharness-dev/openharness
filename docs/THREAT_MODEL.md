@@ -1,6 +1,6 @@
 # Threat model
 
-Scope: the Phase 0 stack on a single Coolify server (`web`, `api`, `builder`, `migrate`, Neon Postgres). It is reviewed again at the start of each phase. Phase 1 adds accounts and stored secrets, so the "planned" rows become blocking for that release.
+Scope: the stack on a single Coolify server (`web`, `api`, `builder`, `migrate`, Neon Postgres), as of Phase 1's first release: accounts, two-factor, passkeys, organizations, invitations, roles and the audit log. It is reviewed again at the start of each phase.
 
 ## Assets
 
@@ -9,7 +9,9 @@ Scope: the Phase 0 stack on a single Coolify server (`web`, `api`, `builder`, `m
 | Server and Coolify host | Root here means every container, every secret and the deploy pipeline |
 | Neon connection strings | Full read/write access to all platform data |
 | Visitors' model API keys (pasted into the Test step) | Their money; held in builder memory only |
-| Platform data (Phase 1+: users, orgs, saved harnesses) | Privacy and integrity of customers' agents |
+| Accounts: sessions, password hashes, TOTP secrets, passkeys | Taking over an account means taking over its orgs |
+| Platform data: users, orgs, members, audit log (later: saved harnesses) | Privacy and integrity of customers' agents |
+| `BETTER_AUTH_SECRET` and the token-signing keys | Forge sessions or API tokens for anyone |
 | Build pipeline and agent binaries | A tampered binary runs on users' machines with their keys |
 | Availability on a 2 vCPU / 4 GB box | One noisy visitor can starve everyone |
 
@@ -22,7 +24,7 @@ GitHub (main) ─[5]─▶ Coolify build ─▶ images
 ```
 
 1. **Internet → web.** Everything a visitor sends is untrusted, including headers.
-2. **web → api / builder.** Docker network only; neither service has a domain or host port.
+2. **web → api / builder.** Docker network only; neither service has a domain or host port. web calls api with a 5-minute EdDSA token per request; api verifies it against web's JWKS.
 3. **api → Neon.** TLS (`sslmode=require`); credentials from Coolify env.
 4. **builder → internet.** Visitor-chosen specs make outbound calls; this is the SSRF boundary.
 5. **Source → deploy.** Whatever lands on `main` deploys to staging.
@@ -33,22 +35,28 @@ GitHub (main) ─[5]─▶ Coolify build ─▶ images
 |---|---|---|---|---|
 | S1 | Spoofed client IP to dodge rate limits | builder | Client IP from the last `X-Forwarded-For` hop (the one Coolify's proxy appended); Next.js's proxy passes XFF through without adding to it | Rate limits move to the edge (Cloudflare) |
 | S2 | Spoofed `Host` for poisoned OG/canonical URLs | web | `SITE_URL` pins `metadataBase`; header fallback is regex-validated | — |
-| S3 | Account takeover | — | No accounts yet | Phase 1: Better Auth, Argon2id, email verification, TOTP/passkeys, session rotation |
+| S3 | Account takeover: credential stuffing, weak or breached passwords | web | Better Auth; 12-character minimum; breached passwords refused (Have I Been Pwned k-anonymity check); 5 sign-in attempts a minute per IP; optional Turnstile; TOTP two-factor with backup codes; passkeys | Owners can require 2FA for an org; Argon2id (Better Auth's default scrypt today) |
+| S4 | Stolen session cookie | web | HttpOnly, Secure (`__Secure-` prefix on HTTPS), SameSite=Lax; refreshed every 30 min, 14-day lifetime; sessions page with per-device and "everywhere else" sign-out; password change or reset revokes other sessions | `__Host-` prefix |
+| S5 | Forged or replayed API token | api | EdDSA only (no `none`/HMAC confusion), issuer, audience, expiry (≤10 min lifetime, 30 s leeway) and key id checked; role read from the database on every request, never from the token | mTLS between services (plan, at the server split) |
+| S6 | Unverified email claims an invite or an org | web | Email must be verified to sign in, create an org or accept an invite; an invite only works for a signed-in user whose verified email matches; OAuth accounts link only on provider-verified emails | — |
+| T4 | Cross-site request forgery | web | Better Auth checks Origin against `SITE_URL` on every mutating auth call; server actions check Origin; SameSite=Lax cookies; pages on other domains redirect to `SITE_URL` | — |
+| T5 | Privilege escalation inside an org | web, api | Role table enforced by Better Auth on member and invite calls, plus hooks: only owners can create, promote to, demote or remove owners; an org always keeps an owner; one deny-by-default `authorize()` in the Go API with a test over every role × action pair and a test that it matches the web table | — |
 | T1 | Tampered migration or schema drift | migrate | Migrations are committed SQL; CI fails on drift and applies them twice | Migration review in PR template |
 | T2 | Malicious change reaches staging | CI/CD | CI must pass; deploys only from `main` | Branch protection with required checks and reviews |
 | T3 | Tampered agent binary | builder | Built from embedded, pinned source with no network (`GOPROXY=off`); spec embedded at build time | Signed binaries and SBOMs (Phase 2) |
-| R1 | No record of who did what | all | Structured JSON logs with request IDs, passed web → api | Phase 1: append-only audit log table per org |
+| R1 | No record of who did what | all | Append-only `audit_events` per org (org created or renamed, invites sent, cancelled or accepted, roles changed, members removed) with actor, IP and user agent; no update or delete policy, so rows cannot be changed even by the app; kept after the org is deleted. Structured JSON logs with request IDs, passed web → api | Account-level security events (2FA changes, new devices) and CSV export |
 | I1 | Neon credentials leak | api, migrate | Only in Coolify env; never logged (migrate logs no URL; api logs driver errors server-side only and returns generic errors) | Separate least-privilege roles for migrate and api |
 | I2 | Server secrets exfiltrated by a visitor's spec | builder | Public mode: env lookups return empty; no shell or stdio MCP in previews | Previews in gVisor sandboxes |
 | I3 | SSRF to cloud metadata or internal services (`api:8080`, Coolify) | builder | Destination checked after DNS: loopback, private, link-local, CGNAT and multicast refused | Egress proxy with an allowlist |
 | I4 | XSS steals data or acts as the user | web | Nonce-based CSP with `strict-dynamic`, no inline scripts; React escaping; `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'` | Port the builder UI so it gets the same CSP (it has its own, older headers) |
 | I5 | Visitor's API key leaks | builder | Held in memory per test instance; never written or logged; HTTPS only; `Referrer-Policy` | Phase 1: encrypted vault (envelope encryption) for saved keys |
-| I6 | Status page leaks internals | web, api | Shows version, latency and migration count only; `noindex` | Behind auth once there are admins |
+| I6 | Account enumeration | web | Password reset answers the same whether or not the account exists; invite pages answer "not found" for both missing invites and invites addressed to someone else | Same treatment for sign-up |
+| I7 | One org reads another org's data | api, db | Postgres row-level security on tenant tables keyed on a per-transaction `app.org_id`; tenant transactions run as `openharness_tenant` (no login, no BYPASSRLS, minimal grants), so RLS holds even if the connecting role is a superuser or has BYPASSRLS; the API returns 404 (not 403) to non-members; tested in CI as a superuser and locally as an owner role | RLS on every new tenant table (harnesses next) |
 | D1 | Build or preview floods exhaust the server | builder | Per-IP buckets (20 builds/h, 30 previews/h, 120 messages/h), global caps, `BUILD_CONCURRENCY=1`, container CPU/memory limits | Cloudflare WAF and rate rules; job queue (River) |
 | D2 | Large or slow request bodies | api, web | API caps bodies at 1 MB and sets read/write timeouts | Edge body limits |
-| D3 | One service's crash cascades | all | Liveness checks don't depend on the DB; `/status` degrades per component | — |
+| D3 | One service's crash cascades | all | Liveness checks don't depend on the DB; the product site is a separate static deployment, so it stays up when the app or database is down | — |
 | E1 | Container escape from a preview | builder | Non-root user, in-process path confinement, resource limits | gVisor (`runsc`) for previews; Phase 4 moves them to their own server |
-| E2 | Privilege inside the database | api | Single app role today | Phase 1: Postgres RLS keyed by org, separate owner/migrate roles |
+| E2 | Privilege inside the database | api, web | RLS forced on tenant tables (see I7); auth tables are read only by the app's own code paths | Separate least-privilege roles for migrate, web and api |
 
 ## Security headers (as served)
 
@@ -60,13 +68,16 @@ GitHub (main) ─[5]─▶ Coolify build ─▶ images
 
 - Secrets live only in Coolify environment variables (encrypted at rest by Coolify). They are never committed; `.env*` files are excluded from Git and from every Docker build context.
 - Images contain no secrets. The agent spec and binaries never contain secrets; agents read keys from their own environment at run time.
+- `BETTER_AUTH_SECRET` signs sessions and encrypts the token-signing private keys at rest in the `jwks` table. Rotating it signs everyone out; clear `jwks` at the same time so new keys are generated.
 - Pooled (`DATABASE_URL`) and direct (`DATABASE_URL_UNPOOLED`) Neon strings are separate variables, so the direct one can later be limited to `migrate`.
 - Rotation: reset the Neon role password, update both variables in Coolify, redeploy. No code change is needed.
 - `npm audit --omit=dev --audit-level=high` runs in CI; Go modules are pinned by `go.sum`.
 
-## Known gaps (accepted for Phase 0)
+## Known gaps (accepted for now)
 
 - No WAF or CDN in front yet: the origin IP is public.
 - The legacy builder serves its own HTML with its own, looser headers until the React port.
-- No error tracking or tracing yet (structured logs and health checks only). Sentry and OpenTelemetry arrive with Phase 1.
+- No error tracking or tracing yet (structured logs and health checks only).
+- Rate limits are kept in the web process's memory: they reset on restart and won't be shared across instances (fine on one server; Redis when there are more).
+- Passwords are hashed with scrypt (Better Auth's default) rather than the plan's Argon2id.
 - Previews run in-process in the builder container, not in a sandbox.

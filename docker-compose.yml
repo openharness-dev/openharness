@@ -33,6 +33,10 @@ services:
     environment:
       # Neon's pooled connection string.
       DATABASE_URL: ${DATABASE_URL:-}
+      # Access tokens come from the web app: the issuer is the public site
+      # URL, and the signing keys are fetched from web over this network.
+      AUTH_ISSUER: ${SITE_URL:-}
+      AUTH_JWKS_URL: http://web:3000/api/auth/jwks
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -70,11 +74,29 @@ services:
       - "3000"
     environment:
       API_INTERNAL_URL: http://api:8080
-      # Absolute URL for link previews, e.g. https://app.staging.openharness.tech
+      # Required. The app's public URL, e.g. https://app.openharness.tech:
+      # auth callbacks, emails, passkeys and link previews all use it.
       SITE_URL: ${SITE_URL:-}
+      # Required. Neon's pooled connection string (same as api).
+      DATABASE_URL: ${DATABASE_URL:-}
+      # Required. 32+ random bytes: openssl rand -base64 32
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
+      # Required. SMTP for verification, reset and invite emails, e.g.
+      # smtps://user:pass@smtp.example.com:465
+      SMTP_URL: ${SMTP_URL:-}
+      EMAIL_FROM: ${EMAIL_FROM:-OpenHarness <no-reply@openharness.tech>}
+      # Optional sign-in providers and bot check; each turns on when set.
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       OPENHARNESS_GA_ID: ${OPENHARNESS_GA_ID:-}
       GIT_COMMIT: ${SOURCE_COMMIT:-unknown}
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       api:
         condition: service_started
       builder:

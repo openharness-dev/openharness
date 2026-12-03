@@ -1,22 +1,48 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-// Strict, per-request nonce CSP for pages Next.js renders. Paths served by
-// the legacy builder are excluded (see `config.matcher`): it sends its own
-// headers and has inline scripts that predate this policy.
+// Runs on every request except static files and /healthz (see the matcher):
+//  1. Production only: the app lives on one origin, SITE_URL
+//     (app.openharness.tech), because sign-in cookies, passkeys and API tokens
+//     are tied to it. Any other domain pointed at this service redirects
+//     there, same path. (The product site, openharness.tech, is a separate
+//     repo and deployment.)
+//  2. Pages Next.js renders get a strict per-request nonce CSP. The legacy
+//     builder's paths and the API pass through untouched: the builder sends
+//     its own headers and has inline scripts that predate this policy.
+
+const BUILDER_OR_API = /^\/(?:build|api|preview)(?:\/|$)|^\/(?:app\.js|styles\.css|apple-touch-icon\.png|icon-512\.png)$/;
+
+function toCanonicalHost(request: NextRequest): NextResponse | undefined {
+  if (process.env.NODE_ENV !== "production" || !process.env.SITE_URL) return;
+  const app = new URL(process.env.SITE_URL);
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  if (!host || host === app.host) return;
+  const { pathname, search } = request.nextUrl;
+  return NextResponse.redirect(new URL(pathname + search, app), 308);
+}
+
 export function proxy(request: NextRequest) {
+  const routed = toCanonicalHost(request);
+  if (routed) return routed;
+  if (BUILDER_OR_API.test(request.nextUrl.pathname)) return NextResponse.next();
+
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const isDev = process.env.NODE_ENV === "development";
   const ga = "https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com";
   const csp = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
-    `style-src 'self' 'nonce-${nonce}'${isDev ? " 'unsafe-inline'" : ""}`,
+    // Dev only: the Next.js dev overlay injects inline styles, and a nonce in
+    // the list would make browsers ignore 'unsafe-inline'.
+    isDev ? "style-src 'self' 'unsafe-inline'" : `style-src 'self' 'nonce-${nonce}'`,
     `img-src 'self' blob: data: ${ga}`,
     "font-src 'self'",
     `connect-src 'self' ${ga}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
+    // Cloudflare Turnstile (bot check on sign-up and sign-in) runs in a frame.
+    "frame-src https://challenges.cloudflare.com",
     "frame-ancestors 'none'",
     ...(isDev ? [] : ["upgrade-insecure-requests"]),
   ].join("; ");
@@ -24,6 +50,11 @@ export function proxy(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", csp);
+  // Auth rate limits and the audit log key on this; overwrite whatever the
+  // client sent with the last X-Forwarded-For hop (added by Coolify's proxy).
+  const ip = request.headers.get("x-forwarded-for")?.split(",").map((s) => s.trim()).filter(Boolean).at(-1);
+  if (ip) requestHeaders.set("x-client-ip", ip);
+  else requestHeaders.delete("x-client-ip");
   if (!/^[A-Za-z0-9-]{8,64}$/.test(requestHeaders.get("x-request-id") ?? "")) {
     requestHeaders.set("x-request-id", crypto.randomUUID());
   }
@@ -36,10 +67,7 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     {
-      // Everything except static assets and the legacy builder's paths
-      // (/build, /api, /preview and the files its page loads).
-      source:
-        "/((?!_next/static|_next/image|favicon.ico|apple-icon.png|og.png|robots.txt|healthz|build|api|preview|app\\.js|styles\\.css|apple-touch-icon\\.png|icon-512\\.png).*)",
+      source: "/((?!_next/static|_next/image|favicon\\.ico|apple-icon\\.png|icon\\.svg|og\\.png|healthz).*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },

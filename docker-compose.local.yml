@@ -1,4 +1,5 @@
-# Local override: a throwaway Postgres instead of Neon, and the web app on
+# Local override: a throwaway Postgres instead of Neon, Mailpit catching every
+# email (inbox at http://localhost:8025), and the web app on
 # http://localhost:3000. With no proxy in front, client IPs come from the
 # connection rather than headers.
 #   docker compose -f docker-compose.yml -f docker-compose.local.yml up --build
@@ -15,6 +16,11 @@ services:
       timeout: 3s
       retries: 30
 
+  mailpit:
+    image: axllent/mailpit:v1.33.1
+    ports:
+      - "127.0.0.1:8025:8025"
+
   migrate:
     environment:
       DATABASE_URL_UNPOOLED: postgres://openharness:openharness@db:5432/openharness
@@ -25,6 +31,7 @@ services:
   api:
     environment:
       DATABASE_URL: postgres://openharness:openharness@db:5432/openharness
+      AUTH_ISSUER: http://localhost:3000
 
   builder:
     environment:
@@ -33,3 +40,9 @@ services:
   web:
     ports:
       - "127.0.0.1:3000:3000"
+    environment:
+      SITE_URL: http://localhost:3000
+      DATABASE_URL: postgres://openharness:openharness@db:5432/openharness
+      # Local only; never reuse this value anywhere real.
+      BETTER_AUTH_SECRET: local-only-not-a-secret-0123456789abcdef
+      SMTP_URL: smtp://mailpit:1025

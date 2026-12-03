@@ -9,3 +9,6 @@ qa-data/
 # Local environment files (secrets)
 .env*
 !.env.example
+
+# Go build output
+/services/api/api
