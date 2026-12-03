@@ -10,6 +10,8 @@ The Next.js app for OpenHarness (app.openharness.tech): accounts, organizations 
 | `src/lib/permissions.ts` | Roles (owner, admin, developer, viewer, billing); mirrored in `services/api/authz.go` |
 | `src/lib/audit.ts` | Appends audit events under row-level security |
 | `src/app/(app)/harnesses/` | Saved harnesses: list, versions, environments, compare (data from the Go API) |
+| `src/components/editor/` | The harness editor (the builder, ported): field kit bound to spec paths, steps, autosave and live validation |
+| `src/lib/spec.generated.ts` | Spec types generated from the Go structs (`go run ./cmd/spectypes` in `services/api`); CI fails if stale |
 | `src/app/api/app/harnesses/` | JSON endpoints for the builder's autosave and spec downloads (session + same-origin checks) |
 | `next.config.ts` | Security headers and the rewrites to the builder |
 | `src/env.ts` | Server-only environment, validated with zod |

@@ -36,8 +36,11 @@ export default async function HarnessPage({ params }: { params: Promise<{ id: st
       {h.description ? <p className="page-sub">{h.description}</p> : <p className="page-sub" />}
 
       <div className="btn-row">
-        <a className="btn" href={`/build?harness=${h.id}`}>
-          {canWrite ? "Open in builder ↗" : "View in builder ↗"}
+        <Link className="btn" href={`/harnesses/${h.id}/edit`}>
+          {canWrite ? "Edit" : "View"}
+        </Link>
+        <a className="btn secondary" href={`/build?harness=${h.id}`}>
+          Classic builder ↗
         </a>
         <a className="btn secondary" href={`/api/app/harnesses/${h.id}/spec`}>
           Download draft spec
