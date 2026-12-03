@@ -231,3 +231,8 @@ input.code { font-family: var(--mono); letter-spacing: 0.3em; font-size: 1.2rem;
 .build-form .check { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.9rem; }
 .build-ready p { margin: 0 0 0.4rem; }
 .verify { margin: 0.25rem 0 0; padding: 0.6rem 0.75rem; overflow-x: auto; font: 0.78rem/1.6 var(--mono); background: var(--bg); border: 1px solid var(--border); white-space: pre; }
+
+/* Deployments */
+ol.steps { padding-left: 1.2rem; display: grid; gap: 0.9rem; }
+ol.steps .verify { margin: 0.5rem 0; }
+ul.events { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.4rem; }

@@ -545,6 +545,33 @@ tc("RUN-07", "Draining on shutdown", "P2", "Functional", "B", "OPENHARNESS_DRAIN
    "/readyz 503 with checks.draining; the in-flight request completes; the process exits.")
 
 # =====================================================================
+section("CLD", "Cloud connections and deployments (web app)",
+        "Full stack (Env S: staging or local compose). AWS steps need a real AWS account; the rest work without one.")
+tc("CLD-01", "Only owners and admins manage connections", "P0", "Security", "S", "Users with each role in one org.",
+   ["Open Deployments → Cloud connections as owner, admin, developer, viewer."],
+   "Owner/admin see 'Connect an AWS account'; developer and viewer see the list only.")
+tc("CLD-02", "Connect an AWS account", "P0", "Functional", "S", "A real AWS account; OIDC_SIGNING_KEY set; the site reachable from the internet.",
+   ["Add a connection with the account id.", "Download the template; create the stack (console or CLI).", "Paste the RoleArn output and Verify."],
+   "Status verified. In AWS: an OIDC provider for <site>/oidc and role OpenHarnessDeployer-<id> whose trust policy pins the connection's subject.")
+tc("CLD-03", "Wrong account or role", "P1", "Negative", "S", "",
+   ["Verify with a role ARN from another account.", "Verify with a role from another connection's stack."],
+   "Failed with a clear reason: account mismatch, or AWS AccessDenied (the subject doesn't match).")
+tc("CLD-04", "Deploy needs a version and a verified connection", "P0", "Functional", "S", "",
+   ["Harness with no environment pointers: open its Deployments panel.", "Point staging at v1; deploy with a verified connection."],
+   "First: 'Point an environment at a version first'. Then: an API key shown once, 'Deployment queued', status pending, a 'created' event.")
+tc("CLD-05", "Production deploys need owner or admin", "P0", "Security", "S", "Developer and owner accounts.",
+   ["As developer, open the Deploy form.", "As owner, open it."], "Developer's environment list has no production; owner's does.")
+tc("CLD-06", "Endpoint keys", "P0", "Security", "S", "A deployment.",
+   ["Create a key; copy it.", "Reload the page.", "Revoke it."],
+   "The full key shows once; afterwards only its prefix. Revoked keys stay listed as revoked. Each change adds an event and an audit entry.")
+tc("CLD-07", "Heartbeats and usage", "P1", "Functional", "S", "A deployed agent (2c) or a manual POST with its token.",
+   ["Send traffic to the agent; wait two minutes.", "Open the deployment."],
+   "Last heartbeat shows the runtime version and instance; Usage shows today's requests, errors, tokens and a p95 bound.")
+tc("CLD-08", "Public OIDC documents", "P0", "Functional", "S", "",
+   ["`curl <site>/oidc/.well-known/openid-configuration`", "`curl <site>/oidc/jwks`"],
+   "issuer is <site>/oidc, ES256 only; JWKS has one P-256 key. Both public, no login.")
+
+# =====================================================================
 section("PLAY", "Test playground (builder)", "Env L, fixtures running, a spec pointing at the mock (import qa-base).")
 tc("PLAY-01", "Start a test instance", "P0", "Functional", "L", "", ["Open Test → Start test instance."], "Status 'Test instance running at /preview/<id>/v1'; chat box focused.")
 tc("PLAY-02", "Chat with streaming and activity", "P0", "Functional", "L", "", ["Send '[[tool:calculator {\"expression\":\"2^10\"}]]'."],

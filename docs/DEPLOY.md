@@ -82,6 +82,8 @@ With `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` set (Cloudflare dashboard �
    | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | optional, see [Bot protection](#bot-protection-optional) | secret key: yes |
    | `OPENHARNESS_GA_ID` | your GA4 Measurement ID, or empty | no |
    | `BUILDER_INTERNAL_TOKEN` | 32+ random bytes: `openssl rand -base64 32`. The API uses it to ask the builder for signed builds of saved versions over the private network; it also keys the download links. Unset, the **Builds** panel answers "not configured". Use a different value on staging and production. | yes |
+   | `OIDC_SIGNING_KEY` | Signs the 5-minute tokens that customers' AWS accounts trust for cloud connections. Generate once per environment (see [Cloud deployments](#cloud-deployments-aws)); changing it breaks every existing connection until it is checked again. Unset: a throwaway key, so connections break on each restart. | yes |
+   | `RUN_DOMAIN` | optional: deployments get `https://<name>.<RUN_DOMAIN>`; default `run.openharness.tech` | no |
    | `PREVIEW_RUNTIME` | optional: `runsc` once gVisor is installed on the server (see [Test instances in a gVisor sandbox](#test-instances-in-a-gvisor-sandbox)); unset means `runc` | no |
    | `OPENHARNESS_SIGNING_KEY` | optional: a base64 Ed25519 seed for signing downloads. Unset, the builder makes one on first start and keeps it on the volume (see [Signed downloads](#signed-downloads)). | yes |
 
@@ -90,6 +92,30 @@ With `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` set (Cloudflare dashboard �
 6. **Deploy**, then open `https://app.openharness.tech`, create an account, click the link in the verification email, and open **Org → Audit log**: it should list "Created the organization". That one page exercises the web app, email, the database, the Go API and its token check.
 
 Health checks come from the Dockerfiles: `web` → `/healthz`, `api` → `/healthz` (liveness; `/readyz` also checks the database), `builder` and `preview` → `/healthz`.
+
+## Cloud deployments (AWS)
+
+Organizations connect their own AWS accounts and deploy a harness environment there. The deploy worker that creates the resources arrives in Phase 2c. Until then, a deployment is recorded and its job queued, but nothing is created in AWS.
+
+**How a connection works:**
+- OpenHarness runs an OIDC issuer at `SITE_URL/oidc`, with its discovery document and JWKS public through `web`.
+- Connecting an account means running our CloudFormation template there. It creates an IAM OIDC provider for that issuer and one role, `OpenHarnessDeployer-…`.
+- The role's trust policy accepts only tokens whose subject is `org:<org>:connection:<id>`, with audience `sts.amazonaws.com`.
+- Tokens are minted per job and live 5 minutes, so no AWS keys are shared or stored.
+- The role can manage only instances and security groups tagged with that connection, secrets under `openharness/<connection>/`, and instance roles under `/openharness/<connection>/`.
+- "Verify" assumes the role with a fresh token and makes one read-only EC2 call.
+
+**Before the first connection**, set `OIDC_SIGNING_KEY` in Coolify (secret). Generate a separate key for each environment:
+
+```bash
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -pkeyopt ec_param_enc:named_curve | openssl pkcs8 -topk8 -nocrypt -outform DER | base64 | tr -d '\n'
+```
+
+AWS must be able to fetch `https://app.openharness.tech/oidc/.well-known/openid-configuration` over the internet. It is served by the API through `web`; check it after deploying.
+
+**Agents report back** to `SITE_URL/api/agents/heartbeat` with a per-deployment token: counts only, never prompts or replies. The tokens are stored only as SHA-256 hashes, in a table the tenant role can't read.
+
+**Endpoints** will be `https://<name>.run.openharness.tech`. Phase 2c creates the DNS records through Cloudflare's API, so openharness.tech's DNS needs to move from Namecheap to Cloudflare before then.
 
 ## Test instances in a gVisor sandbox
 

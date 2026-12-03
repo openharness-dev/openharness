@@ -46,6 +46,9 @@ export function AppNav({
       <Link href="/harnesses" aria-current={current("/harnesses")}>
         Harnesses
       </Link>
+      <Link href="/deployments" aria-current={current("/deployments")}>
+        Deployments
+      </Link>
       <a href="/build" className="hide-sm">
         Builder
       </a>

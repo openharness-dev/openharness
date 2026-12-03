@@ -4,7 +4,22 @@
 // Auth tables follow Better Auth's model (the export names are what its
 // adapter looks up); the SQL table names are plural.
 import { sql } from "drizzle-orm";
-import { bigint, boolean, check, foreignKey, index, integer, jsonb, pgTable, text, timestamp, unique, uniqueIndex } from "drizzle-orm/pg-core";
+import {
+  bigint,
+  boolean,
+  check,
+  date,
+  foreignKey,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
 
 const createdAt = timestamp({ withTimezone: true }).notNull().defaultNow();
 const updatedAt = timestamp({ withTimezone: true })
@@ -308,3 +323,146 @@ export const builds = pgTable(
     }).onDelete("cascade"),
   ],
 );
+
+// ------------------------------------------------------------------ cloud deploys
+//
+// A connection is an org's link to a cloud account: a role in their account
+// that trusts tokens from our OIDC issuer for exactly this connection
+// (subject org:<org>:connection:<id>). No cloud keys are stored.
+export const cloudConnections = pgTable(
+  "cloud_connections",
+  {
+    id: text().primaryKey(),
+    orgId: text().notNull(),
+    provider: text().notNull().default("aws"),
+    name: text().notNull(),
+    accountId: text().notNull(),
+    defaultRegion: text().notNull(),
+    roleArn: text(),
+    status: text().notNull().default("pending"),
+    lastCheckedAt: timestamp({ withTimezone: true }),
+    lastError: text(),
+    createdBy: text(),
+    createdAt,
+    deletedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [
+    unique().on(t.id, t.orgId),
+    uniqueIndex("cloud_connections_org_name_live").on(t.orgId, sql`lower(${t.name})`).where(sql`${t.deletedAt} is null`),
+    check("cloud_connections_provider", sql`${t.provider} in ('aws')`),
+    check("cloud_connections_status", sql`${t.status} in ('pending', 'verified', 'failed')`),
+  ],
+);
+
+// A deployment runs one harness environment's version in a connected cloud
+// account. The worker drives status through the deploy state machine.
+export const deployments = pgTable(
+  "deployments",
+  {
+    id: text().primaryKey(),
+    orgId: text().notNull(),
+    harnessId: text().notNull(),
+    environment: text().notNull(),
+    versionId: text().notNull(),
+    versionNumber: integer().notNull(),
+    connectionId: text().notNull(),
+    region: text().notNull(),
+    instanceType: text().notNull(),
+    // DNS label under run.openharness.tech; unique among live deployments.
+    slug: text().notNull(),
+    status: text().notNull().default("pending"),
+    statusMessage: text().notNull().default(""),
+    endpointUrl: text(),
+    lastHeartbeatAt: timestamp({ withTimezone: true }),
+    lastHeartbeat: jsonb(),
+    createdBy: text(),
+    createdAt,
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique().on(t.id, t.orgId),
+    index().on(t.orgId, t.createdAt.desc()),
+    uniqueIndex("deployments_slug_live").on(t.slug).where(sql`${t.status} <> 'destroyed'`),
+    foreignKey({ columns: [t.harnessId, t.orgId], foreignColumns: [harnesses.id, harnesses.orgId] }),
+    foreignKey({
+      columns: [t.versionId, t.harnessId, t.orgId],
+      foreignColumns: [harnessVersions.id, harnessVersions.harnessId, harnessVersions.orgId],
+    }),
+    foreignKey({ columns: [t.connectionId, t.orgId], foreignColumns: [cloudConnections.id, cloudConnections.orgId] }),
+    check("deployments_environment", sql`${t.environment} in ('dev', 'staging', 'production')`),
+    check(
+      "deployments_status",
+      sql`${t.status} in ('pending', 'provisioning', 'active', 'failed', 'destroying', 'destroyed')`,
+    ),
+  ],
+);
+
+// Append-only timeline per deployment (created, provisioning steps, active,
+// failures, key changes, destroy).
+export const deploymentEvents = pgTable(
+  "deployment_events",
+  {
+    id: text().primaryKey(),
+    orgId: text().notNull(),
+    deploymentId: text().notNull(),
+    kind: text().notNull(),
+    message: text().notNull().default(""),
+    actorId: text(),
+    at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index().on(t.deploymentId, t.at.desc()),
+    foreignKey({ columns: [t.deploymentId, t.orgId], foreignColumns: [deployments.id, deployments.orgId] }).onDelete("cascade"),
+  ],
+);
+
+// API keys for a deployment's endpoint. Only the SHA-256 is kept; the key is
+// shown once. The deployment's secret carries the hashes (sha256:<hex>).
+export const endpointKeys = pgTable(
+  "endpoint_keys",
+  {
+    id: text().primaryKey(),
+    orgId: text().notNull(),
+    deploymentId: text().notNull(),
+    label: text().notNull(),
+    prefix: text().notNull(),
+    keyHash: text().notNull().unique(),
+    createdBy: text(),
+    createdAt,
+    revokedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [
+    index().on(t.deploymentId),
+    foreignKey({ columns: [t.deploymentId, t.orgId], foreignColumns: [deployments.id, deployments.orgId] }).onDelete("cascade"),
+  ],
+);
+
+// Heartbeat counters summed per deployment per UTC day.
+export const usageDaily = pgTable(
+  "usage_daily",
+  {
+    orgId: text().notNull(),
+    deploymentId: text().notNull(),
+    day: date().notNull(),
+    requests: bigint({ mode: "number" }).notNull().default(0),
+    errors: bigint({ mode: "number" }).notNull().default(0),
+    tokensIn: bigint({ mode: "number" }).notNull().default(0),
+    tokensOut: bigint({ mode: "number" }).notNull().default(0),
+    // Counts per latency bucket; bounds in the heartbeat (runtime/heartbeat.go).
+    latencyMs: bigint({ mode: "number" }).array().notNull().default(sql`'{}'`),
+  },
+  (t) => [
+    primaryKey({ columns: [t.deploymentId, t.day] }),
+    foreignKey({ columns: [t.deploymentId, t.orgId], foreignColumns: [deployments.id, deployments.orgId] }).onDelete("cascade"),
+  ],
+);
+
+// Maps a deployment token's hash to its deployment, so a heartbeat can be
+// placed in the right org before any tenant query runs. Not a tenant table:
+// no RLS, and the tenant role has no access. Holds no tenant data.
+export const deploymentTokens = pgTable("deployment_tokens", {
+  tokenHash: text().primaryKey(),
+  orgId: text().notNull(),
+  deploymentId: text().notNull(),
+  createdAt,
+});

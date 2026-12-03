@@ -10,7 +10,7 @@ import { NextResponse, type NextRequest } from "next/server";
 //     builder's paths and the API pass through untouched: the builder sends
 //     its own headers and has inline scripts that predate this policy.
 
-const BUILDER_OR_API = /^\/(?:build|api|preview|dl)(?:\/|$)|^\/(?:app\.js|styles\.css|apple-touch-icon\.png|icon-512\.png|signing-key\.pub)$/;
+const BUILDER_OR_API = /^\/(?:build|api|preview|dl|oidc)(?:\/|$)|^\/(?:app\.js|styles\.css|apple-touch-icon\.png|icon-512\.png|signing-key\.pub)$/;
 
 // The builder's service-to-service endpoints (the API asks it for builds with
 // a shared token). The fallback rewrite would otherwise expose them here.

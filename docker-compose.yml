@@ -41,6 +41,12 @@ services:
       # versions over this network. Unset, version builds answer 503.
       BUILDER_INTERNAL_URL: http://builder:7070
       BUILDER_INTERNAL_TOKEN: ${BUILDER_INTERNAL_TOKEN:-}
+      # Signs the 5-minute tokens customers' AWS accounts trust for cloud
+      # connections (our OIDC issuer at SITE_URL/oidc). Unset, a throwaway
+      # key is used and connections break on every restart.
+      OIDC_SIGNING_KEY: ${OIDC_SIGNING_KEY:-}
+      # Deployments get https://<name>.<RUN_DOMAIN>.
+      RUN_DOMAIN: ${RUN_DOMAIN:-run.openharness.tech}
     depends_on:
       migrate:
         condition: service_completed_successfully

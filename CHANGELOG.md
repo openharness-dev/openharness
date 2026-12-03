@@ -5,6 +5,12 @@ Notable changes to OpenHarness. The format follows [Keep a Changelog](https://ke
 ## [Unreleased]
 
 ### Added
+- **Cloud connections and deployments (control plane):**
+  - an OIDC issuer (`/oidc`, ES256) and a CloudFormation template for connecting an AWS account with no shared keys, plus verification through STS;
+  - deployments of an environment's version, with an event timeline and endpoint API keys stored hashed and shown once;
+  - deploy jobs queued in River in the same transaction;
+  - agent heartbeats summed into daily usage with p95;
+  - Deployments and Cloud connections pages, and a Deploy panel on each harness.
 - **Agent runtime, ready for deployment:**
   - `--secrets aws-sm:<ARN>|file:<path>` loads key values from AWS Secrets Manager (instance role, SigV4, no SDK) or a file, refreshed every 5 minutes;
   - endpoint keys can be stored as `sha256:` hashes;

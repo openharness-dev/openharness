@@ -281,6 +281,11 @@ jobs:
           [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST $B/internal/artifacts -H 'authorization: Bearer local-builder-token')" = 404 ]
           [ "$(curl -s -o /dev/null -w '%{http_code}' $B/dl/x.1.y/agent)" = 410 ]
           $compose exec -T web node -e "Promise.all(['nope','local-builder-token'].map(t=>fetch('http://builder:7070/internal/artifacts',{method:'POST',headers:{Authorization:'Bearer '+t},body:'{}'}).then(r=>r.status))).then(([bad,good])=>{console.log('builder /internal/artifacts:',bad,good);process.exit(bad===404&&good===400?0:1)})"
+          # Cloud connections: our OIDC issuer is public through web, and
+          # agent heartbeats need a deployment token.
+          curl -fsS $B/oidc/.well-known/openid-configuration | jq -e '.issuer == "http://localhost:3000/oidc" and .id_token_signing_alg_values_supported == ["ES256"]'
+          curl -fsS $B/oidc/jwks | jq -e '.keys[0].kty == "EC" and .keys[0].crv == "P-256"'
+          [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST $B/api/agents/heartbeat -d '{}')" = 401 ]
           # Test instances: their own service, under gVisor, reached through web.
           [ "$(docker inspect -f '{{.HostConfig.Runtime}}' "$($compose ps -q preview)")" = runsc ] || { echo "::error::preview is not running under runsc"; exit 1; }
           spec=$(curl -fsS $B/api/catalog | jq -c '{spec: .defaults}')
@@ -323,6 +328,12 @@ jobs:
           # tables, their RLS and grants are in place).
           curl -fsS -b jar $B/harnesses -o harnesses.html
           grep -q "No harnesses yet" harnesses.html || { echo "::error::harnesses page did not load"; sed 's/<[^>]*>/ /g' harnesses.html | tr -s ' ' | head -c 800; exit 1; }
+          # Deployments and connections render through the API (deploy
+          # tables, their RLS, and River's queue tables are in place).
+          curl -fsS -b jar $B/deployments -o deployments.html
+          grep -q "Nothing deployed yet" deployments.html || { echo "::error::deployments page did not load"; sed 's/<[^>]*>/ /g' deployments.html | tr -s ' ' | head -c 800; exit 1; }
+          curl -fsS -b jar $B/deployments/connections -o connections.html
+          grep -q "Connect an AWS account" connections.html || { echo "::error::connections page did not load"; sed 's/<[^>]*>/ /g' connections.html | tr -s ' ' | head -c 800; exit 1; }
       - name: Container logs
         if: always()
         run: docker compose -f docker-compose.yml -f docker-compose.local.yml logs --tail 80

@@ -29,7 +29,12 @@ type Server struct {
 	store     Store            // nil when DATABASE_URL is not set
 	harnesses HarnessStore     // nil when DATABASE_URL is not set
 	builds    BuildService     // nil when BUILDER_INTERNAL_TOKEN is not set
-	verifier  *Verifier        // nil when AUTH_ISSUER is not set
+	deploys   DeployStore      // nil when DATABASE_URL is not set
+	jobs      Jobs             // nil until River is set up
+	oidc      *OIDCIssuer      // nil when AUTH_ISSUER is not set
+	cloud     CloudVerifier
+	runDomain string    // deployments get <slug>.<runDomain>
+	verifier  *Verifier // nil when AUTH_ISSUER is not set
 	log       *slog.Logger
 	started   time.Time
 	version   string
@@ -59,6 +64,26 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/orgs/{orgId}/harnesses/{id}/versions/{n}/builds", h(s.buildVersion))
 	mux.HandleFunc("GET /v1/orgs/{orgId}/harnesses/{id}/builds", h(s.listBuilds))
 	mux.HandleFunc("POST /v1/orgs/{orgId}/harnesses/{id}/builds/{buildId}/link", h(s.buildLink))
+	d := func(f http.HandlerFunc) http.HandlerFunc { return s.requireAuth(s.requireDeploys(f)) }
+	mux.HandleFunc("GET /v1/orgs/{orgId}/connections", d(s.listConnections))
+	mux.HandleFunc("POST /v1/orgs/{orgId}/connections", d(s.createConnection))
+	mux.HandleFunc("GET /v1/orgs/{orgId}/connections/{connectionId}/template", d(s.connectionTemplate))
+	mux.HandleFunc("POST /v1/orgs/{orgId}/connections/{connectionId}/verify", d(s.verifyConnection))
+	mux.HandleFunc("DELETE /v1/orgs/{orgId}/connections/{connectionId}", d(s.deleteConnection))
+	mux.HandleFunc("GET /v1/orgs/{orgId}/deployments", d(s.listDeployments))
+	mux.HandleFunc("GET /v1/orgs/{orgId}/harnesses/{id}/deployments", d(s.listDeployments))
+	mux.HandleFunc("POST /v1/orgs/{orgId}/harnesses/{id}/deployments", d(s.createDeployment))
+	mux.HandleFunc("GET /v1/orgs/{orgId}/deployments/{deploymentId}", d(s.getDeployment))
+	mux.HandleFunc("DELETE /v1/orgs/{orgId}/deployments/{deploymentId}", d(s.destroyDeployment))
+	mux.HandleFunc("POST /v1/orgs/{orgId}/deployments/{deploymentId}/keys", d(s.createEndpointKey))
+	mux.HandleFunc("DELETE /v1/orgs/{orgId}/deployments/{deploymentId}/keys/{keyId}", d(s.revokeEndpointKey))
+	// Public: deployed agents' heartbeats (deployment token) and the OIDC
+	// documents cloud providers fetch.
+	mux.HandleFunc("POST /v1/agents/heartbeat", s.heartbeat)
+	if s.oidc != nil {
+		mux.HandleFunc("GET /oidc/.well-known/openid-configuration", s.oidc.handleDiscovery)
+		mux.HandleFunc("GET /oidc/jwks", s.oidc.handleJWKS)
+	}
 	// GET-only so a wrong method on a real route still answers 405, not 404.
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "no such route")

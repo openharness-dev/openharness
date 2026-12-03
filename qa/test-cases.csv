@@ -335,6 +335,23 @@ RUN-05,"Production runtime: secrets, readiness, heartbeats",Hashed endpoint keys
 RUN-06,"Production runtime: secrets, readiness, heartbeats",Heartbeats carry counters only,P0,Security,B,secrets.json adds OPENHARNESS_HEARTBEAT_URL=http://127.0.0.1:18099/hb and OPENHARNESS_DEPLOYMENT_TOKEN=dep-tok.,"1. Start the agent, send two chats with recognizable text.
 2. `inspect webhook`.","A POST at start and every 60 s with Bearer dep-tok: version, instanceId, uptime, requests, errors, tokens, latency buckets. No prompt or reply text anywhere.",,,,,
 RUN-07,"Production runtime: secrets, readiness, heartbeats",Draining on shutdown,P2,Functional,B,OPENHARNESS_DRAIN_SECONDS=5,"1. Start a long request, send SIGTERM, curl /readyz during the 5 s.",/readyz 503 with checks.draining; the in-flight request completes; the process exits.,,,,,
+CLD-01,Cloud connections and deployments (web app),Only owners and admins manage connections,P0,Security,S,Users with each role in one org.,"1. Open Deployments → Cloud connections as owner, admin, developer, viewer.",Owner/admin see 'Connect an AWS account'; developer and viewer see the list only.,,,,,
+CLD-02,Cloud connections and deployments (web app),Connect an AWS account,P0,Functional,S,A real AWS account; OIDC_SIGNING_KEY set; the site reachable from the internet.,"1. Add a connection with the account id.
+2. Download the template; create the stack (console or CLI).
+3. Paste the RoleArn output and Verify.",Status verified. In AWS: an OIDC provider for <site>/oidc and role OpenHarnessDeployer-<id> whose trust policy pins the connection's subject.,,,,,
+CLD-03,Cloud connections and deployments (web app),Wrong account or role,P1,Negative,S,,"1. Verify with a role ARN from another account.
+2. Verify with a role from another connection's stack.","Failed with a clear reason: account mismatch, or AWS AccessDenied (the subject doesn't match).",,,,,
+CLD-04,Cloud connections and deployments (web app),Deploy needs a version and a verified connection,P0,Functional,S,,"1. Harness with no environment pointers: open its Deployments panel.
+2. Point staging at v1; deploy with a verified connection.","First: 'Point an environment at a version first'. Then: an API key shown once, 'Deployment queued', status pending, a 'created' event.",,,,,
+CLD-05,Cloud connections and deployments (web app),Production deploys need owner or admin,P0,Security,S,Developer and owner accounts.,"1. As developer, open the Deploy form.
+2. As owner, open it.",Developer's environment list has no production; owner's does.,,,,,
+CLD-06,Cloud connections and deployments (web app),Endpoint keys,P0,Security,S,A deployment.,"1. Create a key; copy it.
+2. Reload the page.
+3. Revoke it.",The full key shows once; afterwards only its prefix. Revoked keys stay listed as revoked. Each change adds an event and an audit entry.,,,,,
+CLD-07,Cloud connections and deployments (web app),Heartbeats and usage,P1,Functional,S,A deployed agent (2c) or a manual POST with its token.,"1. Send traffic to the agent; wait two minutes.
+2. Open the deployment.","Last heartbeat shows the runtime version and instance; Usage shows today's requests, errors, tokens and a p95 bound.",,,,,
+CLD-08,Cloud connections and deployments (web app),Public OIDC documents,P0,Functional,S,,"1. `curl <site>/oidc/.well-known/openid-configuration`
+2. `curl <site>/oidc/jwks`","issuer is <site>/oidc, ES256 only; JWKS has one P-256 key. Both public, no login.",,,,,
 PLAY-01,Test playground (builder),Start a test instance,P0,Functional,L,,1. Open Test → Start test instance.,Status 'Test instance running at /preview/<id>/v1'; chat box focused.,,,,,
 PLAY-02,Test playground (builder),Chat with streaming and activity,P0,Functional,L,,"1. Send '[[tool:calculator {""expression"":""2^10""}]]'.",Agent activity panel shows the tool call (activity is always streamed in previews); answer 'TOOL_RESULT: 1024'; trace id shown.,,,,,
 PLAY-03,Test playground (builder),Markdown rendering,P2,UI,L,,1. Send '[[say:**bold** and `code`]]' and a fenced code block.,"Bold, inline code and code blocks render; HTML is escaped.",,,,,
