@@ -19,9 +19,13 @@ export default async function Dashboard() {
         You&apos;re in <strong>{org.name}</strong> as {ROLE_LABELS[role]}.
       </p>
       <div className="tiles">
+        <Link className="card tile" href="/harnesses">
+          <h3>Harnesses</h3>
+          <p>Saved agents with versions, diffs and dev, staging and production environments.</p>
+        </Link>
         <a className="card tile" href="/build">
           <h3>Open the builder ↗</h3>
-          <p>Customize every component, test it live, download the binary.</p>
+          <p>Sketch a new agent without saving it. To autosave, open it from a harness.</p>
         </a>
         <Link className="card tile" href="/settings/org">
           <h3>Members</h3>
@@ -40,13 +44,6 @@ export default async function Dashboard() {
           <h3>Security</h3>
           <p>{user.twoFactorEnabled ? "Two-factor is on." : "Turn on two-factor and add a passkey."}</p>
         </Link>
-      </div>
-      <div className="card section">
-        <h2>Coming next</h2>
-        <p>
-          Saved harnesses with versions and environments are the next part of Phase 1. Until then, the builder keeps your
-          work in this browser.
-        </p>
       </div>
     </main>
   );

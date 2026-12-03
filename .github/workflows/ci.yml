@@ -275,6 +275,10 @@ jobs:
           # role check, row-level security) and shows the new workspace.
           curl -fsS -b jar $B/settings/org/audit -o audit.html
           grep -q "Created the organization" audit.html || { echo "::error::audit log missing"; sed 's/<[^>]*>/ /g' audit.html | tr -s ' ' | head -c 800; exit 1; }
+          # Saved harnesses: the list page renders through the API (harness
+          # tables, their RLS and grants are in place).
+          curl -fsS -b jar $B/harnesses -o harnesses.html
+          grep -q "No harnesses yet" harnesses.html || { echo "::error::harnesses page did not load"; sed 's/<[^>]*>/ /g' harnesses.html | tr -s ' ' | head -c 800; exit 1; }
       - name: Container logs
         if: always()
         run: docker compose -f docker-compose.yml -f docker-compose.local.yml logs --tail 80

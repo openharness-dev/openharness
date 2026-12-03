@@ -4,7 +4,7 @@
 // Auth tables follow Better Auth's model (the export names are what its
 // adapter looks up); the SQL table names are plural.
 import { sql } from "drizzle-orm";
-import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, check, foreignKey, index, integer, jsonb, pgTable, text, timestamp, unique, uniqueIndex } from "drizzle-orm/pg-core";
 
 const createdAt = timestamp({ withTimezone: true }).notNull().defaultNow();
 const updatedAt = timestamp({ withTimezone: true })
@@ -196,4 +196,80 @@ export const auditEvents = pgTable(
     at: timestamp({ withTimezone: true }).notNull().default(sql`now()`),
   },
   (t) => [index().on(t.orgId, t.at.desc())],
+);
+
+// --------------------------------------------------------------- harnesses
+//
+// A harness is a named agent spec owned by an org. The draft is what the
+// builder edits (autosaved; draft_revision catches two people editing at
+// once). Versions are immutable snapshots; environments point at versions.
+// All three carry org_id and sit under row-level security (migration 0005).
+// References are composite (id, org_id): foreign-key checks ignore RLS, so
+// this is what stops a row in one org from pointing at another org's data.
+// The Go API (services/api) owns reads and writes.
+
+export const harnesses = pgTable(
+  "harnesses",
+  {
+    id: text().primaryKey(),
+    orgId: text().notNull(),
+    name: text().notNull(),
+    description: text().notNull().default(""),
+    draftSpec: jsonb().notNull(),
+    draftRevision: integer().notNull().default(1),
+    draftUpdatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    draftUpdatedBy: text(),
+    createdBy: text(),
+    createdAt,
+    // Soft delete; hard delete after 30 days (a later job).
+    deletedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [
+    unique().on(t.id, t.orgId),
+    index().on(t.orgId, t.draftUpdatedAt.desc()),
+    uniqueIndex("harnesses_org_name_live").on(t.orgId, sql`lower(${t.name})`).where(sql`${t.deletedAt} is null`),
+  ],
+);
+
+export const harnessVersions = pgTable(
+  "harness_versions",
+  {
+    id: text().primaryKey(),
+    orgId: text().notNull(),
+    harnessId: text().notNull(),
+    number: integer().notNull(),
+    spec: jsonb().notNull(),
+    specSha256: text().notNull(),
+    message: text().notNull().default(""),
+    createdBy: text(),
+    createdAt,
+  },
+  (t) => [
+    uniqueIndex().on(t.harnessId, t.number),
+    unique().on(t.id, t.harnessId, t.orgId),
+    foreignKey({ columns: [t.harnessId, t.orgId], foreignColumns: [harnesses.id, harnesses.orgId] }).onDelete("cascade"),
+  ],
+);
+
+export const harnessEnvironments = pgTable(
+  "harness_environments",
+  {
+    id: text().primaryKey(),
+    orgId: text().notNull(),
+    harnessId: text().notNull(),
+    name: text().notNull(),
+    versionId: text().notNull(),
+    updatedBy: text(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex().on(t.harnessId, t.name),
+    foreignKey({ columns: [t.harnessId, t.orgId], foreignColumns: [harnesses.id, harnesses.orgId] }).onDelete("cascade"),
+    // The version must belong to this same harness (and org).
+    foreignKey({
+      columns: [t.versionId, t.harnessId, t.orgId],
+      foreignColumns: [harnessVersions.id, harnessVersions.harnessId, harnessVersions.orgId],
+    }),
+    check("harness_environments_name", sql`${t.name} in ('dev', 'staging', 'production')`),
+  ],
 );

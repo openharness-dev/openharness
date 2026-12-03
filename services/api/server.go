@@ -24,14 +24,15 @@ type MigrationCounter interface {
 // Server is the OpenHarness control-plane API: health, status, and the
 // authenticated /v1 resources.
 type Server struct {
-	db       Pinger           // nil when DATABASE_URL is not set
-	migs     MigrationCounter // nil when DATABASE_URL is not set
-	store    Store            // nil when DATABASE_URL is not set
-	verifier *Verifier        // nil when AUTH_ISSUER is not set
-	log      *slog.Logger
-	started  time.Time
-	version  string
-	commit   string
+	db        Pinger           // nil when DATABASE_URL is not set
+	migs      MigrationCounter // nil when DATABASE_URL is not set
+	store     Store            // nil when DATABASE_URL is not set
+	harnesses HarnessStore     // nil when DATABASE_URL is not set
+	verifier  *Verifier        // nil when AUTH_ISSUER is not set
+	log       *slog.Logger
+	started   time.Time
+	version   string
+	commit    string
 }
 
 func (s *Server) Handler() http.Handler {
@@ -41,11 +42,33 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/status", s.status)
 	mux.HandleFunc("GET /v1/me", s.requireAuth(s.me))
 	mux.HandleFunc("GET /v1/orgs/{orgId}/audit-events", s.requireAuth(s.auditEvents))
+	h := func(f http.HandlerFunc) http.HandlerFunc { return s.requireAuth(s.requireHarnesses(f)) }
+	mux.HandleFunc("GET /v1/orgs/{orgId}/harnesses", h(s.listHarnesses))
+	mux.HandleFunc("POST /v1/orgs/{orgId}/harnesses", h(s.createHarness))
+	mux.HandleFunc("GET /v1/orgs/{orgId}/harnesses/{id}", h(s.getHarness))
+	mux.HandleFunc("PATCH /v1/orgs/{orgId}/harnesses/{id}", h(s.updateHarness))
+	mux.HandleFunc("DELETE /v1/orgs/{orgId}/harnesses/{id}", h(s.deleteHarness))
+	mux.HandleFunc("PUT /v1/orgs/{orgId}/harnesses/{id}/draft", h(s.saveDraft))
+	mux.HandleFunc("POST /v1/orgs/{orgId}/harnesses/{id}/versions", h(s.createVersion))
+	mux.HandleFunc("GET /v1/orgs/{orgId}/harnesses/{id}/versions/{n}", h(s.getVersion))
+	mux.HandleFunc("POST /v1/orgs/{orgId}/harnesses/{id}/versions/{n}/restore", h(s.restoreVersion))
+	mux.HandleFunc("PUT /v1/orgs/{orgId}/harnesses/{id}/environments/{env}", h(s.setEnvironment))
 	// GET-only so a wrong method on a real route still answers 405, not 404.
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "no such route")
 	})
 	return s.recoverer(s.requestID(s.logRequests(securityHeaders(limitBody(mux)))))
+}
+
+// requireHarnesses answers 503 when there is no database configured.
+func (s *Server) requireHarnesses(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if s.harnesses == nil {
+			writeError(w, http.StatusServiceUnavailable, "unavailable", "the database is not configured")
+			return
+		}
+		next(w, r)
+	}
 }
 
 func writeError(w http.ResponseWriter, code int, errCode, message string) {
