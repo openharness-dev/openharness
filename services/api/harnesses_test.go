@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -79,7 +80,7 @@ func TestRealDatabaseHarnesses(t *testing.T) {
 
 	k := newTestKeys(t)
 	s := &Server{log: slog.New(slog.NewTextHandler(io.Discard, nil)), started: time.Now(),
-		store: pool{p}, harnesses: pool{p}, verifier: NewVerifier(k.srv.URL, testIssuer)}
+		store: pool{p}, harnesses: pool{p}, builds: &fakeBuilds{}, verifier: NewVerifier(k.srv.URL, testIssuer)}
 	h := s.Handler()
 
 	// Two orgs; A has an owner, a developer and a viewer, B has its own owner.
@@ -218,6 +219,43 @@ func TestRealDatabaseHarnesses(t *testing.T) {
 		t.Fatalf("environments = %v", envs)
 	}
 
+	// Builds: developers build saved versions; viewers can list but not build or download.
+	vb := base + "/" + id + "/versions/2/builds"
+	code, out = call("viewer", "POST", vb, map[string]any{"os": "linux", "arch": "amd64"})
+	expect(code, out, 403, "viewer builds")
+	code, out = call("dev", "POST", vb, map[string]any{"os": "", "arch": "amd64"})
+	expect(code, out, 400, "build without os")
+	code, out = call("dev", "POST", base+"/"+id+"/versions/9/builds", map[string]any{"os": "linux", "arch": "amd64"})
+	expect(code, out, 404, "build a missing version")
+	code, out = call("dev", "POST", vb, map[string]any{"os": "linux", "arch": "arm64", "docker": true})
+	expect(code, out, 201, "build v2")
+	b := out["build"].(map[string]any)
+	if b["version"] != 2.0 || b["sha256"] != strings.Repeat("ab", 32) || b["createdBy"] != "T dev" || out["downloadUrl"] == "" {
+		t.Fatalf("build = %v", out)
+	}
+	buildID := b["id"].(string)
+	code, out = call("viewer", "GET", base+"/"+id+"/builds", nil)
+	expect(code, out, 200, "viewer lists builds")
+	if l := out["builds"].([]any); len(l) != 1 {
+		t.Fatalf("builds = %v", l)
+	}
+	code, out = call("viewer", "POST", base+"/"+id+"/builds/"+buildID+"/link", nil)
+	expect(code, out, 403, "viewer relinks")
+	code, out = call("dev", "POST", base+"/"+id+"/builds/"+buildID+"/link", nil)
+	expect(code, out, 200, "relink")
+	code, out = call("dev", "POST", base+"/"+id+"/builds/"+newID()+"/link", nil)
+	expect(code, out, 404, "relink a missing build")
+	code, out = call("bowner", "GET", "/v1/orgs/"+orgB+"/harnesses/"+id+"/builds", nil)
+	if code == 200 && len(out["builds"].([]any)) != 0 {
+		t.Fatalf("B sees A's builds: %v", out)
+	}
+	code, out = call("bowner", "POST", "/v1/orgs/"+orgB+"/harnesses/"+id+"/builds/"+buildID+"/link", nil)
+	expect(code, out, 404, "B relinks A's build")
+	fb := s.builds.(*fakeBuilds)
+	fb.gone = true
+	code, out = call("dev", "POST", base+"/"+id+"/builds/"+buildID+"/link", nil)
+	expect(code, out, 410, "relink an evicted build")
+
 	// Another org: not a member of A (404), and A's harness is invisible via B's path.
 	code, out = call("bowner", "GET", base+"/"+id, nil)
 	expect(code, out, 404, "outsider reads A's harness")
@@ -264,9 +302,27 @@ func TestRealDatabaseHarnesses(t *testing.T) {
 			t.Fatalf("audit event without client IP: %v", ev)
 		}
 	}
-	for _, a := range []string{"harness.create", "version.create", "version.restore", "environment.promote", "harness.update", "harness.delete"} {
+	for _, a := range []string{"harness.create", "version.create", "version.restore", "environment.promote", "harness.update", "harness.delete", "build.create"} {
 		if !seen[a] {
 			t.Errorf("audit log missing %s (have %v)", a, seen)
 		}
 	}
+}
+
+type fakeBuilds struct{ gone bool }
+
+func (f *fakeBuilds) Build(_ context.Context, spec json.RawMessage, goos, goarch string, docker bool) (Artifact, error) {
+	if !json.Valid(spec) {
+		return Artifact{}, errors.New("bad spec")
+	}
+	return Artifact{Key: strings.Repeat("cd", 32), Filename: "agent-" + goos + "-" + goarch + ".tar.gz", Sha256: strings.Repeat("ab", 32),
+		Size: 1234, Signature: "untrusted comment: x\n", BuildMs: 5, DownloadURL: "/dl/x/agent", SignatureURL: "/dl/x/agent.minisig",
+		ExpiresAt: time.Now().Add(10 * time.Minute)}, nil
+}
+
+func (f *fakeBuilds) Link(_ context.Context, key string) (Artifact, error) {
+	if f.gone {
+		return Artifact{}, errArtifactGone
+	}
+	return Artifact{Key: key, DownloadURL: "/dl/y/agent", SignatureURL: "/dl/y/agent.minisig", ExpiresAt: time.Now().Add(10 * time.Minute)}, nil
 }

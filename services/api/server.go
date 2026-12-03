@@ -28,6 +28,7 @@ type Server struct {
 	migs      MigrationCounter // nil when DATABASE_URL is not set
 	store     Store            // nil when DATABASE_URL is not set
 	harnesses HarnessStore     // nil when DATABASE_URL is not set
+	builds    BuildService     // nil when BUILDER_INTERNAL_TOKEN is not set
 	verifier  *Verifier        // nil when AUTH_ISSUER is not set
 	log       *slog.Logger
 	started   time.Time
@@ -55,6 +56,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/orgs/{orgId}/harnesses/{id}/versions/{n}", h(s.getVersion))
 	mux.HandleFunc("POST /v1/orgs/{orgId}/harnesses/{id}/versions/{n}/restore", h(s.restoreVersion))
 	mux.HandleFunc("PUT /v1/orgs/{orgId}/harnesses/{id}/environments/{env}", h(s.setEnvironment))
+	mux.HandleFunc("POST /v1/orgs/{orgId}/harnesses/{id}/versions/{n}/builds", h(s.buildVersion))
+	mux.HandleFunc("GET /v1/orgs/{orgId}/harnesses/{id}/builds", h(s.listBuilds))
+	mux.HandleFunc("POST /v1/orgs/{orgId}/harnesses/{id}/builds/{buildId}/link", h(s.buildLink))
 	// GET-only so a wrong method on a real route still answers 405, not 404.
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "no such route")

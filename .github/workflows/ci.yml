@@ -35,7 +35,11 @@ jobs:
       - name: go vet
         run: go vet ./...
 
+      - name: Install minisign (checks our download signatures interoperate)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq minisign
       - name: go test (race detector)
+        env:
+          OPENHARNESS_REQUIRE_MINISIGN: "1"
         run: go test -race -count=1 ./...
 
       - name: Builder UI syntax
@@ -258,6 +262,13 @@ jobs:
           # The API rejects requests without a valid token.
           compose="docker compose -f docker-compose.yml -f docker-compose.local.yml"
           $compose exec -T web node -e "fetch('http://api:8080/v1/me',{headers:{Authorization:'Bearer a.b.c'}}).then(r=>{console.log('api /v1/me with a forged token:',r.status);process.exit(r.status===401?0:1)})"
+          # Signed downloads: the public key is published, the builder's
+          # internal endpoints are refused from outside and need the token
+          # (an empty spec with the right token gets a 400, not a 404).
+          curl -fsS $B/signing-key.pub | grep -q "^untrusted comment: minisign public key"
+          [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST $B/internal/artifacts -H 'authorization: Bearer local-builder-token')" = 404 ]
+          [ "$(curl -s -o /dev/null -w '%{http_code}' $B/dl/x.1.y/agent)" = 410 ]
+          $compose exec -T web node -e "Promise.all(['nope','local-builder-token'].map(t=>fetch('http://builder:7070/internal/artifacts',{method:'POST',headers:{Authorization:'Bearer '+t},body:'{}'}).then(r=>r.status))).then(([bad,good])=>{console.log('builder /internal/artifacts:',bad,good);process.exit(bad===404&&good===400?0:1)})"
 
           # Sign up, verify by email (Mailpit), land on the dashboard.
           email="ci-$(openssl rand -hex 4)@example.test"

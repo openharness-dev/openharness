@@ -88,6 +88,13 @@ func main() {
 	} else {
 		log.Warn("DATABASE_URL not set; /readyz will report not_ready")
 	}
+	// Signed builds of saved versions come from the builder service over the
+	// private network; the token is shared with it (OPENHARNESS_INTERNAL_TOKEN there).
+	if tok := os.Getenv("BUILDER_INTERNAL_TOKEN"); tok != "" {
+		s.builds = NewBuildService(env("BUILDER_INTERNAL_URL", "http://builder:7070"), tok)
+	} else {
+		log.Warn("BUILDER_INTERNAL_TOKEN not set; version builds will answer 503")
+	}
 	// Access tokens are issued by the web app; AUTH_ISSUER is its public URL
 	// (the token's iss), and the keys come from its JWKS over the private network.
 	if issuer := os.Getenv("AUTH_ISSUER"); issuer != "" {
