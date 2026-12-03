@@ -8,8 +8,9 @@ const title = "OpenHarness: build your own AI agent";
 const description =
   "Customize every part of an AI agent's harness, then download one binary with an OpenAI-compatible API.";
 
-// Link previews need absolute URLs; the domain comes from SITE_URL or the
-// proxy's forwarded headers (validated, so a forged Host cannot inject markup).
+// Link previews need absolute URLs; the domain comes from SITE_URL or, in
+// local development, the validated request host (so a forged Host cannot
+// inject markup).
 async function siteUrl(): Promise<URL> {
   const configured = env().SITE_URL;
   if (configured) return new URL(configured);

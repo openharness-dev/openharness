@@ -54,7 +54,7 @@ GitHub (main) ─[5]─▶ Coolify build ─▶ images
 | I7 | One org reads another org's data | api, db | Postgres row-level security on tenant tables, forced for the owner role, keyed on a per-transaction `app.org_id`; the API returns 404 (not 403) to non-members; tested against a real database in CI | RLS on every new tenant table (harnesses next) |
 | D1 | Build or preview floods exhaust the server | builder | Per-IP buckets (20 builds/h, 30 previews/h, 120 messages/h), global caps, `BUILD_CONCURRENCY=1`, container CPU/memory limits | Cloudflare WAF and rate rules; job queue (River) |
 | D2 | Large or slow request bodies | api, web | API caps bodies at 1 MB and sets read/write timeouts | Edge body limits |
-| D3 | One service's crash cascades | all | Liveness checks don't depend on the DB; the landing page renders even if the database is down | — |
+| D3 | One service's crash cascades | all | Liveness checks don't depend on the DB; the product site is a separate static deployment, so it stays up when the app or database is down | — |
 | E1 | Container escape from a preview | builder | Non-root user, in-process path confinement, resource limits | gVisor (`runsc`) for previews; Phase 4 moves them to their own server |
 | E2 | Privilege inside the database | api, web | RLS forced on tenant tables (see I7); auth tables are read only by the app's own code paths | Separate least-privilege roles for migrate, web and api |
 

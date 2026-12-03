@@ -244,7 +244,9 @@ jobs:
           curl -fsS $B/build | grep -q "OpenHarness Builder"
           curl -fsS $B/api/catalog | jq -e '.public == true'
           # Security headers: nonce CSP on Next pages.
-          curl -fsSI $B/ | grep -i "content-security-policy: .*nonce-"
+          curl -fsSI $B/sign-in | grep -i "content-security-policy: .*nonce-"
+          # The app's front page is the dashboard (signed-out visitors go on to sign-in).
+          curl -sI $B/ | grep -qi "^location: .*/dashboard"
           # Signed out: app pages redirect to sign-in.
           [ "$(curl -s -o /dev/null -w '%{http_code}' $B/dashboard)" = 307 ]
           # The API rejects requests without a valid token.

@@ -74,7 +74,7 @@ services:
       - "3000"
     environment:
       API_INTERNAL_URL: http://api:8080
-      # Required. The public URL, e.g. https://app.staging.openharness.tech:
+      # Required. The app's public URL, e.g. https://app.openharness.tech:
       # auth callbacks, emails, passkeys and link previews all use it.
       SITE_URL: ${SITE_URL:-}
       # Required. Neon's pooled connection string (same as api).

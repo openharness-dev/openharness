@@ -7,6 +7,7 @@ Build an AI agent by customizing **every component of its harness**: model, prom
 - Research behind the design: [docs/RESEARCH.md](docs/RESEARCH.md)
 - Public deployment (Coolify / Docker): [docs/DEPLOY.md](docs/DEPLOY.md)
 - Threat model: [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)
+- Product site (openharness.tech): [openharness-dev/openharness.tech](https://github.com/openharness-dev/openharness.tech)
 
 ## Run the builder locally
 
@@ -77,8 +78,8 @@ On macOS, a downloaded binary may need `xattr -d com.apple.quarantine ./my-agent
 | `builder/` | Cross-compiles a spec into a binary from the embedded runtime source |
 | `cmd/openharness/` | The builder web server (local and public mode) |
 | `web/` | Builder UI: plain HTML/CSS/JS, embedded into the server binary |
-| `apps/web/` | Next.js app: landing, accounts (Better Auth: email, GitHub/Google, 2FA, passkeys), orgs, invites, roles, audit log; proxies `/build` to the builder. Drizzle schema and migrations |
-| `brand/` | Logos (dark and light) and `build.py`, which generates every favicon, app icon and the link-preview mark from them |
+| `apps/web/` | Next.js app (app.openharness.tech): accounts (Better Auth: email, GitHub/Google, 2FA, passkeys), orgs, invites, roles, audit log; proxies `/build` to the builder. Drizzle schema and migrations |
+| `brand/` | Logos (dark and light tiles, transparent mark) and `build.py`, which generates every favicon, app icon and the link-preview mark |
 | `services/api/` | Go control-plane API (own module): verifies the web app's short-lived tokens, deny-by-default role checks, tenant data behind row-level security |
 
 ```bash

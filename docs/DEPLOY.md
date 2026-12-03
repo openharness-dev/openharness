@@ -1,10 +1,12 @@
 # Deploying OpenHarness (Coolify, single server)
 
+This repo is the app at **app.openharness.tech**. The product site at **openharness.tech** is a separate static site with its own repo and Coolify resource: [openharness-dev/openharness.tech](https://github.com/openharness-dev/openharness.tech) (its README has the deploy steps). Both run on the same server.
+
 OpenHarness runs as one Docker Compose stack on a single Coolify server (the production plan's single-server phase). Next.js is the front door; the original Go builder keeps serving the agent builder behind it until its React port lands.
 
 ```
 Internet ─▶ Cloudflare (optional) ─▶ Coolify proxy (Traefik, HTTPS) ─▶ web :3000 (Next.js) ──────────▶ Neon Postgres
-                                                                       ├─ landing, sign-in, dashboard, settings (nonce CSP)
+                                                                       ├─ sign-in, dashboard, settings (nonce CSP)        
                                                                        ├─ /api/auth/*      accounts, orgs, 2FA, passkeys, JWKS
                                                                        ├─ server code ─(5-min token)─▶ api :8080 (Go) ─▶ Neon
                                                                        └─ /build and everything else ─▶ builder :7070 (Go)
@@ -52,28 +54,28 @@ Sign-up verification, password resets and invitations are emailed, so production
 
 Each provider turns on when both its variables are set; the buttons appear automatically.
 
-- **GitHub:** Settings → Developer settings → OAuth Apps → New. Homepage `https://app.staging.openharness.tech`, callback `https://app.staging.openharness.tech/api/auth/callback/github`. Set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
-- **Google:** Google Cloud console → APIs & Services → Credentials → OAuth client ID (Web). Authorized redirect URI `https://app.staging.openharness.tech/api/auth/callback/google`. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+- **GitHub:** Settings → Developer settings → OAuth Apps → New. Homepage `https://app.openharness.tech`, callback `https://app.openharness.tech/api/auth/callback/github`. Set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
+- **Google:** Google Cloud console → APIs & Services → Credentials → OAuth client ID (Web). Authorized redirect URI `https://app.openharness.tech/api/auth/callback/google`. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 
 A GitHub or Google sign-in links to an existing account only when the provider has verified the same email address.
 
 ## Bot protection (optional)
 
-With `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` set (Cloudflare dashboard → Turnstile → Add widget, domain `app.staging.openharness.tech`), sign-up, sign-in and password reset show a Cloudflare Turnstile check. Auth endpoints are rate limited either way (5 sign-in attempts a minute per IP, 5 sign-ups an hour).
+With `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` set (Cloudflare dashboard → Turnstile → Add widget, domain `app.openharness.tech`), sign-up, sign-in and password reset show a Cloudflare Turnstile check. Auth endpoints are rate limited either way (5 sign-in attempts a minute per IP, 5 sign-ups an hour).
 
 ## Coolify setup
 
-1. **DNS:** add an A record for each domain, pointing at the server: `app.staging.openharness.tech` (and the existing `openharness.prakhargurunani.com`).
-   Accounts live on one origin, `SITE_URL`: sign-in cookies, passkeys and API tokens are tied to it. Pages requested on any other domain attached to `web` are redirected there (308, same path), so the old domain keeps working as a redirect.
+1. **DNS:** add an A record for `app.openharness.tech` pointing at the server (and keep the existing `openharness.prakhargurunani.com` if you want it to redirect).
+   Accounts live on one origin, `SITE_URL`: sign-in cookies, passkeys and API tokens are tied to it. Requests on any other domain attached to `web` are redirected there (308, same path), so an old domain keeps working as a redirect. The app's own `/` goes to the dashboard (or sign-in).
 2. **Resource:** Docker Compose build pack, `docker-compose.yml`, branch `main`. After pulling a new version of the compose file, click **Reload Compose File**.
-3. **Domains:** only on the **`web`** service, port **3000**: `https://app.staging.openharness.tech:3000` and `https://openharness.prakhargurunani.com:3000` (the port is the container port; visitors use plain HTTPS). Remove any domain still attached to the old `openharness` service.
+3. **Domains:** only on the **`web`** service, port **3000**: `https://app.openharness.tech:3000` and `https://openharness.prakhargurunani.com:3000` (the port is the container port; visitors use plain HTTPS). Remove any domain still attached to the old `openharness` service.
 4. **Environment variables** (Coolify lists them after the compose file is loaded):
 
    | Variable | Value | Secret |
    |---|---|---|
    | `DATABASE_URL` | Neon pooled connection string | yes |
    | `DATABASE_URL_UNPOOLED` | Neon direct connection string | yes |
-   | `SITE_URL` | `https://app.staging.openharness.tech` | no |
+   | `SITE_URL` | `https://app.openharness.tech` | no |
    | `BETTER_AUTH_SECRET` | 32+ random bytes: `openssl rand -base64 32`. Signs sessions and encrypts the token-signing keys; changing it signs everyone out. | yes |
    | `SMTP_URL`, `EMAIL_FROM` | see [Email](#email-smtp) | `SMTP_URL`: yes |
    | `GITHUB_CLIENT_ID`/`_SECRET`, `GOOGLE_CLIENT_ID`/`_SECRET` | optional, see [Sign-in with GitHub or Google](#sign-in-with-github-or-google-optional) | secrets: yes |
@@ -82,7 +84,7 @@ With `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` set (Cloudflare dashboard �
 
    The API reads `SITE_URL` too (as the expected token issuer). Enable **"Include Source Commit in Build"** so `SOURCE_COMMIT` reaches the containers.
 5. **Volume:** `openharness-data` is created from the compose file and mounted at `/data` in `builder` (Go build cache).
-6. **Deploy**, then open `https://app.staging.openharness.tech`, create an account, click the link in the verification email, and open **Org → Audit log**: it should list "Created the organization". That one page exercises the web app, email, the database, the Go API and its token check.
+6. **Deploy**, then open `https://app.openharness.tech`, create an account, click the link in the verification email, and open **Org → Audit log**: it should list "Created the organization". That one page exercises the web app, email, the database, the Go API and its token check.
 
 Health checks come from the Dockerfiles: `web` → `/healthz`, `api` → `/healthz` (liveness; `/readyz` also checks the database), `builder` → `/healthz`.
 

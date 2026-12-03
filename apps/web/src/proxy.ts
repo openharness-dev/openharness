@@ -1,20 +1,30 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-// Strict, per-request nonce CSP for pages Next.js renders. Paths served by
-// the legacy builder are excluded (see `config.matcher`): it sends its own
-// headers and has inline scripts that predate this policy.
+// Runs on every request except static files and /healthz (see the matcher):
+//  1. Production only: the app lives on one origin, SITE_URL
+//     (app.openharness.tech), because sign-in cookies, passkeys and API tokens
+//     are tied to it. Any other domain pointed at this service redirects
+//     there, same path. (The product site, openharness.tech, is a separate
+//     repo and deployment.)
+//  2. Pages Next.js renders get a strict per-request nonce CSP. The legacy
+//     builder's paths and the API pass through untouched: the builder sends
+//     its own headers and has inline scripts that predate this policy.
+
+const BUILDER_OR_API = /^\/(?:build|api|preview)(?:\/|$)|^\/(?:app\.js|styles\.css|apple-touch-icon\.png|icon-512\.png)$/;
+
+function toCanonicalHost(request: NextRequest): NextResponse | undefined {
+  if (process.env.NODE_ENV !== "production" || !process.env.SITE_URL) return;
+  const app = new URL(process.env.SITE_URL);
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  if (!host || host === app.host) return;
+  const { pathname, search } = request.nextUrl;
+  return NextResponse.redirect(new URL(pathname + search, app), 308);
+}
+
 export function proxy(request: NextRequest) {
-  // Accounts live on one origin (cookies, passkeys and token issuers are tied
-  // to it), so pages on any other domain pointed at this app redirect there.
-  const site = process.env.SITE_URL;
-  if (site && process.env.NODE_ENV === "production") {
-    const canonical = new URL(site);
-    const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
-    if (host && host !== canonical.host) {
-      const target = new URL(request.nextUrl.pathname + request.nextUrl.search, canonical);
-      return NextResponse.redirect(target, 308);
-    }
-  }
+  const routed = toCanonicalHost(request);
+  if (routed) return routed;
+  if (BUILDER_OR_API.test(request.nextUrl.pathname)) return NextResponse.next();
 
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const isDev = process.env.NODE_ENV === "development";
@@ -57,10 +67,7 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     {
-      // Everything except static assets and the legacy builder's paths
-      // (/build, /api, /preview and the files its page loads).
-      source:
-        "/((?!_next/static|_next/image|favicon.ico|apple-icon.png|icon.svg|og.png|robots.txt|healthz|build|api|preview|app\\.js|styles\\.css|apple-touch-icon\\.png|icon-512\\.png).*)",
+      source: "/((?!_next/static|_next/image|favicon\\.ico|apple-icon\\.png|icon\\.svg|og\\.png|healthz).*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },

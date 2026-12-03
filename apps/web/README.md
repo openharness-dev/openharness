@@ -1,10 +1,10 @@
 # openharness-web
 
-The Next.js app for OpenHarness: the landing page, accounts, organizations and settings. It passes `/build` and every path it doesn't handle to the original Go builder (`cmd/openharness`) until the builder's React port lands.
+The Next.js app for OpenHarness (app.openharness.tech): accounts, organizations and settings; `/` goes to the dashboard. The product site is a separate repo, [openharness-dev/openharness.tech](https://github.com/openharness-dev/openharness.tech). It passes `/build` and every path it doesn't handle to the original Go builder (`cmd/openharness`) until the builder's React port lands.
 
 | Path | What |
 |---|---|
-| `src/proxy.ts` | Per-request CSP nonce, request ID, client IP, and the redirect to `SITE_URL` |
+| `src/proxy.ts` | Per-request CSP nonce, request ID, client IP, and the redirect from other domains to `SITE_URL` |
 | `src/lib/auth.ts` | Better Auth: email + password, GitHub/Google, 2FA, passkeys, orgs, invites, API tokens |
 | `src/lib/session.ts` | Data-access layer: `requireUser()`, `requireOrg()`, `can()`; every page and action goes through it |
 | `src/lib/permissions.ts` | Roles (owner, admin, developer, viewer, billing); mirrored in `services/api/authz.go` |

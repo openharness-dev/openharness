@@ -11,7 +11,8 @@ const schema = z
   .object({
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
     API_INTERNAL_URL: z.url().default("http://api:8080"),
-    // Absolute site URL: link previews, auth callbacks, emails. Required in production.
+    // The app's public URL (https://app.openharness.tech): accounts, auth
+    // callbacks, emails, passkeys. Required in production.
     SITE_URL: z.url().optional(),
     DATABASE_URL: z.string().min(1).optional(),
     // Signs sessions and encrypts the JWT signing keys. 32+ random bytes.
@@ -59,7 +60,7 @@ export function env(): Env {
   return cached;
 }
 
-/** The site's own origin, e.g. https://app.staging.openharness.tech. */
+/** The app's own origin, e.g. https://app.openharness.tech. */
 export function siteUrl(): string {
   return (env().SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
 }
