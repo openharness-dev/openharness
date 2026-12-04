@@ -226,7 +226,8 @@ func (d *deployer) deploy(ctx context.Context, dep deployment, keysOnly bool) er
 			"OPENHARNESS_HEARTBEAT_URL":    strings.TrimRight(d.siteURL, "/") + "/api/agents/heartbeat",
 			"OPENHARNESS_DEPLOYMENT_TOKEN": token,
 		},
-		CustomerEnv: customerEnv(dep.Spec),
+		CustomerEnv:  customerEnv(dep.Spec),
+		KeepInstance: keysOnly,
 	}
 	creds, err := d.creds(ctx, dep)
 	if err != nil {

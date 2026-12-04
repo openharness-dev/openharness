@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"openharness/builder"
+	"openharness/internal/objstore"
 	"openharness/runtime"
 	"openharness/spec"
 	"openharness/web"
@@ -140,6 +141,19 @@ func main() {
 			os.Exit(1)
 		}
 		a.arts = arts
+		arts.log = a.log
+		// Optional: keep builds in object storage. A bad setting must not
+		// take the builder down, so it falls back to local disk.
+		arts.store, err = objstore.New(os.Getenv("OPENHARNESS_R2_ENDPOINT"), os.Getenv("OPENHARNESS_R2_BUCKET"),
+			os.Getenv("OPENHARNESS_R2_KEY_ID"), os.Getenv("OPENHARNESS_R2_SECRET"))
+		if err != nil {
+			a.log.Error("object storage disabled; builds stay on local disk", "err", err.Error())
+		} else if arts.store != nil {
+			go func() {
+				n := arts.offloadAll(context.Background())
+				a.log.Info("builds are kept in object storage", "moved", n)
+			}()
+		}
 		if arts.token == "" {
 			a.log.Warn("OPENHARNESS_INTERNAL_TOKEN not set; signed version builds are disabled")
 		}

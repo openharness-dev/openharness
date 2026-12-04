@@ -145,6 +145,40 @@ AWS must be able to fetch `https://app.openharness.tech/oidc/.well-known/openid-
 
 The worker needs up to about 1 GB of memory while Pulumi runs. On the 4 GB server, that is a reason to resize to 8 GB before the public beta, as the plan says.
 
+## Object storage (Cloudflare R2, optional)
+
+With R2 configured:
+- **Finished builds** move there, and downloads come straight from R2 through links that last 10 minutes. Builds are deleted after 30 days. If R2 is unavailable, new builds stay on the server's disk and are served from there.
+- **Deployment state** (Pulumi) is copied there after every change. The copies are encrypted with `PULUMI_CONFIG_PASSPHRASE`, so keep that safe. If the worker's volume is lost, the next job for a deployment restores its state first.
+- **The database** is dumped there every night and kept for 30 days, separately from the database provider's own backups.
+
+Use two buckets with separate keys, so the builder can't read your backups:
+
+1. In Cloudflare, open **R2** and create `openharness-builds` and `openharness-backups`. For EU data residency, choose **Specify jurisdiction → European Union** on both.
+2. Create two API tokens (**R2 → API Tokens → Manage**), each with **Object Read & Write** on one bucket only.
+3. Set these in Coolify, then **Reload Compose File** and **Redeploy**:
+
+| Variable | Value | Secret |
+|---|---|---|
+| `R2_ENDPOINT` | `https://<account id>.r2.cloudflarestorage.com` (EU buckets: `https://<account id>.eu.r2.cloudflarestorage.com`) | no |
+| `R2_BUILDS_KEY_ID`, `R2_BUILDS_SECRET` | the builds bucket's token | yes |
+| `R2_BACKUPS_KEY_ID`, `R2_BACKUPS_SECRET` | the backups bucket's token | yes |
+| `R2_BUILDS_BUCKET`, `R2_BACKUPS_BUCKET` | only if you chose other names | no |
+
+The worker logs `database backed up to object storage` after each backup and `DATABASE BACKUP FAILED` with the reason if one fails. The database user must be able to read every row despite row-level security (Neon's default owner can); otherwise the backup fails rather than saving part of the data.
+
+**To restore**, download the newest `db/….dump` from the backups bucket and restore it into an empty database, using its direct (unpooled) connection string. The role the tenant policies use has to exist first:
+
+```bash
+psql "$NEW_DATABASE_URL" -c "create role openharness_tenant nologin nosuperuser nobypassrls noinherit; grant openharness_tenant to current_user"
+```
+
+```bash
+pg_restore --no-owner --exit-on-error --dbname "$NEW_DATABASE_URL" backup.dump
+```
+
+Practice this once before you need it.
+
 ## Test instances in a gVisor sandbox
 
 The **Test** step runs a visitor's agent on the server. Those test instances run in their own service, `preview`. It uses the same binary in a previews-only role, on a distroless image:

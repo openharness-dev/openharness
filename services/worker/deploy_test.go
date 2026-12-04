@@ -238,6 +238,9 @@ func TestDeployStateMachine(t *testing.T) {
 	if err := d.run(ctx, DeploymentJob{OrgID: org, DeploymentID: dep, Action: "sync_secret"}); err != nil {
 		t.Fatal(err)
 	}
+	if prov.plans[0].KeepInstance || !prov.plans[1].KeepInstance {
+		t.Fatal("a key sync must keep the instance; a deploy may replace it")
+	}
 	if status, _, _, _, events = state(); status != "active" || events[len(events)-1] != "keys_synced" || tokens() != 2 {
 		t.Fatalf("after sync: %s %v tokens=%d", status, events, tokens())
 	}

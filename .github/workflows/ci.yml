@@ -165,8 +165,16 @@ jobs:
           set -o pipefail
           go vet ./...
           TEST_DATABASE_URL=$PG_URL go test -race -count=1 -v ./... 2>&1 | tail -40
-      - name: Deploy worker vet and test (Pulumi program with mocks, state machine on the real database)
+      - name: Install the Pulumi CLI (same version and checksum as the worker image)
+        run: |
+          curl -fsSL -o /tmp/pulumi.tgz https://get.pulumi.com/releases/sdk/pulumi-v3.278.0-linux-x64.tar.gz
+          echo "bc1b25c6ae82793ba1f0b890b2a6c0d380652694e42e8a2556736071eda9f583  /tmp/pulumi.tgz" | sha256sum -c -
+          tar -xzf /tmp/pulumi.tgz -C "$RUNNER_TEMP" && echo "$RUNNER_TEMP/pulumi" >> "$GITHUB_PATH"
+      - name: Deploy worker vet and test (real Pulumi state, database backup, state machine on the real database)
         working-directory: services/worker
+        env:
+          OPENHARNESS_REQUIRE_PULUMI: "1"
+          OPENHARNESS_REQUIRE_PG_DUMP: "1"
         run: |
           set -o pipefail
           go vet ./...
