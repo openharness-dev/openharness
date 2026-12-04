@@ -8,6 +8,7 @@ Notable changes to OpenHarness. The format follows [Keep a Changelog](https://ke
 - **Everything requires an account.** The anonymous builder at `/build` is retired and redirects to Harnesses. The builder's open download endpoint is closed (410). Test instances and builder endpoints need a session. The public routes are listed in docs/DEPLOY.md.
 
 ### Added
+- **Light/dark switch** in the app's top bar. It follows the system setting until you choose, then remembers your choice. On phones the menu has its own row, and Sign out is available there too.
 - **Download quota:** an organization can download binaries for at most `MAX_DOWNLOADABLE_HARNESSES` harnesses (default 1). More builds of the same harness are always allowed.
   - The editor's Build step now builds the saved draft through the API: signed, listed in the harness's build history, audited and counted.
 - **Several cloud accounts per organization**, including more than one connection to the same AWS account; each environment can deploy to a different account.

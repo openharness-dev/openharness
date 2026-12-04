@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import Script from "next/script";
 import { env } from "@/env";
 import "./globals.css";
@@ -45,8 +45,11 @@ export const viewport = { themeColor: "#0b0b0b" };
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   const gaId = env().OPENHARNESS_GA_ID;
+  // Set by the theme switch; without it the page follows the system setting.
+  const saved = (await cookies()).get("oh-theme")?.value;
+  const theme = saved === "light" || saved === "dark" ? saved : undefined;
   return (
-    <html lang="en">
+    <html lang="en" data-theme={theme}>
       <body>
         {children}
         {gaId && (

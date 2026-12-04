@@ -367,6 +367,9 @@ CLD-15,Cloud connections and deployments (web app),Download quota,P0,Functional,
 2. Build A again for another platform.
 3. Build harness B.
 4. Delete A; build B.","A builds and downloads (twice). B: 'Your plan includes binary downloads for 1 harness…'. After deleting A, B builds.",,,,,
+CLD-16,Cloud connections and deployments (web app),Light/dark switch,P2,UI,S,Signed in; system theme dark.,"1. Click the switch in the top bar.
+2. Open another page; reload; sign out.
+3. Repeat at 375 px width.",The theme changes at once and stays on every page with no flash of the other one. On a phone the switch is reachable and the menu scrolls sideways.,,,,,
 CLD-08,Cloud connections and deployments (web app),Public OIDC documents,P0,Functional,S,,"1. `curl <site>/oidc/.well-known/openid-configuration`
 2. `curl <site>/oidc/jwks`","issuer is <site>/oidc, RS256 only; JWKS has one RSA key. Both public, no login.",,,,,
 PLAY-01,Test playground (builder),Start a test instance,P0,Functional,L,,1. Open Test → Start test instance.,Status 'Test instance running at /preview/<id>/v1'; chat box focused.,,,,,
