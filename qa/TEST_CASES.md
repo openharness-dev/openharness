@@ -2237,7 +2237,7 @@ _Full stack (Env S: staging or local compose). AWS steps need a real AWS account
 - **Steps:**
   1. `curl <site>/oidc/.well-known/openid-configuration`
   2. `curl <site>/oidc/jwks`
-- **Expected:** issuer is <site>/oidc, ES256 only; JWKS has one P-256 key. Both public, no login.
+- **Expected:** issuer is <site>/oidc, RS256 only; JWKS has one RSA key. Both public, no login.
 
 ## PLAY · Test playground (builder)
 

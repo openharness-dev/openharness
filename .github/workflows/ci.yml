@@ -300,8 +300,8 @@ jobs:
           $compose exec -T web node -e "Promise.all(['nope','local-builder-token'].map(t=>fetch('http://builder:7070/internal/artifacts',{method:'POST',headers:{Authorization:'Bearer '+t},body:'{}'}).then(r=>r.status))).then(([bad,good])=>{console.log('builder /internal/artifacts:',bad,good);process.exit(bad===404&&good===400?0:1)})"
           # Cloud connections: our OIDC issuer is public through web, and
           # agent heartbeats need a deployment token.
-          curl -fsS $B/oidc/.well-known/openid-configuration | jq -e '.issuer == "http://localhost:3000/oidc" and .id_token_signing_alg_values_supported == ["ES256"]'
-          curl -fsS $B/oidc/jwks | jq -e '.keys[0].kty == "EC" and .keys[0].crv == "P-256"'
+          curl -fsS $B/oidc/.well-known/openid-configuration | jq -e '.issuer == "http://localhost:3000/oidc" and .id_token_signing_alg_values_supported == ["RS256"]'
+          curl -fsS $B/oidc/jwks | jq -e '.keys[0].kty == "RSA" and .keys[0].alg == "RS256"'
           [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST $B/api/agents/heartbeat -d '{}')" = 401 ]
           # Test instances: their own service, under gVisor, reached through web.
           [ "$(docker inspect -f '{{.HostConfig.Runtime}}' "$($compose ps -q preview)")" = runsc ] || { echo "::error::preview is not running under runsc"; exit 1; }

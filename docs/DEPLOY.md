@@ -118,10 +118,10 @@ Failures are shown with their step (build, provision, dns, health, destroy). **R
 - The role can manage only instances and security groups tagged with that connection, secrets under `openharness/<connection>/`, and instance roles under `/openharness/<connection>/`.
 - "Verify" assumes the role with a fresh token and makes one read-only EC2 call.
 
-**Before the first connection**, set `OIDC_SIGNING_KEY` in Coolify (secret). Generate a separate key for each environment:
+**Before the first connection**, set `OIDC_SIGNING_KEY` in Coolify (secret): an RSA key of at least 3072 bits. P-256 keys are refused (the NSA's December 2026 advisory leaves that curve off its approved list), which disables cloud deployments until the key is replaced. Generate a separate key for each environment:
 
 ```bash
-openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -pkeyopt ec_param_enc:named_curve | openssl pkcs8 -topk8 -nocrypt -outform DER | base64 | tr -d '\n'
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 | openssl pkcs8 -topk8 -nocrypt -outform DER | base64 | tr -d '\n'
 ```
 
 AWS must be able to fetch `https://app.openharness.tech/oidc/.well-known/openid-configuration` over the internet. It is served by the API through `web`; check it after deploying.

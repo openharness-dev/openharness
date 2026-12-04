@@ -11,14 +11,16 @@ package main
 //   <issuer>/jwks
 // The issuer is SITE_URL + "/oidc"; the web app forwards /oidc/* here.
 //
-// Signing uses ES256 (P-256), which AWS STS accepts. The key comes from
+// Signing uses RS256 with an RSA key of at least 3072 bits. (It was ES256
+// until December 2026, when the NSA's advisory left P-256 off its approved
+// curves; RSA-3072 is on it, and AWS accepts RS256.) The key comes from
 // OIDC_SIGNING_KEY (base64 PKCS#8); without it a throwaway key is made and
 // every connection breaks on restart.
 
 import (
-	"crypto/ecdsa"
-	"crypto/elliptic"
+	"crypto"
 	"crypto/rand"
+	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
@@ -31,9 +33,11 @@ import (
 	"time"
 )
 
+const minRSABits = 3072
+
 type OIDCIssuer struct {
 	issuer string
-	key    *ecdsa.PrivateKey
+	key    *rsa.PrivateKey
 	kid    string
 	now    func() time.Time
 }
@@ -45,9 +49,9 @@ func NewOIDCIssuer(issuer, keyB64 string) (o *OIDCIssuer, ephemeral bool, err er
 	if !strings.HasPrefix(issuer, "https://") && !strings.HasPrefix(issuer, "http://") {
 		return nil, false, errors.New("OIDC issuer must be an absolute URL")
 	}
-	var key *ecdsa.PrivateKey
+	var key *rsa.PrivateKey
 	if strings.TrimSpace(keyB64) == "" {
-		key, err = ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		key, err = rsa.GenerateKey(rand.Reader, minRSABits)
 		ephemeral = true
 	} else {
 		raw := strings.TrimSpace(keyB64)
@@ -59,11 +63,11 @@ func NewOIDCIssuer(issuer, keyB64 string) (o *OIDCIssuer, ephemeral bool, err er
 			return nil, false, errors.New("OIDC_SIGNING_KEY is not base64")
 		}
 		k, perr := x509.ParsePKCS8PrivateKey(der)
-		ec, ok := k.(*ecdsa.PrivateKey)
-		if perr != nil || !ok || ec.Curve != elliptic.P256() {
-			return nil, false, errors.New("OIDC_SIGNING_KEY must be a PKCS#8 P-256 (ES256) private key")
+		rk, ok := k.(*rsa.PrivateKey)
+		if perr != nil || !ok || rk.N.BitLen() < minRSABits {
+			return nil, false, errors.New("OIDC_SIGNING_KEY must be a PKCS#8 RSA private key of at least 3072 bits (P-256 keys are no longer accepted; see docs/DEPLOY.md)")
 		}
-		key = ec
+		key = rk
 	}
 	if err != nil {
 		return nil, false, err
@@ -75,7 +79,7 @@ func NewOIDCIssuer(issuer, keyB64 string) (o *OIDCIssuer, ephemeral bool, err er
 
 // GenerateOIDCKey returns a new key in the OIDC_SIGNING_KEY format.
 func GenerateOIDCKey() (string, error) {
-	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	k, err := rsa.GenerateKey(rand.Reader, minRSABits)
 	if err != nil {
 		return "", err
 	}
@@ -99,7 +103,7 @@ func (o *OIDCIssuer) Mint(subject, audience string, ttl time.Duration) (string, 
 	now := o.now()
 	jti := make([]byte, 16)
 	_, _ = rand.Read(jti)
-	header, _ := json.Marshal(map[string]string{"alg": "ES256", "typ": "JWT", "kid": o.kid})
+	header, _ := json.Marshal(map[string]string{"alg": "RS256", "typ": "JWT", "kid": o.kid})
 	claims, _ := json.Marshal(map[string]any{
 		"iss": o.issuer, "sub": subject, "aud": audience,
 		"iat": now.Unix(), "nbf": now.Add(-30 * time.Second).Unix(), "exp": now.Add(ttl).Unix(),
@@ -107,21 +111,18 @@ func (o *OIDCIssuer) Mint(subject, audience string, ttl time.Duration) (string, 
 	})
 	signing := base64.RawURLEncoding.EncodeToString(header) + "." + base64.RawURLEncoding.EncodeToString(claims)
 	digest := sha256.Sum256([]byte(signing))
-	r, s, err := ecdsa.Sign(rand.Reader, o.key, digest[:])
+	sig, err := rsa.SignPKCS1v15(rand.Reader, o.key, crypto.SHA256, digest[:])
 	if err != nil {
 		return "", err
 	}
-	sig := make([]byte, 64) // JWS ES256: fixed-width r || s
-	r.FillBytes(sig[:32])
-	s.FillBytes(sig[32:])
 	return signing + "." + base64.RawURLEncoding.EncodeToString(sig), nil
 }
 
 func (o *OIDCIssuer) jwk() map[string]string {
 	return map[string]string{
-		"kty": "EC", "crv": "P-256", "use": "sig", "alg": "ES256", "kid": o.kid,
-		"x": base64.RawURLEncoding.EncodeToString(o.key.PublicKey.X.FillBytes(make([]byte, 32))),
-		"y": base64.RawURLEncoding.EncodeToString(o.key.PublicKey.Y.FillBytes(make([]byte, 32))),
+		"kty": "RSA", "use": "sig", "alg": "RS256", "kid": o.kid,
+		"n": base64.RawURLEncoding.EncodeToString(o.key.N.Bytes()),
+		"e": base64.RawURLEncoding.EncodeToString(big.NewInt(int64(o.key.E)).Bytes()),
 	}
 }
 
@@ -132,7 +133,7 @@ func (o *OIDCIssuer) handleDiscovery(w http.ResponseWriter, r *http.Request) {
 		"jwks_uri":                              o.issuer + "/jwks",
 		"response_types_supported":              []string{"id_token"},
 		"subject_types_supported":               []string{"public"},
-		"id_token_signing_alg_values_supported": []string{"ES256"},
+		"id_token_signing_alg_values_supported": []string{"RS256"},
 		"claims_supported":                      []string{"iss", "sub", "aud", "exp", "iat", "nbf", "jti"},
 	})
 }
@@ -142,22 +143,22 @@ func (o *OIDCIssuer) handleJWKS(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"keys": []any{o.jwk()}})
 }
 
-// verifyES256 checks a token against a JWK; used by tests and as a
+// verifyToken checks a token against a JWK; used by tests and as a
 // self-check, the way AWS will verify it.
-func verifyES256(token string, jwk map[string]string) (map[string]any, error) {
+func verifyToken(token string, jwk map[string]string) (map[string]any, error) {
 	parts := strings.Split(token, ".")
 	if len(parts) != 3 {
 		return nil, errors.New("malformed token")
 	}
 	sig, err := base64.RawURLEncoding.DecodeString(parts[2])
-	if err != nil || len(sig) != 64 {
+	if err != nil {
 		return nil, errors.New("bad signature encoding")
 	}
-	x, _ := base64.RawURLEncoding.DecodeString(jwk["x"])
-	y, _ := base64.RawURLEncoding.DecodeString(jwk["y"])
-	pub := &ecdsa.PublicKey{Curve: elliptic.P256(), X: new(big.Int).SetBytes(x), Y: new(big.Int).SetBytes(y)}
+	n, _ := base64.RawURLEncoding.DecodeString(jwk["n"])
+	e, _ := base64.RawURLEncoding.DecodeString(jwk["e"])
+	pub := &rsa.PublicKey{N: new(big.Int).SetBytes(n), E: int(new(big.Int).SetBytes(e).Int64())}
 	digest := sha256.Sum256([]byte(parts[0] + "." + parts[1]))
-	if !ecdsa.Verify(pub, digest[:], new(big.Int).SetBytes(sig[:32]), new(big.Int).SetBytes(sig[32:])) {
+	if rsa.VerifyPKCS1v15(pub, crypto.SHA256, digest[:], sig) != nil {
 		return nil, errors.New("signature does not verify")
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(parts[1])

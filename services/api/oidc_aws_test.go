@@ -1,6 +1,12 @@
 package main
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -28,7 +34,12 @@ func TestOIDCIssuer(t *testing.T) {
 	if o.IssuerHost() != "app.example.test/oidc" {
 		t.Fatalf("issuer host = %q", o.IssuerHost())
 	}
-	for _, bad := range []string{"not base64!", "aGVsbG8="} {
+	// P-256 and short RSA keys are refused, not silently accepted.
+	ecKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	ecDER, _ := x509.MarshalPKCS8PrivateKey(ecKey)
+	shortKey, _ := rsa.GenerateKey(rand.Reader, 2048)
+	shortDER, _ := x509.MarshalPKCS8PrivateKey(shortKey)
+	for _, bad := range []string{"not base64!", "aGVsbG8=", base64.StdEncoding.EncodeToString(ecDER), base64.StdEncoding.EncodeToString(shortDER)} {
 		if _, _, err := NewOIDCIssuer("https://x.test/oidc", bad); err == nil {
 			t.Errorf("key %q accepted", bad)
 		}
@@ -63,7 +74,7 @@ func TestOIDCIssuer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	claims, err := verifyES256(tok, jwk)
+	claims, err := verifyToken(tok, jwk)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +85,7 @@ func TestOIDCIssuer(t *testing.T) {
 	// Tampering breaks the signature.
 	parts := strings.Split(tok, ".")
 	forged := parts[0] + "." + strings.TrimRight(parts[1], "Q") + "A." + parts[2]
-	if _, err := verifyES256(forged, jwk); err == nil {
+	if _, err := verifyToken(forged, jwk); err == nil {
 		t.Fatal("tampered token verified")
 	}
 	if _, err := o.Mint("s", "a", 2*time.Hour); err == nil {
@@ -101,7 +112,7 @@ func fakeAWS(t *testing.T, o *OIDCIssuer, deny string) *awsVerifier {
 		switch {
 		case r.URL.Path == "/sts/":
 			r.ParseForm()
-			claims, err := verifyES256(r.PostForm.Get("WebIdentityToken"), jwk)
+			claims, err := verifyToken(r.PostForm.Get("WebIdentityToken"), jwk)
 			if deny == "sts" || err != nil || r.PostForm.Get("Action") != "AssumeRoleWithWebIdentity" || claims["aud"] != "sts.amazonaws.com" {
 				w.WriteHeader(403)
 				io.WriteString(w, `<ErrorResponse><Error><Code>AccessDenied</Code><Message>Not authorized to perform sts:AssumeRoleWithWebIdentity</Message></Error></ErrorResponse>`)

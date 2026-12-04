@@ -368,7 +368,7 @@ CLD-15,Cloud connections and deployments (web app),Download quota,P0,Functional,
 3. Build harness B.
 4. Delete A; build B.","A builds and downloads (twice). B: 'Your plan includes binary downloads for 1 harness…'. After deleting A, B builds.",,,,,
 CLD-08,Cloud connections and deployments (web app),Public OIDC documents,P0,Functional,S,,"1. `curl <site>/oidc/.well-known/openid-configuration`
-2. `curl <site>/oidc/jwks`","issuer is <site>/oidc, ES256 only; JWKS has one P-256 key. Both public, no login.",,,,,
+2. `curl <site>/oidc/jwks`","issuer is <site>/oidc, RS256 only; JWKS has one RSA key. Both public, no login.",,,,,
 PLAY-01,Test playground (builder),Start a test instance,P0,Functional,L,,1. Open Test → Start test instance.,Status 'Test instance running at /preview/<id>/v1'; chat box focused.,,,,,
 PLAY-02,Test playground (builder),Chat with streaming and activity,P0,Functional,L,,"1. Send '[[tool:calculator {""expression"":""2^10""}]]'.",Agent activity panel shows the tool call (activity is always streamed in previews); answer 'TOOL_RESULT: 1024'; trace id shown.,,,,,
 PLAY-03,Test playground (builder),Markdown rendering,P2,UI,L,,1. Send '[[say:**bold** and `code`]]' and a fenced code block.,"Bold, inline code and code blocks render; HTML is escaped.",,,,,

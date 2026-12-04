@@ -587,7 +587,7 @@ tc("CLD-15", "Download quota", "P0", "Functional", "S", "MAX_DOWNLOADABLE_HARNES
    "A builds and downloads (twice). B: 'Your plan includes binary downloads for 1 harness…'. After deleting A, B builds.")
 tc("CLD-08", "Public OIDC documents", "P0", "Functional", "S", "",
    ["`curl <site>/oidc/.well-known/openid-configuration`", "`curl <site>/oidc/jwks`"],
-   "issuer is <site>/oidc, ES256 only; JWKS has one P-256 key. Both public, no login.")
+   "issuer is <site>/oidc, RS256 only; JWKS has one RSA key. Both public, no login.")
 
 # =====================================================================
 section("PLAY", "Test playground (builder)", "Env L, fixtures running, a spec pointing at the mock (import qa-base).")

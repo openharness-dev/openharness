@@ -131,8 +131,8 @@ func main() {
 		// Our OIDC issuer for cloud connections lives under the same site.
 		o, ephemeral, err := NewOIDCIssuer(env("OIDC_ISSUER", strings.TrimRight(issuer, "/")+"/oidc"), os.Getenv("OIDC_SIGNING_KEY"))
 		if err != nil {
-			log.Error("OIDC issuer", "err", err.Error())
-			os.Exit(1)
+			// Only cloud connections need it; the rest of the API keeps working.
+			log.Error("OIDC issuer; cloud deployments disabled", "err", err.Error())
 		}
 		if ephemeral {
 			log.Warn("OIDC_SIGNING_KEY not set; using a throwaway key, so cloud connections stop working after a restart")

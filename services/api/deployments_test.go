@@ -27,7 +27,7 @@ type recordingVerifier struct {
 }
 
 func (v *recordingVerifier) VerifyAWS(_ context.Context, roleArn, region, token string) (string, error) {
-	claims, err := verifyES256(token, v.issuer.jwk())
+	claims, err := verifyToken(token, v.issuer.jwk())
 	if err != nil {
 		return "", err
 	}
@@ -370,7 +370,7 @@ func TestRealDatabaseDeployments(t *testing.T) {
 	if c != 200 {
 		t.Fatalf("mint = %d %v", c, mout)
 	}
-	if claims, err := verifyES256(mout["token"].(string), issuer.jwk()); err != nil || claims["sub"] != subject || claims["aud"] != "sts.amazonaws.com" {
+	if claims, err := verifyToken(mout["token"].(string), issuer.jwk()); err != nil || claims["sub"] != subject || claims["aud"] != "sts.amazonaws.com" {
 		t.Fatalf("minted token: %v %v", claims, err)
 	}
 

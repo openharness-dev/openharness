@@ -19,7 +19,7 @@ Notable changes to OpenHarness. The format follows [Keep a Changelog](https://ke
 - **Deploy console:** the page follows progress live, shows where to put model keys, and offers Retry.
 - **Runtime:** `--secrets` takes several sources.
 - **Cloud connections and deployments (control plane):**
-  - an OIDC issuer (`/oidc`, ES256) and a CloudFormation template for connecting an AWS account with no shared keys, plus verification through STS;
+  - an OIDC issuer (`/oidc`, RS256 with RSA-3072) and a CloudFormation template for connecting an AWS account with no shared keys, plus verification through STS;
   - deployments of an environment's version, with an event timeline and endpoint API keys stored hashed and shown once;
   - deploy jobs queued in River in the same transaction;
   - agent heartbeats summed into daily usage with p95;
