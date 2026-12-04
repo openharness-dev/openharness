@@ -58,12 +58,24 @@ Endpoints:
 - `POST /v1/chat/completions` (streaming, `tools` passthrough, `stream_options.include_usage`)
 - `GET /v1/models`
 - `GET /v1/harness` (the running spec, secrets stripped)
-- `GET /healthz`
+- `GET /healthz` (liveness)
+- `GET /readyz` (readiness: 503 with the failing checks while the model key or endpoint keys are missing, secrets haven't loaded, or the agent is shutting down)
 
 Binary flags:
 - `--spec file.json` (override the embedded spec)
 - `--host`, `--port` (or `PORT`)
+- `--secrets aws-sm:<ARN>` or `--secrets file:<path.json>` (or `OPENHARNESS_SECRETS`); see below
 - `--print-spec`, `--check`, `--healthcheck`, `--version`
+
+### Running an agent in production
+
+- **Secrets:** `--secrets` loads a JSON object of env-var names to values, for example `{"DEEPSEEK_API_KEY": "sk-…"}`.
+  - The values take precedence over the process environment wherever the spec names an env var.
+  - The source is re-read every 5 minutes, so rotated keys apply without a restart.
+  - `aws-sm:` reads AWS Secrets Manager with the EC2 instance role (IMDSv2). Outside EC2 it uses the standard `AWS_*` variables.
+- **Hashed endpoint keys:** with `authMode: bearer`, an entry in the keys variable can be `sha256:<hex>`. The agent then stores only the key's SHA-256, never the key itself.
+- **Heartbeats:** if `OPENHARNESS_HEARTBEAT_URL` and `OPENHARNESS_DEPLOYMENT_TOKEN` are set (in the environment or the secret), the agent POSTs to that URL at start and then every 60 seconds. Each heartbeat carries aggregate counters only: requests, errors, tokens and a latency histogram. Prompts, completions and user identifiers are never sent.
+- **Shutdown:** on SIGTERM, `/readyz` starts failing at once. The agent waits `OPENHARNESS_DRAIN_SECONDS` (default 0, at most 60) so a load balancer can notice, then finishes in-flight requests.
 
 With the Docker bundle, unzip it and run `docker compose up --build`. API keys are passed in from your environment, never baked into the image, and memory and sessions persist in a named volume. Agents that run shell commands get a Debian image with the needed packages; everything else uses distroless.
 
@@ -81,6 +93,7 @@ On macOS, a downloaded binary may need `xattr -d com.apple.quarantine ./my-agent
 | `web/` | Builder UI: plain HTML/CSS/JS, embedded into the server binary |
 | `apps/web/` | Next.js app (app.openharness.tech): accounts (Better Auth: email, GitHub/Google, 2FA, passkeys), orgs, invites, roles, audit log; proxies `/build` to the builder. Drizzle schema and migrations |
 | `brand/` | Logos (dark and light tiles, transparent mark) and `build.py`, which generates every favicon, app icon and the link-preview mark |
+| `services/worker/` | Deploy worker (own module): runs queued deploy jobs with the Pulumi Automation API against customers' AWS accounts |
 | `services/api/` | Go control-plane API (own module): verifies the web app's short-lived tokens, deny-by-default role checks, saved harnesses (drafts, versions, environments) behind row-level security |
 
 ```bash

@@ -23,10 +23,10 @@ export default async function Dashboard() {
           <h3>Harnesses</h3>
           <p>Saved agents with versions, diffs and dev, staging and production environments.</p>
         </Link>
-        <a className="card tile" href="/build">
-          <h3>Open the builder ↗</h3>
-          <p>Sketch an agent without saving it. To keep it, create a harness instead.</p>
-        </a>
+        <Link className="card tile" href="/deployments">
+          <h3>Deployments</h3>
+          <p>Agents running in your own cloud accounts, with their endpoints, keys and usage.</p>
+        </Link>
         <Link className="card tile" href="/settings/org">
           <h3>Members</h3>
           <p>

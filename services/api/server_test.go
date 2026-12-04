@@ -150,7 +150,7 @@ func TestRealDatabaseTenancy(t *testing.T) {
 		t.Skip("TEST_DATABASE_URL not set")
 	}
 	ctx := context.Background()
-	p, err := pgxpool.New(ctx, dsn)
+	p, err := newTestPool(ctx, dsn)
 	if err != nil {
 		t.Fatal(err)
 	}

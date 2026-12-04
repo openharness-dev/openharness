@@ -118,7 +118,7 @@ export function EnvironmentsPanel({
   return (
     <section className="card section">
       <h2>Environments</h2>
-      <p>Each environment points at one version. Deploys (coming next) will follow these pointers.</p>
+      <p>Each environment points at one version; deploying an environment runs its version.</p>
       <Alert>{error}</Alert>
       <Alert kind="ok">{done}</Alert>
       <table className="table">

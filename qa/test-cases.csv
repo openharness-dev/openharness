@@ -321,6 +321,54 @@ OBS-05,Observability,Log levels,P1,Functional,B,,"1. logLevel=debug, then error.
 OBS-06,Observability,JSON log format,P2,Functional,B,logFormat=json,1. Start and send a request.,Each stderr line is valid JSON.,,,,,
 OBS-07,Observability,Unwritable trace path,P2,Negative,B,traceFile=/root/nope/trace.jsonl,1. Start.,Warning 'cannot open trace file'; agent still runs.,,,,,
 OBS-08,Observability,Validation,P2,Validation,L,,1. logLevel 'verbose'; logFormat 'xml'.,Errors listing allowed values.,,,,,
+RUN-01,"Production runtime: secrets, readiness, heartbeats",Secrets from a file,P0,Functional,B,"secrets.json = {""QA_MODEL_KEY"":""sk-from-secret""}; spec apiKeyEnv=QA_MODEL_KEY; QA_MODEL_KEY unset in the shell.","1. `./agent --secrets file:secrets.json`
+2. Send '[[echo-params]]'.",Mock sees Bearer sk-from-secret. Secret values win over the process environment.,,,,,
+RUN-02,"Production runtime: secrets, readiness, heartbeats",Secret rotation without restart,P1,Functional,B,As RUN-01.,"1. Change the key in secrets.json.
+2. Wait 5 minutes, send '[[echo-params]]'.",The new key is used; no restart.,,,,,
+RUN-03,"Production runtime: secrets, readiness, heartbeats",Bad secret source,P1,Negative,B,,"1. `./agent --secrets file:missing.json`
+2. `./agent --secrets vault:x`","Missing file: retries for about a minute, then exits with 'load secrets'. Unknown kind: exits at once naming aws-sm and file.",,,,,
+RUN-04,"Production runtime: secrets, readiness, heartbeats",Readiness,P0,Functional,B,"apiKeyEnv=QA_MODEL_KEY, not set anywhere.","1. `curl -i localhost:8090/readyz`
+2. Set the key (env or secrets file) and restart; curl again.
+3. `curl localhost:8090/healthz`",503 not_ready with checks.model_key naming QA_MODEL_KEY; then 200 ready. /healthz is 200 in both cases.,,,,,
+RUN-05,"Production runtime: secrets, readiness, heartbeats",Hashed endpoint keys,P0,Security,B,"authMode=bearer, apiKeyEnv=EP_KEYS; secrets.json EP_KEYS = 'sha256:' + sha256 hex of 'ohk_test'.","1. `curl -H 'Authorization: Bearer ohk_test' localhost:8090/v1/models`
+2. Same with a wrong key, and with the sha256:… string itself as the key.",200 for ohk_test; 401 for the wrong key and for the hash string.,,,,,
+RUN-06,"Production runtime: secrets, readiness, heartbeats",Heartbeats carry counters only,P0,Security,B,secrets.json adds OPENHARNESS_HEARTBEAT_URL=http://127.0.0.1:18099/hb and OPENHARNESS_DEPLOYMENT_TOKEN=dep-tok.,"1. Start the agent, send two chats with recognizable text.
+2. `inspect webhook`.","A POST at start and every 60 s with Bearer dep-tok: version, instanceId, uptime, requests, errors, tokens, latency buckets. No prompt or reply text anywhere.",,,,,
+RUN-07,"Production runtime: secrets, readiness, heartbeats",Draining on shutdown,P2,Functional,B,OPENHARNESS_DRAIN_SECONDS=5,"1. Start a long request, send SIGTERM, curl /readyz during the 5 s.",/readyz 503 with checks.draining; the in-flight request completes; the process exits.,,,,,
+CLD-01,Cloud connections and deployments (web app),Only owners and admins manage connections,P0,Security,S,Users with each role in one org.,"1. Open Deployments → Cloud connections as owner, admin, developer, viewer.",Owner/admin see 'Connect an AWS account'; developer and viewer see the list only.,,,,,
+CLD-02,Cloud connections and deployments (web app),Connect an AWS account,P0,Functional,S,A real AWS account; OIDC_SIGNING_KEY set; the site reachable from the internet.,"1. Add a connection with the account id.
+2. Download the template; create the stack (console or CLI).
+3. Paste the RoleArn output and Verify.",Status verified. In AWS: an OIDC provider for <site>/oidc and role OpenHarnessDeployer-<id> whose trust policy pins the connection's subject.,,,,,
+CLD-03,Cloud connections and deployments (web app),Wrong account or role,P1,Negative,S,,"1. Verify with a role ARN from another account.
+2. Verify with a role from another connection's stack.","Failed with a clear reason: account mismatch, or AWS AccessDenied (the subject doesn't match).",,,,,
+CLD-04,Cloud connections and deployments (web app),Deploy needs a version and a verified connection,P0,Functional,S,,"1. Harness with no environment pointers: open its Deployments panel.
+2. Point staging at v1; deploy with a verified connection.","First: 'Point an environment at a version first'. Then: an API key shown once, 'Deployment queued', status pending, a 'created' event.",,,,,
+CLD-05,Cloud connections and deployments (web app),Production deploys need owner or admin,P0,Security,S,Developer and owner accounts.,"1. As developer, open the Deploy form.
+2. As owner, open it.",Developer's environment list has no production; owner's does.,,,,,
+CLD-06,Cloud connections and deployments (web app),Endpoint keys,P0,Security,S,A deployment.,"1. Create a key; copy it.
+2. Reload the page.
+3. Revoke it.",The full key shows once; afterwards only its prefix. Revoked keys stay listed as revoked. Each change adds an event and an audit entry.,,,,,
+CLD-07,Cloud connections and deployments (web app),Heartbeats and usage,P1,Functional,S,A deployed agent (2c) or a manual POST with its token.,"1. Send traffic to the agent; wait two minutes.
+2. Open the deployment.","Last heartbeat shows the runtime version and instance; Usage shows today's requests, errors, tokens and a p95 bound.",,,,,
+CLD-09,Cloud connections and deployments (web app),End-to-end AWS deploy,P0,Functional,S,"A verified connection; worker settings set; Cloudflare DNS (or none, for sslip.io).","1. Deploy staging (t4g.small).
+2. Watch the deployment page without reloading.
+3. Put the model key in the …/env secret with the shown command.
+4. curl the endpoint with the API key.","Statuses advance on their own (provisioning, then active) within ~5 minutes; events list build, provisioned, active. After the key is set, /readyz is ready within 5 minutes and the chat answers. Without the API key: 401.",,,,,
+CLD-10,Cloud connections and deployments (web app),What the instance looks like,P1,Security,S,"After CLD-09, in the AWS console.","1. Inspect the instance, its role, security group and user data.",IMDSv2 required; encrypted root volume; only 80/443 open; the role reads only the two openharness/<conn>/<name> secrets; no keys or tokens in user data; every resource tagged openharness:connection.,,,,,
+CLD-11,Cloud connections and deployments (web app),Key rotation reaches the agent,P1,Functional,S,An active deployment.,"1. Create key B, revoke key A.
+2. Wait 5 minutes; call with A, then B.","keys_synced event; A gets 401, B works.",,,,,
+CLD-12,Cloud connections and deployments (web app),Failure and retry,P1,Negative,S,,"1. Deploy to a region the account has disabled (or with too-narrow permissions).
+2. Fix it, press Retry.",Failed with step 'provision' and AWS's message; Retry continues and ends active.,,,,,
+CLD-13,Cloud connections and deployments (web app),Remove,P0,Functional,S,An active deployment.,"1. Remove it (type the name).
+2. Check AWS and DNS.",Status destroyed; every tagged resource and both secrets gone; DNS record deleted; heartbeats with its token get 401.,,,,,
+CLD-14,Cloud connections and deployments (web app),Several AWS accounts,P1,Functional,S,Two AWS accounts (or two connections to one).,"1. Connect both.
+2. Deploy staging to the first and production to the second.","Both verified; each deployment shows its own connection, account and region.",,,,,
+CLD-15,Cloud connections and deployments (web app),Download quota,P0,Functional,S,MAX_DOWNLOADABLE_HARNESSES=1 (default); an org with no builds yet.,"1. Build harness A (editor Build step or a version).
+2. Build A again for another platform.
+3. Build harness B.
+4. Delete A; build B.","A builds and downloads (twice). B: 'Your plan includes binary downloads for 1 harness…'. After deleting A, B builds.",,,,,
+CLD-08,Cloud connections and deployments (web app),Public OIDC documents,P0,Functional,S,,"1. `curl <site>/oidc/.well-known/openid-configuration`
+2. `curl <site>/oidc/jwks`","issuer is <site>/oidc, RS256 only; JWKS has one RSA key. Both public, no login.",,,,,
 PLAY-01,Test playground (builder),Start a test instance,P0,Functional,L,,1. Open Test → Start test instance.,Status 'Test instance running at /preview/<id>/v1'; chat box focused.,,,,,
 PLAY-02,Test playground (builder),Chat with streaming and activity,P0,Functional,L,,"1. Send '[[tool:calculator {""expression"":""2^10""}]]'.",Agent activity panel shows the tool call (activity is always streamed in previews); answer 'TOOL_RESULT: 1024'; trace id shown.,,,,,
 PLAY-03,Test playground (builder),Markdown rendering,P2,UI,L,,1. Send '[[say:**bold** and `code`]]' and a fenced code block.,"Bold, inline code and code blocks render; HTML is escaped.",,,,,

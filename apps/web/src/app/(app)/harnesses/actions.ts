@@ -79,6 +79,21 @@ export async function buildVersion(id: string, version: number, target: string, 
   return { ok: true, link: res.data };
 }
 
+/** Builds the saved draft (the editor's Build step); counts toward the download quota. */
+export async function buildDraft(id: string, target: string, docker: boolean): Promise<BuildResult> {
+  const [os, arch] = String(target).split("/");
+  const res = await api<BuildLink>(`${await base(id)}/draft/builds`, {
+    method: "POST",
+    body: { os, arch, docker: docker === true },
+    timeoutMs: 420_000,
+  });
+  if (!res.ok) {
+    return { ok: false, error: res.message, problems: Array.isArray(res.details?.problems) ? (res.details.problems as string[]) : undefined };
+  }
+  revalidatePath(`/harnesses/${id}`);
+  return { ok: true, link: res.data };
+}
+
 /** A fresh 10-minute link for an earlier build. */
 export async function buildLink(id: string, buildId: string): Promise<BuildResult> {
   if (!ID.test(buildId)) return { ok: false, error: "No such build." };

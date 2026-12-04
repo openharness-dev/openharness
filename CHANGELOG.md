@@ -4,7 +4,32 @@ Notable changes to OpenHarness. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+### Changed
+- **Everything requires an account.** The anonymous builder at `/build` is retired and redirects to Harnesses. The builder's open download endpoint is closed (410). Test instances and builder endpoints need a session. The public routes are listed in docs/DEPLOY.md.
+
 ### Added
+- **Download quota:** an organization can download binaries for at most `MAX_DOWNLOADABLE_HARNESSES` harnesses (default 1). More builds of the same harness are always allowed.
+  - The editor's Build step now builds the saved draft through the API: signed, listed in the harness's build history, audited and counted.
+- **Several cloud accounts per organization**, including more than one connection to the same AWS account; each environment can deploy to a different account.
+- **Deploy worker:**
+  - creates deployments in customers' AWS accounts with Pulumi: two Secrets Manager secrets, a scoped instance role, a security group, and an IMDSv2-only instance;
+  - the instance runs the signed agent behind Caddy with Let's Encrypt;
+  - DNS on Cloudflare, or `<ip>.sslip.io` before the move;
+  - health wait, key sync, Retry of the failed step, and removal.
+- **Deploy console:** the page follows progress live, shows where to put model keys, and offers Retry.
+- **Runtime:** `--secrets` takes several sources.
+- **Cloud connections and deployments (control plane):**
+  - an OIDC issuer (`/oidc`, RS256 with RSA-3072) and a CloudFormation template for connecting an AWS account with no shared keys, plus verification through STS;
+  - deployments of an environment's version, with an event timeline and endpoint API keys stored hashed and shown once;
+  - deploy jobs queued in River in the same transaction;
+  - agent heartbeats summed into daily usage with p95;
+  - Deployments and Cloud connections pages, and a Deploy panel on each harness.
+- **Agent runtime, ready for deployment:**
+  - `--secrets aws-sm:<ARN>|file:<path>` loads key values from AWS Secrets Manager (instance role, SigV4, no SDK) or a file, refreshed every 5 minutes;
+  - endpoint keys can be stored as `sha256:` hashes;
+  - `/readyz` readiness checks;
+  - heartbeats with aggregate counters only;
+  - draining on SIGTERM.
 - **Test instances in a sandbox:** the editor's Test step runs in its own `preview` service, optionally under gVisor (`PREVIEW_RUNTIME=runsc`). The service has no secrets or volume, a read-only filesystem and no capabilities, and the builder refuses test instances.
 - **Signed downloads:** saved versions build into cached, minisign-signed binaries with 10-minute download links. Every build is recorded per organization and audited. The public key is at `/signing-key.pub`.
 - **The editor in the web app:** all builder steps, the Test step and Build & download, with autosave, conflict handling and server-side validation.

@@ -23,6 +23,9 @@ export type EditorCtx = {
   goTo: (step: string) => void;
   /** Problems from the Go validator; null while unknown. */
   errors: string[] | null;
+  harnessId: string;
+  /** True when the draft on the server matches the editor (nothing pending). */
+  saved: boolean;
 };
 
 export const Editor = createContext<EditorCtx | null>(null);
