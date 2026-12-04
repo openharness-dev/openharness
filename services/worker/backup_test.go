@@ -71,8 +71,9 @@ func TestPulumiStateSurvivesDiskLoss(t *testing.T) {
 	if k := srv.Keys(); len(k) != 1 || k[0] != stateKey(id) {
 		t.Fatalf("saved state = %v", k)
 	}
-	if raw, _ := store.Get(ctx, stateKey(id), maxStateBytes); strings.Contains(string(raw), "i-one") {
-		t.Fatal("a secret output is readable in the saved state")
+	raw, _ := store.Get(ctx, stateKey(id), maxStateBytes)
+	if strings.Contains(string(raw), "i-one") || strings.Contains(string(raw), "resources") {
+		t.Fatal("the saved state is readable")
 	}
 
 	// A new disk: the state comes back, and the deployment can be removed.
@@ -102,6 +103,33 @@ func TestPulumiStateSurvivesDiskLoss(t *testing.T) {
 	}
 	if k := srv.Keys(); len(k) != 0 {
 		t.Fatalf("state left after removal: %v", k)
+	}
+}
+
+func TestSeal(t *testing.T) {
+	secret := []byte(`{"token":"ohd_secret"}`)
+	a, err := seal("pass", "dep-1", secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := seal("pass", "dep-1", secret)
+	if string(a) == string(b) || strings.Contains(string(a), "ohd_") {
+		t.Fatal("not encrypted with a fresh key each time")
+	}
+	if got, err := unseal("pass", "dep-1", a); err != nil || string(got) != string(secret) {
+		t.Fatalf("unseal: %q %v", got, err)
+	}
+	damaged := append([]byte{}, a...)
+	damaged[len(damaged)-1] ^= 1
+	for name, f := range map[string]func() ([]byte, error){
+		"wrong passphrase":   func() ([]byte, error) { return unseal("other", "dep-1", a) },
+		"another deployment": func() ([]byte, error) { return unseal("pass", "dep-2", a) },
+		"damaged":            func() ([]byte, error) { return unseal("pass", "dep-1", damaged) },
+		"plain file":         func() ([]byte, error) { return unseal("pass", "dep-1", secret) },
+	} {
+		if _, err := f(); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
 	}
 }
 

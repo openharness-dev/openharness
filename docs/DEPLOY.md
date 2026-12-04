@@ -149,7 +149,7 @@ The worker needs up to about 1 GB of memory while Pulumi runs. On the 4 GB serve
 
 With R2 configured:
 - **Finished builds** move there, and downloads come straight from R2 through links that last 10 minutes. Builds are deleted after 30 days. If R2 is unavailable, new builds stay on the server's disk and are served from there.
-- **Deployment state** (Pulumi) is copied there after every change. If the worker's volume is lost, the next job for a deployment restores its state first.
+- **Deployment state** (Pulumi) is copied there after every change. The copies are encrypted with `PULUMI_CONFIG_PASSPHRASE`, so keep that safe. If the worker's volume is lost, the next job for a deployment restores its state first.
 - **The database** is dumped there every night and kept for 30 days, separately from the database provider's own backups.
 
 Use two buckets with separate keys, so the builder can't read your backups:

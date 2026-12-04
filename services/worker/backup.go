@@ -2,11 +2,11 @@ package main
 
 // Copies kept in object storage (Cloudflare R2), all optional:
 //
-//   pulumi/dep-<id>.json  each deployment's Pulumi state, after every change.
+//   pulumi/dep-<id>.state each deployment's Pulumi state, after every change.
 //                         If the worker's disk is lost, the next job for that
 //                         deployment restores it, so it can still be updated
-//                         and removed. Secrets in it are encrypted with
-//                         PULUMI_CONFIG_PASSPHRASE.
+//                         and removed. Encrypted with
+//                         PULUMI_CONFIG_PASSPHRASE (seal.go).
 //   db/<time>.dump        a full database dump every night, kept 30 days
 //                         (pg_restore format), independent of the database
 //                         provider's own backups.
@@ -36,7 +36,7 @@ const (
 	maxStateBytes = 64 << 20
 )
 
-func stateKey(deploymentID string) string { return "pulumi/" + stackName(deploymentID) + ".json" }
+func stateKey(deploymentID string) string { return "pulumi/" + stackName(deploymentID) + ".state" }
 
 func hasResources(d apitype.UntypedDeployment) bool {
 	var v struct {
@@ -65,6 +65,9 @@ func (pp *pulumiProvisioner) restoreState(ctx context.Context, s auto.Stack, dep
 	if err != nil {
 		return fmt.Errorf("check for saved deployment state: %w", err)
 	}
+	if raw, err = unseal(pp.passphrase, stackName(deploymentID), raw); err != nil {
+		return fmt.Errorf("saved deployment state: %w", err)
+	}
 	var saved apitype.UntypedDeployment
 	if err := json.Unmarshal(raw, &saved); err != nil {
 		return fmt.Errorf("saved deployment state: %w", err)
@@ -88,7 +91,10 @@ func (pp *pulumiProvisioner) saveState(ctx context.Context, s auto.Stack, deploy
 	if err == nil {
 		var b []byte
 		if b, err = json.Marshal(st); err == nil {
-			err = pp.backups.Put(ctx, stateKey(deploymentID), b, "application/json")
+			b, err = seal(pp.passphrase, stackName(deploymentID), b)
+		}
+		if err == nil {
+			err = pp.backups.Put(ctx, stateKey(deploymentID), b, "application/octet-stream")
 		}
 	}
 	if err != nil {
