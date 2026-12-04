@@ -33,6 +33,16 @@ services:
       DATABASE_URL: postgres://openharness:openharness@db:5432/openharness
       AUTH_ISSUER: http://localhost:3000
       BUILDER_INTERNAL_TOKEN: local-builder-token
+      WORKER_INTERNAL_TOKEN: local-worker-token
+
+  worker:
+    environment:
+      DATABASE_URL: postgres://openharness:openharness@db:5432/openharness
+      DATABASE_URL_UNPOOLED: postgres://openharness:openharness@db:5432/openharness
+      SITE_URL: http://localhost:3000
+      WORKER_INTERNAL_TOKEN: local-worker-token
+      BUILDER_INTERNAL_TOKEN: local-builder-token
+      PULUMI_CONFIG_PASSPHRASE: local-only-passphrase
 
   builder:
     environment:

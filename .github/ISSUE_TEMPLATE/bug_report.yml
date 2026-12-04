@@ -1,0 +1,54 @@
+name: Bug report
+description: Something doesn't work as documented.
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! **Security problems go to [private reporting](https://github.com/openharness-dev/openharness/security/advisories/new), not here.**
+        Please never paste API keys, tokens or passwords.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where did it happen?
+      options:
+        - Downloaded agent binary (runtime)
+        - Builder / editor
+        - Test step (test instance)
+        - Web app (accounts, orgs, saved harnesses, builds)
+        - Self-hosting / deployment
+        - Docs
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: The smallest set of steps that shows the problem. Attach the agent spec if it matters (remove anything private).
+      placeholder: |
+        1. …
+        2. …
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or error output
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Commit SHA, the binary's `--version` output, or "hosted app".
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: OS and architecture, browser, model provider; Docker/Coolify if self-hosting.

@@ -8,6 +8,10 @@ const builder = process.env.BUILDER_INTERNAL_URL ?? "http://builder:7070";
 // Test instances run in their own sandboxed service (compose: preview). In
 // local development without Docker, one builder process serves both, so an
 // explicit BUILDER_INTERNAL_URL stands in for it.
+// The control-plane API: two of its routes are public through this front
+// door: the OIDC documents cloud providers fetch to trust our tokens, and
+// deployed agents' heartbeats.
+const apiUrl = process.env.API_INTERNAL_URL ?? "http://api:8080";
 const preview =
   process.env.PREVIEW_INTERNAL_URL ?? (process.env.BUILDER_INTERNAL_URL ? builder : "http://preview:7070");
 
@@ -49,12 +53,22 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return {
       beforeFiles: [
-        { source: "/build", destination: `${builder}/` },
+        // Builder endpoints the app uses (src/proxy.ts requires a session for
+        // the API ones). Downloads are signed capability links; the public
+        // key lets anyone verify them.
+        { source: "/api/catalog", destination: `${builder}/api/catalog` },
+        { source: "/api/validate", destination: `${builder}/api/validate` },
+        { source: "/dl/:path*", destination: `${builder}/dl/:path*` },
+        { source: "/signing-key.pub", destination: `${builder}/signing-key.pub` },
         { source: "/api/preview", destination: `${preview}/api/preview` },
         { source: "/preview/:path*", destination: `${preview}/preview/:path*` },
+        { source: "/oidc/:path*", destination: `${apiUrl}/oidc/:path*` },
+        { source: "/api/agents/heartbeat", destination: `${apiUrl}/v1/agents/heartbeat` },
       ],
+      // No catch-all to the builder: its anonymous UI and open build
+      // endpoint are not reachable from outside.
       afterFiles: [],
-      fallback: [{ source: "/:path*", destination: `${builder}/:path*` }],
+      fallback: [],
     };
   },
 };

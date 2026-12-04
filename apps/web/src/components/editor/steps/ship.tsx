@@ -10,6 +10,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import type { Spec } from "@/lib/spec.generated";
 import { Callout, CodeBlock, Section, useEditor } from "../fields";
 import { stepOfError } from "../errors";
+import { buildDraft } from "@/app/(app)/harnesses/actions";
 
 type Target = { os: string; arch: string; family?: string; label: string; archLabel?: string };
 type BuilderInfo = { public: boolean; targets: Target[]; hostTarget: { os: string; arch: string } | null };
@@ -528,23 +529,10 @@ function guessTarget(info: BuilderInfo): string {
   return "linux/amd64";
 }
 
-function filenameFrom(cd: string | null): string {
-  if (!cd) return "";
-  const star = /filename\*\s*=\s*(?:UTF-8'')?([^;]+)/i.exec(cd);
-  if (star) {
-    try {
-      return decodeURIComponent(star[1].trim().replace(/^"|"$/g, ""));
-    } catch {
-      /* fall through */
-    }
-  }
-  return /filename\s*=\s*"?([^";]+)"?/i.exec(cd)?.[1].trim() ?? "";
-}
-
 const defaultBinaryName = (s: Spec, t: Target) => `${s.name || "agent"}-${t.os}-${t.arch}${t.os === "windows" ? ".exe" : ""}`;
 
 export function BuildStep() {
-  const { spec, errors } = useEditor();
+  const { spec, errors, harnessId, saved } = useEditor();
   const { info, infoError, target, setTarget, docker, setDocker } = useShip();
   const [busy, setBusy] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -568,6 +556,9 @@ export function BuildStep() {
   const families = OS_FAMILIES.filter((f) => info.targets.some((x) => familyOf(x) === f.id));
   const blocked = errors == null || errors.length > 0;
 
+  // Builds go through the API: signed, recorded in the harness's build
+  // history, audited, and counted toward the org's download quota. They use
+  // the saved draft, so wait for autosave first.
   async function build() {
     setBusy(true);
     setElapsed(0);
@@ -575,27 +566,18 @@ export function BuildStep() {
     setBuildErrors([]);
     setResult(null);
     try {
-      const res = await fetch("/api/build", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ spec, os: t.os, arch: t.arch, docker }),
-      });
+      const res = await buildDraft(harnessId, `${t.os}/${t.arch}`, docker);
       if (!res.ok) {
-        const j = await readJSON(res);
-        if (Array.isArray(j?.errors) && j.errors.length) setBuildErrors(j.errors);
-        throw new Error(messageOf(j, res));
+        if (res.problems?.length) setBuildErrors(res.problems);
+        throw new Error(res.error);
       }
-      const blob = await res.blob();
-      const filename = filenameFrom(res.headers.get("Content-Disposition")) || defaultBinaryName(spec, t);
-      const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
+      a.href = res.link.downloadUrl;
+      a.rel = "noopener";
       document.body.appendChild(a);
       a.click();
       a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 30_000);
-      setResult({ filename, size: blob.size, label: t.label, os: t.os, docker });
+      setResult({ filename: res.link.build.filename, size: res.link.build.size, label: t.label, os: t.os, docker });
     } catch (e) {
       setBuildError((e as Error).message);
     } finally {
@@ -712,10 +694,11 @@ export function BuildStep() {
           </div>
         </div>
         <div className="build-actions">
-          <button type="button" className="btn" disabled={busy || blocked} onClick={build}>
+          <button type="button" className="btn" disabled={busy || blocked || !saved} onClick={build}>
             {busy ? "Building…" : docker ? `Build ${t.label} + Docker` : `Build for ${t.label}`}
           </button>
           {busy ? <span className="muted small mono">{elapsed}s elapsed</span> : null}
+          {!saved && !busy ? <span className="muted small">Saving the draft first…</span> : null}
         </div>
         {busy ? (
           <>

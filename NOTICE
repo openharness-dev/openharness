@@ -1,0 +1,15 @@
+OpenHarness
+Copyright 2026 The OpenHarness Authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+"The OpenHarness Authors" means the people and organizations listed in the
+Git history of https://github.com/openharness-dev/openharness.
+
+Agent binaries built by OpenHarness contain the OpenHarness runtime (the
+runtime/, spec/ and cmd/harness/ directories) and are covered by the same
+license. If you redistribute such a binary, include this NOTICE file and the
+LICENSE, as section 4 of the license requires. Your agent spec (your prompt,
+tools, configuration) is yours; the license does not cover it.
+
+The OpenHarness name and logo are not licensed for use beyond describing this
+project (see section 6 of the license).

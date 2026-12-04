@@ -155,7 +155,7 @@ export function BuildsPanel({
               {builds.map((b) => (
                 <tr key={b.id}>
                   <td>
-                    <span className="mono">v{b.version}</span> {targetLabel(b)}
+                    <span className="mono">{b.version == null ? "draft" : `v${b.version}`}</span> {targetLabel(b)}
                     <div className="muted small">
                       {b.filename} · {size(b.size)}
                     </div>

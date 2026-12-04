@@ -82,6 +82,9 @@ With `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` set (Cloudflare dashboard �
    | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | optional, see [Bot protection](#bot-protection-optional) | secret key: yes |
    | `OPENHARNESS_GA_ID` | your GA4 Measurement ID, or empty | no |
    | `BUILDER_INTERNAL_TOKEN` | 32+ random bytes: `openssl rand -base64 32`. The API uses it to ask the builder for signed builds of saved versions over the private network; it also keys the download links. Unset, the **Builds** panel answers "not configured". Use a different value on staging and production. | yes |
+   | `OIDC_SIGNING_KEY` | Signs the 5-minute tokens that customers' AWS accounts trust for cloud connections. Generate once per environment (see [Cloud deployments](#cloud-deployments-aws)); changing it breaks every existing connection until it is checked again. Unset: a throwaway key, so connections break on each restart. | yes |
+   | `MAX_DOWNLOADABLE_HARNESSES` | optional: how many harnesses an organization can download binaries for, default `1` (`0` = unlimited). More builds of a harness that already has one, other versions and platforms included, are always allowed; deleting a harness frees its place. Per-plan limits replace this with billing. | no |
+   | `RUN_DOMAIN` | optional: deployments get `https://<name>.<RUN_DOMAIN>`; default `run.openharness.tech` | no |
    | `PREVIEW_RUNTIME` | optional: `runsc` once gVisor is installed on the server (see [Test instances in a gVisor sandbox](#test-instances-in-a-gvisor-sandbox)); unset means `runc` | no |
    | `OPENHARNESS_SIGNING_KEY` | optional: a base64 Ed25519 seed for signing downloads. Unset, the builder makes one on first start and keeps it on the volume (see [Signed downloads](#signed-downloads)). | yes |
 
@@ -90,6 +93,57 @@ With `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` set (Cloudflare dashboard �
 6. **Deploy**, then open `https://app.openharness.tech`, create an account, click the link in the verification email, and open **Org → Audit log**: it should list "Created the organization". That one page exercises the web app, email, the database, the Go API and its token check.
 
 Health checks come from the Dockerfiles: `web` → `/healthz`, `api` → `/healthz` (liveness; `/readyz` also checks the database), `builder` and `preview` → `/healthz`.
+
+## Cloud deployments (AWS)
+
+Organizations connect their own AWS accounts and deploy a harness environment there. The `worker` service runs the deploy jobs the API queues (River, in Postgres). It uses the Pulumi Automation API, with the Pulumi CLI and AWS provider pinned in its image.
+
+**What a deployment creates** in the customer's account (Starter tier, the default VPC):
+- two Secrets Manager secrets:
+  - `openharness/<connection>/<name>/platform`, managed by OpenHarness: endpoint key hashes and the heartbeat token;
+  - `…/env`, created empty for the customer's model keys and never touched again;
+- an instance role that can read only those two secrets;
+- a security group with 80 and 443 in;
+- an Amazon Linux 2023 instance: IMDSv2 only, encrypted disk.
+
+On first boot the instance downloads the agent (a signed build of the version) and Caddy, checks each against a pinned hash, and runs both as locked-down systemd services. Caddy gets a Let's Encrypt certificate for the hostname. The worker then waits for `https://<host>/healthz` and marks the deployment active. The deployment page tells the customer which keys to put in the `…/env` secret, and the agent picks them up within 5 minutes.
+
+Failures are shown with their step (build, provision, dns, health, destroy). **Retry** repeats that step from whatever already exists.
+
+**How a connection works:**
+- OpenHarness runs an OIDC issuer at `SITE_URL/oidc`, with its discovery document and JWKS public through `web`.
+- Connecting an account means running our CloudFormation template there. It creates an IAM OIDC provider for that issuer and one role, `OpenHarnessDeployer-…`.
+- The role's trust policy accepts only tokens whose subject is `org:<org>:connection:<id>`, with audience `sts.amazonaws.com`.
+- Tokens are minted per job and live 5 minutes, so no AWS keys are shared or stored.
+- The role can manage only instances and security groups tagged with that connection, secrets under `openharness/<connection>/`, and instance roles under `/openharness/<connection>/`.
+- "Verify" assumes the role with a fresh token and makes one read-only EC2 call.
+
+**Before the first connection**, set `OIDC_SIGNING_KEY` in Coolify (secret): an RSA key of at least 3072 bits. P-256 keys are refused (the NSA's December 2026 advisory leaves that curve off its approved list), which disables cloud deployments until the key is replaced. Generate a separate key for each environment:
+
+```bash
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 | openssl pkcs8 -topk8 -nocrypt -outform DER | base64 | tr -d '\n'
+```
+
+AWS must be able to fetch `https://app.openharness.tech/oidc/.well-known/openid-configuration` over the internet. It is served by the API through `web`; check it after deploying.
+
+**Agents report back** to `SITE_URL/api/agents/heartbeat` with a per-deployment token: counts only, never prompts or replies. The tokens are stored only as SHA-256 hashes, in a table the tenant role can't read.
+
+**Endpoints** are `https://<name>.run.openharness.tech` once DNS is on Cloudflare: the worker creates the A records through Cloudflare's API. Until `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ZONE_ID` are set, each instance uses `https://<its-ip>.sslip.io`, which still has a real certificate.
+
+**Moving openharness.tech's DNS to Cloudflare** (free plan):
+1. In Cloudflare, **Add a domain** and enter openharness.tech. It imports the current records. Check that every record from Namecheap is there: `app`, `app.staging`, the root, `send` and `resend._domainkey` (Resend), and the MX and SPF records for email forwarding. Leave the app records **DNS only** (grey cloud), because Coolify's proxy issues their certificates.
+2. In Namecheap, under **Domain → Nameservers**, choose **Custom DNS** and enter the two nameservers Cloudflare shows. The change takes minutes to hours.
+3. In Cloudflare, create an API token with **Zone → DNS → Edit** for openharness.tech only. In Coolify, set it as `CLOUDFLARE_API_TOKEN` (secret), and the zone id from the domain's overview page as `CLOUDFLARE_ZONE_ID`.
+
+**Worker settings** (Coolify):
+
+| Variable | Value | Secret |
+|---|---|---|
+| `WORKER_INTERNAL_TOKEN` | random (`openssl rand -base64 32`); shared by `api` and `worker`, which asks the API for 5-minute cloud tokens | yes |
+| `PULUMI_CONFIG_PASSPHRASE` | random; encrypts secrets in the Pulumi state on the `worker-data` volume. **Back it up**: without it the stacks can't be updated or removed | yes |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ZONE_ID` | after the DNS move (above) | token: yes |
+
+The worker needs up to about 1 GB of memory while Pulumi runs. On the 4 GB server, that is a reason to resize to 8 GB before the public beta, as the plan says.
 
 ## Test instances in a gVisor sandbox
 
@@ -127,6 +181,17 @@ On top of that, `preview` can run under [gVisor](https://gvisor.dev) (`runsc`). 
 Without `PREVIEW_RUNTIME`, `preview` runs with Docker's default runtime, `runc`, and keeps every other restriction. If `PREVIEW_RUNTIME=runsc` is set on a server without gVisor, the `preview` container fails to start, and so does `web`, which waits for it. Install gVisor first.
 
 The `sandbox` network is only for `web` and `preview`. Coolify may also attach every service to the resource's own network. That's why public mode doesn't rely on networks alone: it refuses connections to private addresses after DNS resolution, wherever the preview runs.
+
+## What is public
+
+Everything in the app requires a signed-in, verified account: harnesses, the editor, test instances (`/api/preview`, `/preview/*`), the builder's catalog and validation, builds and deployments. The anonymous builder at `/build` is retired: it redirects to Harnesses, and the builder's open download endpoint (`/api/build`) answers 410. The builder and preview services have no public routes of their own; `web` forwards only what the app needs.
+
+Public by design:
+- sign-in, sign-up and account recovery pages, and `/healthz`;
+- `/oidc/*`, which cloud providers fetch to trust our tokens;
+- `/api/agents/heartbeat`, authenticated by a deployment token;
+- `/dl/*`, 10-minute signed links (instances download their binary through one);
+- `/signing-key.pub`, so anyone can verify a download.
 
 ## Signed downloads
 

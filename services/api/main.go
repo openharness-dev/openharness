@@ -12,6 +12,8 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -42,9 +44,28 @@ func env(key, def string) string {
 	return def
 }
 
+func envInt(key string, def int) int {
+	if v := os.Getenv(key); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+			return n
+		}
+	}
+	return def
+}
+
 func main() {
 	healthcheck := flag.Bool("healthcheck", false, "probe /healthz on the local port and exit (container health checks)")
+	genKey := flag.Bool("gen-oidc-key", false, "print a new OIDC_SIGNING_KEY value and exit")
 	flag.Parse()
+	if *genKey {
+		k, err := GenerateOIDCKey()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		fmt.Println(k)
+		return
+	}
 	addr := net.JoinHostPort(env("HOST", "0.0.0.0"), env("PORT", "8080"))
 
 	if *healthcheck {
@@ -66,7 +87,8 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	s := &Server{log: log, started: time.Now(), version: version, commit: commit}
+	s := &Server{log: log, started: time.Now(), version: version, commit: commit,
+		cloud: newAWSVerifier(), runDomain: env("RUN_DOMAIN", "run.openharness.tech"), workerToken: os.Getenv("WORKER_INTERNAL_TOKEN"), downloadLimit: envInt("MAX_DOWNLOADABLE_HARNESSES", 1)}
 	if dsn := os.Getenv("DATABASE_URL"); dsn != "" {
 		cfg, err := pgxpool.ParseConfig(dsn)
 		if err != nil {
@@ -84,7 +106,14 @@ func main() {
 			os.Exit(1)
 		}
 		defer p.Close()
-		s.db, s.migs, s.store, s.harnesses = pool{p}, pool{p}, pool{p}, pool{p}
+		s.db, s.migs, s.store, s.harnesses, s.deploys = pool{p}, pool{p}, pool{p}, pool{p}, pool{p}
+		// River's tables via its own migrator; a failure leaves the rest of
+		// the API working and deploy routes answering 503.
+		if jobs, err := NewRiverJobs(ctx, p); err != nil {
+			log.Error("job queue unavailable; cloud deployments disabled", "err", err.Error())
+		} else {
+			s.jobs = jobs
+		}
 	} else {
 		log.Warn("DATABASE_URL not set; /readyz will report not_ready")
 	}
@@ -99,6 +128,16 @@ func main() {
 	// (the token's iss), and the keys come from its JWKS over the private network.
 	if issuer := os.Getenv("AUTH_ISSUER"); issuer != "" {
 		s.verifier = NewVerifier(env("AUTH_JWKS_URL", "http://web:3000/api/auth/jwks"), issuer)
+		// Our OIDC issuer for cloud connections lives under the same site.
+		o, ephemeral, err := NewOIDCIssuer(env("OIDC_ISSUER", strings.TrimRight(issuer, "/")+"/oidc"), os.Getenv("OIDC_SIGNING_KEY"))
+		if err != nil {
+			// Only cloud connections need it; the rest of the API keeps working.
+			log.Error("OIDC issuer; cloud deployments disabled", "err", err.Error())
+		}
+		if ephemeral {
+			log.Warn("OIDC_SIGNING_KEY not set; using a throwaway key, so cloud connections stop working after a restart")
+		}
+		s.oidc = o
 	} else {
 		log.Warn("AUTH_ISSUER not set; authenticated routes will answer 503")
 	}

@@ -24,16 +24,26 @@ type MigrationCounter interface {
 // Server is the OpenHarness control-plane API: health, status, and the
 // authenticated /v1 resources.
 type Server struct {
-	db        Pinger           // nil when DATABASE_URL is not set
-	migs      MigrationCounter // nil when DATABASE_URL is not set
-	store     Store            // nil when DATABASE_URL is not set
-	harnesses HarnessStore     // nil when DATABASE_URL is not set
-	builds    BuildService     // nil when BUILDER_INTERNAL_TOKEN is not set
-	verifier  *Verifier        // nil when AUTH_ISSUER is not set
-	log       *slog.Logger
-	started   time.Time
-	version   string
-	commit    string
+	db          Pinger           // nil when DATABASE_URL is not set
+	migs        MigrationCounter // nil when DATABASE_URL is not set
+	store       Store            // nil when DATABASE_URL is not set
+	harnesses   HarnessStore     // nil when DATABASE_URL is not set
+	builds      BuildService     // nil when BUILDER_INTERNAL_TOKEN is not set
+	deploys     DeployStore      // nil when DATABASE_URL is not set
+	jobs        Jobs             // nil until River is set up
+	oidc        *OIDCIssuer      // nil when AUTH_ISSUER is not set
+	cloud       CloudVerifier
+	runDomain   string // deployments get <slug>.<runDomain>
+	workerToken string // shared with the deploy worker (WORKER_INTERNAL_TOKEN)
+	// downloadLimit is how many harnesses an org can download binaries
+	// for (MAX_DOWNLOADABLE_HARNESSES; 0 = unlimited). One number for now;
+	// per-plan entitlements replace it with billing.
+	downloadLimit int
+	verifier      *Verifier // nil when AUTH_ISSUER is not set
+	log           *slog.Logger
+	started       time.Time
+	version       string
+	commit        string
 }
 
 func (s *Server) Handler() http.Handler {
@@ -57,8 +67,31 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/orgs/{orgId}/harnesses/{id}/versions/{n}/restore", h(s.restoreVersion))
 	mux.HandleFunc("PUT /v1/orgs/{orgId}/harnesses/{id}/environments/{env}", h(s.setEnvironment))
 	mux.HandleFunc("POST /v1/orgs/{orgId}/harnesses/{id}/versions/{n}/builds", h(s.buildVersion))
+	mux.HandleFunc("POST /v1/orgs/{orgId}/harnesses/{id}/draft/builds", h(s.buildDraft))
 	mux.HandleFunc("GET /v1/orgs/{orgId}/harnesses/{id}/builds", h(s.listBuilds))
 	mux.HandleFunc("POST /v1/orgs/{orgId}/harnesses/{id}/builds/{buildId}/link", h(s.buildLink))
+	d := func(f http.HandlerFunc) http.HandlerFunc { return s.requireAuth(s.requireDeploys(f)) }
+	mux.HandleFunc("GET /v1/orgs/{orgId}/connections", d(s.listConnections))
+	mux.HandleFunc("POST /v1/orgs/{orgId}/connections", d(s.createConnection))
+	mux.HandleFunc("GET /v1/orgs/{orgId}/connections/{connectionId}/template", d(s.connectionTemplate))
+	mux.HandleFunc("POST /v1/orgs/{orgId}/connections/{connectionId}/verify", d(s.verifyConnection))
+	mux.HandleFunc("DELETE /v1/orgs/{orgId}/connections/{connectionId}", d(s.deleteConnection))
+	mux.HandleFunc("GET /v1/orgs/{orgId}/deployments", d(s.listDeployments))
+	mux.HandleFunc("GET /v1/orgs/{orgId}/harnesses/{id}/deployments", d(s.listDeployments))
+	mux.HandleFunc("POST /v1/orgs/{orgId}/harnesses/{id}/deployments", d(s.createDeployment))
+	mux.HandleFunc("GET /v1/orgs/{orgId}/deployments/{deploymentId}", d(s.getDeployment))
+	mux.HandleFunc("DELETE /v1/orgs/{orgId}/deployments/{deploymentId}", d(s.destroyDeployment))
+	mux.HandleFunc("POST /v1/orgs/{orgId}/deployments/{deploymentId}/retry", d(s.retryDeployment))
+	mux.HandleFunc("POST /v1/orgs/{orgId}/deployments/{deploymentId}/keys", d(s.createEndpointKey))
+	mux.HandleFunc("DELETE /v1/orgs/{orgId}/deployments/{deploymentId}/keys/{keyId}", d(s.revokeEndpointKey))
+	// Public: deployed agents' heartbeats (deployment token) and the OIDC
+	// documents cloud providers fetch.
+	mux.HandleFunc("POST /v1/agents/heartbeat", s.heartbeat)
+	mux.HandleFunc("POST /internal/oidc-token", s.mintForWorker)
+	if s.oidc != nil {
+		mux.HandleFunc("GET /oidc/.well-known/openid-configuration", s.oidc.handleDiscovery)
+		mux.HandleFunc("GET /oidc/jwks", s.oidc.handleJWKS)
+	}
 	// GET-only so a wrong method on a real route still answers 405, not 404.
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "no such route")

@@ -22,15 +22,13 @@ export function TopbarFrame({ children }: { children: ReactNode }) {
   );
 }
 
-/** The public top bar: Builder, GitHub, and Sign in or Dashboard. */
+/** The public top bar: GitHub, and Sign in or Dashboard. */
 export async function Topbar() {
   // The landing page must render even if the database is down.
   const session = await getSession().catch(() => null);
   return (
     <TopbarFrame>
       <nav className="topbar-nav" aria-label="Main">
-        {/* Plain links: /build is served by the builder behind a rewrite. */}
-        <a href="/build">Builder</a>
         <a href="https://github.com/openharness-dev/openharness" rel="noreferrer">
           GitHub
         </a>

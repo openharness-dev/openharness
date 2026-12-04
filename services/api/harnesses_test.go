@@ -14,8 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	"openharness/spec"
 )
 
@@ -72,7 +70,7 @@ func TestRealDatabaseHarnesses(t *testing.T) {
 		t.Skip("TEST_DATABASE_URL not set")
 	}
 	ctx := context.Background()
-	p, err := pgxpool.New(ctx, dsn)
+	p, err := newTestPool(ctx, dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,6 +253,37 @@ func TestRealDatabaseHarnesses(t *testing.T) {
 	fb.gone = true
 	code, out = call("dev", "POST", base+"/"+id+"/builds/"+buildID+"/link", nil)
 	expect(code, out, 410, "relink an evicted build")
+
+	// Draft builds (the editor's Build step) are recorded without a version.
+	code, out = call("dev", "POST", base+"/"+id+"/draft/builds", map[string]any{"os": "linux", "arch": "amd64"})
+	expect(code, out, 201, "build the draft")
+	if out["build"].(map[string]any)["version"] != nil {
+		t.Fatalf("draft build has a version: %v", out)
+	}
+
+	// Download quota: binaries for one harness per org; more builds of that
+	// harness are fine, another harness is refused until the first is deleted.
+	s.downloadLimit = 1
+	code, out = call("dev", "POST", vb, map[string]any{"os": "darwin", "arch": "arm64"})
+	expect(code, out, 201, "another build of the same harness")
+	code, out = call("dev", "POST", base, map[string]any{"name": "Second bot", "preset": "support"})
+	expect(code, out, 201, "second harness")
+	second := out["id"].(string)
+	code, out = call("dev", "POST", base+"/"+second+"/draft/builds", map[string]any{"os": "linux", "arch": "amd64"})
+	expect(code, out, 403, "second harness over the quota")
+	if e := out["error"].(map[string]any); e["code"] != "download_limit" || e["limit"] != 1.0 {
+		t.Fatalf("quota error = %v", out)
+	}
+	code, out = call("dev", "POST", base+"/"+second+"/versions", map[string]any{"message": "v1"})
+	expect(code, out, 201, "version of the second harness")
+	code, out = call("dev", "POST", base+"/"+second+"/versions/1/builds", map[string]any{"os": "linux", "arch": "amd64"})
+	expect(code, out, 403, "version build over the quota")
+	s.downloadLimit = 2
+	code, out = call("dev", "POST", base+"/"+second+"/versions/1/builds", map[string]any{"os": "linux", "arch": "amd64"})
+	expect(code, out, 201, "within a larger quota")
+	s.downloadLimit = 0
+	code, out = call("dev", "DELETE", base+"/"+second, nil)
+	expect(code, out, 204, "delete the second harness")
 
 	// Another org: not a member of A (404), and A's harness is invisible via B's path.
 	code, out = call("bowner", "GET", base+"/"+id, nil)

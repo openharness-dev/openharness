@@ -31,7 +31,7 @@ export type HarnessDetail = HarnessSummary & {
 
 export type BuildRecord = {
   id: string;
-  version: number;
+  version: number | null; // null: a build of the draft
   os: string;
   arch: string;
   docker: boolean;

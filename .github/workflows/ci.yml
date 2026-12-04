@@ -119,9 +119,9 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
 
   api:
-    name: Control-plane API (Go + Postgres)
+    name: Control-plane API and deploy worker (Go + Postgres)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:16-alpine
@@ -139,7 +139,9 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: services/api/go.mod
-          cache-dependency-path: services/api/go.sum
+          cache-dependency-path: |
+            services/api/go.sum
+            services/worker/go.sum
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -159,6 +161,12 @@ jobs:
             || { echo "::error::Run 'go run ./cmd/spectypes > ../../apps/web/src/lib/spec.generated.ts' in services/api and commit the result."; exit 1; }
       - name: go vet and test (race detector, real database)
         working-directory: services/api
+        run: |
+          set -o pipefail
+          go vet ./...
+          TEST_DATABASE_URL=$PG_URL go test -race -count=1 -v ./... 2>&1 | tail -40
+      - name: Deploy worker vet and test (Pulumi program with mocks, state machine on the real database)
+        working-directory: services/worker
         run: |
           set -o pipefail
           go vet ./...
@@ -253,7 +261,7 @@ jobs:
           sudo runsc install
           sudo systemctl restart docker
           docker info --format '{{json .Runtimes}}' | jq -e 'has("runsc")'
-      - name: Build and start migrate, api, builder, preview and web against a throwaway Postgres and Mailpit
+      - name: Build and start migrate, api, worker, builder, preview and web against a throwaway Postgres and Mailpit
         env:
           PREVIEW_RUNTIME: runsc
         run: docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build --wait --wait-timeout 600
@@ -262,9 +270,18 @@ jobs:
           set -euo pipefail
           B=http://localhost:3000
           curl -fsS $B/healthz
-          # The legacy builder is reachable through the Next.js front door.
-          curl -fsS $B/build | grep -q "OpenHarness Builder"
-          curl -fsS $B/api/catalog | jq -e '.public == true'
+          # Everything is behind sign-in: the anonymous builder is retired,
+          # the open build endpoint is gone, and builder and test-instance
+          # endpoints need a session. Public: health, OIDC, heartbeats,
+          # signed downloads and the signing key.
+          code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+          [ "$(code $B/build)" = 308 ]
+          [ "$(code -X POST $B/api/build)" = 410 ]
+          for p in /api/catalog /preview/x/v1/models; do [ "$(code $B$p)" = 401 ] || { echo "::error::$p is open"; exit 1; }; done
+          for p in /api/preview /api/validate; do [ "$(code -X POST $B$p)" = 401 ] || { echo "::error::$p is open"; exit 1; }; done
+          # (Separate tests: a failing first half of "a && b" doesn't trip set -e.)
+          [ "$(code $B/index.html)" = 404 ]
+          [ "$(code $B/app.js)" = 404 ]
           # Security headers: nonce CSP on Next pages.
           curl -fsSI $B/sign-in | grep -i "content-security-policy: .*nonce-"
           # The app's front page is the dashboard (signed-out visitors go on to sign-in).
@@ -281,11 +298,14 @@ jobs:
           [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST $B/internal/artifacts -H 'authorization: Bearer local-builder-token')" = 404 ]
           [ "$(curl -s -o /dev/null -w '%{http_code}' $B/dl/x.1.y/agent)" = 410 ]
           $compose exec -T web node -e "Promise.all(['nope','local-builder-token'].map(t=>fetch('http://builder:7070/internal/artifacts',{method:'POST',headers:{Authorization:'Bearer '+t},body:'{}'}).then(r=>r.status))).then(([bad,good])=>{console.log('builder /internal/artifacts:',bad,good);process.exit(bad===404&&good===400?0:1)})"
+          # Cloud connections: our OIDC issuer is public through web, and
+          # agent heartbeats need a deployment token.
+          curl -fsS $B/oidc/.well-known/openid-configuration | jq -e '.issuer == "http://localhost:3000/oidc" and .id_token_signing_alg_values_supported == ["RS256"]'
+          curl -fsS $B/oidc/jwks | jq -e '.keys[0].kty == "RSA" and .keys[0].alg == "RS256"'
+          [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST $B/api/agents/heartbeat -d '{}')" = 401 ]
           # Test instances: their own service, under gVisor, reached through web.
           [ "$(docker inspect -f '{{.HostConfig.Runtime}}' "$($compose ps -q preview)")" = runsc ] || { echo "::error::preview is not running under runsc"; exit 1; }
-          spec=$(curl -fsS $B/api/catalog | jq -c '{spec: .defaults}')
-          pid=$(curl -fsS -X POST $B/api/preview -H 'content-type: application/json' -d "$spec" | jq -r .id)
-          curl -fsS "$B/preview/$pid/v1/models" | jq -e '.data[0].id'
+          # (A test instance through web is checked after sign-in, below.)
           # The builder (signing key, internal token) never runs them.
           $compose exec -T web node -e "fetch('http://builder:7070/api/preview',{method:'POST',body:'{}'}).then(r=>{console.log('builder /api/preview:',r.status);process.exit(r.status===404?0:1)})"
           # From the preview network, web answers but api and builder don't exist.
@@ -323,6 +343,20 @@ jobs:
           # tables, their RLS and grants are in place).
           curl -fsS -b jar $B/harnesses -o harnesses.html
           grep -q "No harnesses yet" harnesses.html || { echo "::error::harnesses page did not load"; sed 's/<[^>]*>/ /g' harnesses.html | tr -s ' ' | head -c 800; exit 1; }
+          # Deployments and connections render through the API (deploy
+          # tables, their RLS, and River's queue tables are in place).
+          curl -fsS -b jar $B/deployments -o deployments.html
+          grep -q "Nothing deployed yet" deployments.html || { echo "::error::deployments page did not load"; sed 's/<[^>]*>/ /g' deployments.html | tr -s ' ' | head -c 800; exit 1; }
+          curl -fsS -b jar $B/deployments/connections -o connections.html
+          grep -q "Connect an AWS account" connections.html || { echo "::error::connections page did not load"; sed 's/<[^>]*>/ /g' connections.html | tr -s ' ' | head -c 800; exit 1; }
+          # Signed in: the builder catalog and a test instance (preview
+          # service, gVisor) work through web.
+          curl -fsS -b jar $B/api/catalog | jq -e '.public == true'
+          spec=$(curl -fsS -b jar $B/api/catalog | jq -c '{spec: .defaults}')
+          pid=$(curl -fsS -b jar -X POST $B/api/preview -H 'content-type: application/json' -d "$spec" | jq -r .id)
+          curl -fsS -b jar "$B/preview/$pid/v1/models" | jq -e '.data[0].id'
+          # The same test instance without the session cookie: refused.
+          [ "$(code "$B/preview/$pid/v1/models")" = 401 ]
       - name: Container logs
         if: always()
         run: docker compose -f docker-compose.yml -f docker-compose.local.yml logs --tail 80

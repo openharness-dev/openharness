@@ -41,6 +41,17 @@ services:
       # versions over this network. Unset, version builds answer 503.
       BUILDER_INTERNAL_URL: http://builder:7070
       BUILDER_INTERNAL_TOKEN: ${BUILDER_INTERNAL_TOKEN:-}
+      # Signs the 5-minute tokens customers' AWS accounts trust for cloud
+      # connections (our OIDC issuer at SITE_URL/oidc). Unset, a throwaway
+      # key is used and connections break on every restart.
+      OIDC_SIGNING_KEY: ${OIDC_SIGNING_KEY:-}
+      # Shared with the deploy worker, which asks for 5-minute cloud tokens.
+      WORKER_INTERNAL_TOKEN: ${WORKER_INTERNAL_TOKEN:-}
+      # How many harnesses an org can download binaries for (0 = unlimited).
+      # Builds of a harness that already has one are always allowed.
+      MAX_DOWNLOADABLE_HARNESSES: ${MAX_DOWNLOADABLE_HARNESSES:-1}
+      # Deployments get https://<name>.<RUN_DOMAIN>.
+      RUN_DOMAIN: ${RUN_DOMAIN:-run.openharness.tech}
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -78,6 +89,39 @@ services:
         limits:
           cpus: "1.2"
           memory: 2g
+
+  # Deploy worker: runs queued deploy jobs with Pulumi against customers'
+  # AWS accounts (assuming their connection roles with 5-minute tokens from
+  # the API). Pulumi state lives on its volume, encrypted with the passphrase.
+  worker:
+    build:
+      context: services/worker
+    expose:
+      - "8090"
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-}
+      DATABASE_URL_UNPOOLED: ${DATABASE_URL_UNPOOLED:-}
+      SITE_URL: ${SITE_URL:-}
+      API_INTERNAL_URL: http://api:8080
+      WORKER_INTERNAL_TOKEN: ${WORKER_INTERNAL_TOKEN:-}
+      BUILDER_INTERNAL_URL: http://builder:7070
+      BUILDER_INTERNAL_TOKEN: ${BUILDER_INTERNAL_TOKEN:-}
+      RUN_DOMAIN: ${RUN_DOMAIN:-run.openharness.tech}
+      PULUMI_CONFIG_PASSPHRASE: ${PULUMI_CONFIG_PASSPHRASE:-}
+      # Optional until DNS moves to Cloudflare; without them endpoints are <ip>.sslip.io.
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
+      CLOUDFLARE_ZONE_ID: ${CLOUDFLARE_ZONE_ID:-}
+    volumes:
+      - worker-data:/data
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 1g
 
   # Test instances ("Test" step): visitors' agents run here, not in builder.
   # No secrets, no volume, read-only filesystem, no capabilities, and only
@@ -168,3 +212,4 @@ networks:
 
 volumes:
   openharness-data:
+  worker-data:
