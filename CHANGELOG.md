@@ -7,7 +7,11 @@ Notable changes to OpenHarness. The format follows [Keep a Changelog](https://ke
 ### Changed
 - **Everything requires an account.** The anonymous builder at `/build` is retired and redirects to Harnesses. The builder's open download endpoint is closed (410). Test instances and builder endpoints need a session. The public routes are listed in docs/DEPLOY.md.
 
+### Fixed
+- The deploy worker now creates the folder for its deployment state; without it, the first deploy on a new server failed.
+
 ### Added
+- **Cloudflare R2 (optional):** finished builds are stored and downloaded from R2; deployment state is copied there after every change and restored if the worker's disk is lost; the database is backed up there nightly and kept 30 days.
 - **Download quota:** an organization can download binaries for at most `MAX_DOWNLOADABLE_HARNESSES` harnesses (default 1). More builds of the same harness are always allowed.
   - The editor's Build step now builds the saved draft through the API: signed, listed in the harness's build history, audited and counted.
 - **Several cloud accounts per organization**, including more than one connection to the same AWS account; each environment can deploy to a different account.

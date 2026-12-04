@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -21,6 +22,7 @@ import (
 	"time"
 
 	"openharness/builder"
+	"openharness/internal/objstore"
 	"openharness/spec"
 )
 
@@ -30,6 +32,11 @@ import (
 // format, and handed out through download links that expire after 10
 // minutes (GET /dl/<key>.<expiry>.<hmac>/<filename>). Anyone can verify a
 // file against the public key at /signing-key.pub.
+//
+// With object storage configured (R2), finished builds move there and the
+// download link redirects to a short-lived URL, so downloads don't use this
+// server's disk or bandwidth. If an upload fails the build stays on local
+// disk and is served from here.
 
 const (
 	linkTTL      = 10 * time.Minute
@@ -48,6 +55,7 @@ type artifactMeta struct {
 	Target    string    `json:"target"`
 	Docker    bool      `json:"docker"`
 	CreatedAt time.Time `json:"createdAt"`
+	Stored    bool      `json:"stored,omitempty"` // the binary is in object storage
 }
 
 type artifacts struct {
@@ -55,6 +63,8 @@ type artifacts struct {
 	signer  *builder.Signer
 	token   string // shared with the API; empty disables /internal
 	linkKey []byte
+	store   *objstore.Store // nil: local disk only
+	log     *slog.Logger
 
 	mu       sync.Mutex
 	inflight map[string]*inflightBuild
@@ -78,7 +88,7 @@ func newArtifacts(dataDir, signingSeed, token string) (*artifacts, error) {
 	// Download links are signed with a key derived from the internal token,
 	// so links stay valid across restarts and only this deployment can mint them.
 	k := sha256.Sum256([]byte("openharness download links\x00" + token))
-	return &artifacts{dir: dir, signer: signer, token: token, linkKey: k[:], inflight: map[string]*inflightBuild{}}, nil
+	return &artifacts{dir: dir, signer: signer, token: token, linkKey: k[:], log: slog.Default(), inflight: map[string]*inflightBuild{}}, nil
 }
 
 func (s *artifacts) authorized(r *http.Request) bool {
@@ -106,14 +116,94 @@ func (s *artifacts) paths(key string) (bin, meta string) {
 	return filepath.Join(s.dir, key+".bin"), filepath.Join(s.dir, key+".json")
 }
 
+const storePrefix = "builds/"
+
+// load returns an artifact that can be downloaded right now.
 func (s *artifacts) load(key string) (artifactMeta, bool) {
 	var m artifactMeta
-	_, metaPath := s.paths(key)
-	b, err := os.ReadFile(metaPath)
-	if err != nil || json.Unmarshal(b, &m) != nil {
+	if !artifactKeyRe.MatchString(key) {
 		return m, false
 	}
+	binPath, metaPath := s.paths(key)
+	if b, err := os.ReadFile(metaPath); err == nil && json.Unmarshal(b, &m) == nil {
+		if _, err := os.Stat(binPath); err == nil {
+			return m, true
+		}
+		return m, s.inStore(m)
+	}
+	if s.store == nil {
+		return m, false
+	}
+	// Built by an earlier server: only object storage knows it.
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	b, err := s.store.Get(ctx, storePrefix+key+".json", 64<<10)
+	if err != nil || json.Unmarshal(b, &m) != nil || m.Key != key || !s.inStore(m) {
+		return artifactMeta{}, false
+	}
+	_ = os.WriteFile(metaPath, b, 0o600)
 	return m, true
+}
+
+func (s *artifacts) inStore(m artifactMeta) bool {
+	return m.Stored && s.store != nil && time.Since(m.CreatedAt) < artifactTTL
+}
+
+func (m artifactMeta) contentType() string {
+	if m.Docker {
+		return "application/zip"
+	}
+	return "application/octet-stream"
+}
+
+// offload moves a finished build to object storage: binary first, metadata
+// last, then the local copy goes.
+func (s *artifacts) offload(ctx context.Context, m artifactMeta) (artifactMeta, error) {
+	binPath, metaPath := s.paths(m.Key)
+	if err := s.store.PutFile(ctx, storePrefix+m.Key+".bin", binPath, m.contentType(), m.Filename); err != nil {
+		return m, err
+	}
+	m.Stored = true
+	mb, _ := json.MarshalIndent(m, "", "  ")
+	if err := s.store.Put(ctx, storePrefix+m.Key+".json", mb, "application/json"); err != nil {
+		m.Stored = false
+		return m, err
+	}
+	if err := os.WriteFile(metaPath+".tmp", mb, 0o600); err != nil {
+		return m, err
+	}
+	if err := os.Rename(metaPath+".tmp", metaPath); err != nil {
+		return m, err
+	}
+	return m, os.Remove(binPath)
+}
+
+// offloadAll moves builds made before object storage was configured (or
+// while it was down).
+func (s *artifacts) offloadAll(ctx context.Context) int {
+	if s.store == nil {
+		return 0
+	}
+	moved := 0
+	entries, _ := os.ReadDir(s.dir)
+	for _, e := range entries {
+		key, ok := strings.CutSuffix(e.Name(), ".bin")
+		if !ok {
+			continue
+		}
+		m, ok := s.load(key)
+		if !ok {
+			continue
+		}
+		// It counts as fresh from here, like a new build.
+		m.CreatedAt = time.Now().UTC()
+		if _, err := s.offload(ctx, m); err != nil {
+			s.log.Error("move build to object storage", "key", key, "err", err.Error())
+			return moved
+		}
+		moved++
+	}
+	return moved
 }
 
 // get returns a cached artifact or builds, signs and stores it. Concurrent
@@ -193,7 +283,17 @@ func (s *artifacts) build(ctx context.Context, key string, sp *spec.Spec, goos, 
 	if err := os.WriteFile(metaPath+".tmp", mb, 0o600); err != nil {
 		return artifactMeta{}, err
 	}
-	return m, os.Rename(metaPath+".tmp", metaPath)
+	if err := os.Rename(metaPath+".tmp", metaPath); err != nil {
+		return artifactMeta{}, err
+	}
+	if s.store != nil {
+		if stored, err := s.offload(ctx, m); err == nil {
+			m = stored
+		} else {
+			s.log.Error("store build; serving it from local disk", "key", key, "err", err.Error())
+		}
+	}
+	return m, nil
 }
 
 func copyFile(src, dst string) error {
@@ -323,6 +423,10 @@ func (s *artifacts) handleDownload(w http.ResponseWriter, r *http.Request) {
 	case m.Filename:
 		binPath, _ := s.paths(key)
 		f, err := os.Open(binPath)
+		if err != nil && s.inStore(m) {
+			http.Redirect(w, r, s.store.PresignGet(storePrefix+key+".bin", linkTTL), http.StatusFound)
+			return
+		}
 		if err != nil {
 			http.Error(w, "This build is no longer available.", http.StatusGone)
 			return
@@ -330,11 +434,7 @@ func (s *artifacts) handleDownload(w http.ResponseWriter, r *http.Request) {
 		defer f.Close()
 		now := time.Now()
 		_ = os.Chtimes(binPath, now, now) // keep recently used artifacts
-		ctype := "application/octet-stream"
-		if m.Docker {
-			ctype = "application/zip"
-		}
-		w.Header().Set("Content-Type", ctype)
+		w.Header().Set("Content-Type", m.contentType())
 		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, m.Filename))
 		w.Header().Set("X-Content-Sha256", m.Sha256)
 		http.ServeContent(w, r, "", m.CreatedAt, f)
@@ -362,6 +462,17 @@ func (s *artifacts) prune(now time.Time) int {
 	}
 	removed := 0
 	for _, e := range entries {
+		// Builds in object storage leave only metadata here.
+		if key, ok := strings.CutSuffix(e.Name(), ".json"); ok {
+			binPath, metaPath := s.paths(key)
+			var m artifactMeta
+			b, _ := os.ReadFile(metaPath)
+			if _, err := os.Stat(binPath); err != nil && json.Unmarshal(b, &m) == nil && now.Sub(m.CreatedAt) >= artifactTTL {
+				_ = os.Remove(metaPath)
+				removed++
+			}
+			continue
+		}
 		key, ok := strings.CutSuffix(e.Name(), ".bin")
 		if !ok || !artifactKeyRe.MatchString(key) {
 			continue
@@ -375,6 +486,14 @@ func (s *artifacts) prune(now time.Time) int {
 		if err := os.Remove(metaPath); err == nil || errors.Is(err, os.ErrNotExist) {
 			_ = os.Remove(binPath)
 			removed++
+		}
+	}
+	if s.store != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		defer cancel()
+		// A day's grace, so no link we handed out points at a deleted file.
+		if _, err := s.store.Prune(ctx, storePrefix, now.Add(-artifactTTL-24*time.Hour)); err != nil {
+			s.log.Error("prune object storage", "err", err.Error())
 		}
 	}
 	return removed
