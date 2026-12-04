@@ -33,6 +33,7 @@ type Plan struct {
 	Hostname                          string // empty: <public-ip>.sslip.io, decided on the instance
 	PlatformSecret                    map[string]string
 	CustomerEnv                       []string // env var names the customer fills in
+	KeepInstance                      bool     // only the secret changes; never replace the server
 }
 
 // Outputs are what the worker records after an update.
@@ -171,6 +172,10 @@ func program(p Plan) pulumi.RunFunc {
 			return userData(p, arns[0].(string), arns[1].(string))
 		}).(pulumi.StringOutput)
 
+		var opts []pulumi.ResourceOption
+		if p.KeepInstance {
+			opts = append(opts, pulumi.IgnoreChanges([]string{"ami", "userData"}))
+		}
 		inst, err := ec2.NewInstance(ctx, "agent", &ec2.InstanceArgs{
 			Ami:                     pulumi.String(ami.Value),
 			InstanceType:            pulumi.String(p.InstanceType),
@@ -190,7 +195,7 @@ func program(p Plan) pulumi.RunFunc {
 			Tags:         tags,
 			Monitoring:   pulumi.Bool(false),
 			EbsOptimized: pulumi.Bool(true),
-		})
+		}, opts...)
 		if err != nil {
 			return err
 		}

@@ -8,6 +8,7 @@ Notable changes to OpenHarness. The format follows [Keep a Changelog](https://ke
 - **Everything requires an account.** The anonymous builder at `/build` is retired and redirects to Harnesses. The builder's open download endpoint is closed (410). Test instances and builder endpoints need a session. The public routes are listed in docs/DEPLOY.md.
 
 ### Fixed
+- Creating or revoking an endpoint key no longer replaces the deployment's server (which would have changed its address and lost its data).
 - The deploy worker now creates the folder for its deployment state; without it, the first deploy on a new server failed.
 
 ### Added
