@@ -105,6 +105,7 @@ The server's own address still answers directly, so this doesn't stop an attacke
    | `OIDC_SIGNING_KEY` | Signs the 5-minute tokens that customers' AWS accounts trust for cloud connections. Generate once per environment (see [Cloud deployments](#cloud-deployments-aws)); changing it breaks every existing connection until it is checked again. Unset: a throwaway key, so connections break on each restart. | yes |
    | `MAX_DOWNLOADABLE_HARNESSES` | optional: how many harnesses an organization can download binaries for, default `1` (`0` = unlimited). More builds of a harness that already has one, other versions and platforms included, are always allowed; deleting a harness frees its place. Per-plan limits replace this with billing. | no |
    | `RUN_DOMAIN` | optional: deployments get `https://<name>.<RUN_DOMAIN>`; default `run.openharness.tech` | no |
+   | `PREVIEW_INTERNAL_URL`, `PREVIEW_EDGE_SECRET` | optional: run test instances on Cloudflare Containers instead of the `preview` service; see [Test instances on Cloudflare Containers](#test-instances-on-cloudflare-containers-optional). Read when the app runs, so a redeploy is enough to switch. | secret: yes |
    | `PREVIEW_RUNTIME` | optional: `runsc` once gVisor is installed on the server (see [Test instances in a gVisor sandbox](#test-instances-in-a-gvisor-sandbox)); unset means `runc` | no |
    | `OPENHARNESS_SIGNING_KEY` | optional: a base64 Ed25519 seed for signing downloads. Unset, the builder makes one on first start and keeps it on the volume (see [Signed downloads](#signed-downloads)). | yes |
 
@@ -235,6 +236,32 @@ On top of that, `preview` can run under [gVisor](https://gvisor.dev) (`runsc`). 
 Without `PREVIEW_RUNTIME`, `preview` runs with Docker's default runtime, `runc`, and keeps every other restriction. If `PREVIEW_RUNTIME=runsc` is set on a server without gVisor, the `preview` container fails to start, and so does `web`, which waits for it. Install gVisor first.
 
 The `sandbox` network is only for `web` and `preview`. Coolify may also attach every service to the resource's own network. That's why public mode doesn't rely on networks alone: it refuses connections to private addresses after DNS resolution, wherever the preview runs.
+
+## Test instances on Cloudflare Containers (optional)
+
+Instead of the shared `preview` service, test instances can run on [Cloudflare Containers](https://developers.cloudflare.com/containers/). Each one gets its own small container (a microVM with 1/4 vCPU and 1 GiB), started when the visitor clicks **Test** and stopped 30 minutes after their last message. That isolates visitors from each other and takes test instances off the server.
+
+How it fits together (`edge/preview`):
+- The web app forwards `/api/preview` and `/preview/*` to a Worker, adding a shared secret and the signed-in user's ID (`apps/web/src/lib/preview-proxy.ts`). The Worker refuses anything without the secret.
+- The Worker names each instance and routes every request for it to a Durable Object of that name, which starts the container and forwards to it.
+- The container runs the same binary as `preview`, in edge mode (`OPENHARNESS_PREVIEW_EDGE=1`): one instance, named by the Worker.
+- The limits move to the Worker, per user instead of per address: 2 running instances (a third closes the oldest), 30 starts and 120 messages an hour.
+- Public mode still applies inside the container: no server environment, and no private addresses after DNS.
+
+Cost: Containers need the Workers Paid plan ($5 a month). Memory is billed while a container runs, about $0.009 per GiB-hour after the 25 GiB-hours included, so a 15-minute session plus the 30-minute idle stop costs well under a cent. Stopped containers cost nothing.
+
+Setup, staging first:
+
+1. **Workers Paid.** In Cloudflare, **Workers & Pages → Plans**, subscribe to Workers Paid.
+2. **A deploy token.** **My Profile → API Tokens → Create Token → Custom token** with these account permissions: **Workers Scripts: Edit**, **Containers: Edit** (listed as *Cloudchamber* in some accounts) and **Workers Observability: Edit**. Restrict it to your account. Copy the **Account ID** from the account's overview page as well.
+3. **GitHub secrets.** In the repository, **Settings → Secrets and variables → Actions**:
+   - repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`;
+   - **Settings → Environments**: create `staging` and `production`, and in each add the secret `PREVIEW_EDGE_SECRET` with its own `openssl rand -hex 32`.
+4. **Deploy the Worker.** Pushing to `staging` deploys it, or run **Actions → Test instances on Cloudflare → Run workflow** and pick the environment. The first deploy builds and uploads the image and takes a few minutes. The log ends with the Worker's address, `https://openharness-preview-<environment>.<your-subdomain>.workers.dev`.
+5. **Point the app at it.** In Coolify, on that environment's resource, set `PREVIEW_INTERNAL_URL` to the Worker's address and `PREVIEW_EDGE_SECRET` to the same value as the GitHub environment secret, then redeploy.
+6. **Check it.** Open a harness, go to **Test**, start an instance and send a message. The reply should stream in as before. In Cloudflare, **Workers & Pages → openharness-preview-<environment> → Containers** lists the running container.
+
+To go back, clear `PREVIEW_INTERNAL_URL` and `PREVIEW_EDGE_SECRET` and redeploy: the app uses the `preview` service again. Keep that service until the Containers version has run on production for a while.
 
 ## What is public
 

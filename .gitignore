@@ -12,3 +12,7 @@ qa-data/
 
 # Go build output
 /services/api/api
+
+# Cloudflare Worker (edge/preview)
+edge/*/node_modules/
+edge/*/.wrangler/

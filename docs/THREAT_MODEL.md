@@ -20,6 +20,7 @@ Scope: the stack on a single Coolify server (`web`, `api`, `builder`, `migrate`,
 ```
 Visitor browser ─[1]─▶ Coolify proxy (TLS) ─▶ web ─[2]─▶ api ─[3]─▶ Neon
                                                └──[2]──▶ builder ─[4]─▶ the internet (model APIs, MCP, fetch tool)
+                                               └──[6]──▶ Cloudflare Worker ─▶ one container per test instance ─[4]─▶ the internet  (optional)
 GitHub (main) ─[5]─▶ Coolify build ─▶ images
 ```
 
@@ -28,6 +29,7 @@ GitHub (main) ─[5]─▶ Coolify build ─▶ images
 3. **api → Neon.** TLS (`sslmode=require`); credentials from Coolify env.
 4. **builder → internet.** Visitor-chosen specs make outbound calls; this is the SSRF boundary.
 5. **Source → deploy.** Whatever lands on `main` deploys to staging.
+6. **web → test-instance Worker (optional).** Over the internet to a `workers.dev` address. web adds a shared secret (`PREVIEW_EDGE_SECRET`) and the signed-in user's ID; the Worker answers 404 without the secret, and the secret never reaches the container. The Worker keys its limits on that user ID, so the secret must stay with web.
 
 ## STRIDE
 
@@ -62,10 +64,10 @@ GitHub (main) ─[5]─▶ Coolify build ─▶ images
 | I5 | Visitor's API key leaks | builder | Held in memory per test instance; never written or logged; HTTPS only; `Referrer-Policy` | Phase 1: encrypted vault (envelope encryption) for saved keys |
 | I6 | Account enumeration | web | Password reset answers the same whether or not the account exists; invite pages answer "not found" for both missing invites and invites addressed to someone else | Same treatment for sign-up |
 | I7 | One org reads another org's data | api, db | Postgres row-level security on tenant tables (`audit_events`, `harnesses`, `harness_versions`, `harness_environments`, `builds`, `cloud_connections`, `deployments`, `deployment_events`, `endpoint_keys`, `usage_daily`) keyed on a per-transaction `app.org_id`; references between tenant tables are composite `(id, org_id)` foreign keys, because foreign-key checks ignore RLS; tenant transactions run as `openharness_tenant` (no login, no BYPASSRLS, minimal grants), so RLS holds even if the connecting role is a superuser or has BYPASSRLS; the API returns 404 (not 403) to non-members; tested in CI as a superuser and locally as an owner role | Keep RLS, the tenant role and composite `(id, org_id)` foreign keys on every new tenant table |
-| D1 | Build or preview floods exhaust the server | builder, web | Builds and test instances need a signed-in, verified account (checked in `web`; the builder's anonymous UI and open build endpoint are unreachable); a per-org download quota; per-IP buckets (20 builds/h, 30 previews/h, 120 messages/h), global caps, `BUILD_CONCURRENCY=1`, container CPU/memory limits | Cloudflare WAF and rate rules; job queue (River) |
+| D1 | Build or preview floods exhaust the server | builder, web | Builds and test instances need a signed-in, verified account (checked in `web`; the builder's anonymous UI and open build endpoint are unreachable); a per-org download quota; per-IP buckets (20 builds/h, 30 previews/h, 120 messages/h), global caps, `BUILD_CONCURRENCY=1`, container CPU/memory limits. On Cloudflare Containers, the same preview limits per user in the Worker (2 running, 30 starts/h, 120 messages/h), containers stopped after 30 idle minutes | Cloudflare WAF and rate rules; job queue (River) |
 | D2 | Large or slow request bodies | api, web | API caps bodies at 1 MB and sets read/write timeouts | Edge body limits |
 | D3 | One service's crash cascades | all | Liveness checks don't depend on the DB; the product site is a separate static deployment, so it stays up when the app or database is down | — |
-| E1 | Container escape from a preview | preview | Own service on a distroless image (no shell, no toolchain), non-root, read-only root filesystem, all capabilities dropped, `no-new-privileges`, pids/CPU/memory limits, gVisor (`runsc`) when `PREVIEW_RUNTIME=runsc` (checked in CI) | Phase 4 moves them to their own server or per-visitor microVMs |
+| E1 | Container escape from a preview | preview | Own service on a distroless image (no shell, no toolchain), non-root, read-only root filesystem, all capabilities dropped, `no-new-privileges`, pids/CPU/memory limits, gVisor (`runsc`) when `PREVIEW_RUNTIME=runsc` (checked in CI). Optionally one Cloudflare Containers microVM per test instance, so visitors share no process or kernel | Phase 4 moves them to their own server or per-visitor microVMs |
 | E2 | Privilege inside the database | api, web | RLS forced on tenant tables (see I7); auth tables are read only by the app's own code paths | Separate least-privilege roles for migrate, web and api |
 
 ## Security headers (as served)
