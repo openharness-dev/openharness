@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LIMITS, emptyState, forget, start, use } from "./limits.ts";
+import { LIMITS, emptyState, expired, forget, start, use } from "./limits.ts";
 
 const T0 = 1_800_000_000_000;
 const MIN = 60_000;
@@ -61,4 +61,37 @@ test("forget drops an instance that failed to start", () => {
   const s = start(emptyState(), "a", T0).state;
   assert.deepEqual(forget(s, "a").instances, []);
   assert.equal(forget(s, "a").starts.length, 1); // the attempt still counts
+});
+
+test("an instance stops counting after its lifetime, however busy", () => {
+  let s = emptyState();
+  for (const id of ["a", "b"]) {
+    const r = start(s, id, T0);
+    assert.ok(r.ok);
+    s = r.state;
+  }
+  // Used every 20 minutes, so never idle.
+  for (let t = 20; t < LIMITS.lifetimeMs / MIN; t += 20) {
+    const u = use(s, "a", false, T0 + t * MIN);
+    assert.ok(u.ok);
+    s = use(u.state, "b", false, T0 + t * MIN).state;
+  }
+  assert.equal(s.instances.length, 2);
+  // Past the lifetime both are gone, so a new start evicts nothing.
+  const r = start(s, "c", T0 + LIMITS.lifetimeMs);
+  assert.ok(r.ok);
+  assert.deepEqual(r.evict, []);
+  assert.deepEqual(r.state.instances.map((i) => i.id), ["c"]);
+});
+
+test("expired is true from exactly the lifetime on", () => {
+  assert.equal(expired(T0, T0 + LIMITS.lifetimeMs - 1), false);
+  assert.equal(expired(T0, T0 + LIMITS.lifetimeMs), true);
+});
+
+test("state saved before the lifetime limit still works", () => {
+  const old = { instances: [{ id: "a", lastUsed: T0 }], starts: [T0], messages: [] };
+  const u = use(old, "a", true, T0 + 10 * MIN);
+  assert.ok(u.ok);
+  assert.equal(u.state.instances.length, 1);
 });

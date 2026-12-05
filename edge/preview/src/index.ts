@@ -6,7 +6,8 @@
 // the PreviewBox Durable Object with that name starts the container and
 // forwards to it, so every request for an instance reaches the one process
 // that holds it. The Limits object (one per user) applies the same limits
-// the shared preview service applies per address.
+// the shared preview service applies per address, and each instance stops
+// an hour after it started, however busy (an alarm on its PreviewBox).
 //
 // The container runs the usual preview binary (cmd/openharness, role
 // preview) in edge mode: one instance, the ID taken from the Worker.
@@ -131,6 +132,14 @@ export class PreviewBox extends DurableObject<Env> {
   override async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
     const c = this.container;
+    if (c.running) {
+      // The alarm normally stops it on time; this covers a late alarm.
+      const started = await this.ctx.storage.get<number>("started");
+      if (started !== undefined && limits.expired(started, Date.now())) {
+        await this.expire();
+        return failure(url.pathname, 404, "This test instance reached its 1-hour limit. Start a new one.", "not_found");
+      }
+    }
     if (!c.running) {
       // A stopped container lost its instance; only a start brings one up.
       if (url.pathname !== "/api/preview") {
@@ -145,6 +154,10 @@ export class PreviewBox extends DurableObject<Env> {
         env: { OPENHARNESS_PREVIEW_EDGE: "1" },
       });
       await c.setInactivityTimeout(limits.LIMITS.idleMs);
+      // However busy, the instance stops when its lifetime is up.
+      const now = Date.now();
+      await this.ctx.storage.put("started", now);
+      await this.ctx.storage.setAlarm(now + limits.LIMITS.lifetimeMs);
       await this.ready();
     }
     return c.getTcpPort(PORT).fetch(new Request("http://container" + url.pathname + url.search, req));
@@ -167,6 +180,17 @@ export class PreviewBox extends DurableObject<Env> {
 
   async stop(): Promise<void> {
     if (this.ctx.container?.running) await this.ctx.container.destroy();
+  }
+
+  // The lifetime is up (see LIMITS.lifetimeMs).
+  override async alarm(): Promise<void> {
+    await this.expire();
+  }
+
+  private async expire(): Promise<void> {
+    await this.stop();
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
   }
 }
 
