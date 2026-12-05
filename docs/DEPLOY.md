@@ -27,7 +27,8 @@ migrate (one-shot) ─▶ applies ./apps/web/drizzle migrations before api and w
   sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
   echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
   ```
-- **Resize to 4 vCPU / 8 GB** before a public beta, or when swap stays above 1 GB, p95 latency passes 300 ms, or builds queue for more than 30 s. Then raise the builder to `cpus: "3"`, `memory: 4g` and `OPENHARNESS_BUILD_CONCURRENCY: "2"`.
+- **Move load off the server before resizing it.** Test instances can run on Cloudflare Containers ([below](#test-instances-on-cloudflare-containers-optional)); the builder is planned to follow. Building Docker images in CI instead of on the server is planned for the same reason.
+- **Resize to 4 vCPU / 8 GB** only if swap still stays above 1 GB, p95 latency passes 300 ms, or builds queue for more than 30 s after that. Then raise the builder to `cpus: "3"`, `memory: 4g` and `OPENHARNESS_BUILD_CONCURRENCY: "2"`.
 - **CPU limits must never add up past what one service could use alone on the host:** a single limit above the host's CPU count stops Docker from starting that container.
 - **Disk:** about 1 GB for the build cache (≈600 MB once all six targets are warm), plus images (~1.5 GB for the builder, which carries the Go toolchain; ~250 MB for web).
 
