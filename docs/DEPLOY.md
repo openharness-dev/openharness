@@ -17,7 +17,7 @@ migrate (one-shot) ─▶ applies ./apps/web/drizzle migrations before api and w
 |---|---|---|---|
 | `migrate` | Applies database migrations, then exits | none | 256 MB |
 | `api` | Go control-plane API (`services/api`); internal only | 8080 | 256 MB |
-| `builder` | The original Go builder (`cmd/openharness`): builder UI, previews, binary builds | 7070 | 2 GB |
+| `builder` | The original Go builder (`cmd/openharness`): binary builds, signing and downloads (compiles can move to Cloudflare, see below) | 7070 | 2 GB |
 | `web` | Next.js app (`apps/web`); the only service with a domain | 3000 | 512 MB |
 
 ## Server size
@@ -27,7 +27,7 @@ migrate (one-shot) ─▶ applies ./apps/web/drizzle migrations before api and w
   sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
   echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
   ```
-- **Move load off the server before resizing it.** Test instances can run on Cloudflare Containers ([below](#test-instances-on-cloudflare-containers-optional)); the builder is planned to follow. Building Docker images in CI instead of on the server is planned for the same reason.
+- **Move load off the server before resizing it.** Test instances and builds can run on Cloudflare Containers ([test instances](#test-instances-on-cloudflare-containers-optional), [builds](#builds-on-cloudflare-containers-optional)). Building Docker images in CI instead of on the server is planned for the same reason.
 - **Resize to 4 vCPU / 8 GB** only if swap still stays above 1 GB, p95 latency passes 300 ms, or builds queue for more than 30 s after that. Then raise the builder to `cpus: "3"`, `memory: 4g` and `OPENHARNESS_BUILD_CONCURRENCY: "2"`.
 - **CPU limits must never add up past what one service could use alone on the host:** a single limit above the host's CPU count stops Docker from starting that container.
 - **Disk:** about 1 GB for the build cache (≈600 MB once all six targets are warm), plus images (~1.5 GB for the builder, which carries the Go toolchain; ~250 MB for web).
@@ -107,6 +107,7 @@ The server's own address still answers directly, so this doesn't stop an attacke
    | `MAX_DOWNLOADABLE_HARNESSES` | optional: how many harnesses an organization can download binaries for, default `1` (`0` = unlimited). More builds of a harness that already has one, other versions and platforms included, are always allowed; deleting a harness frees its place. Per-plan limits replace this with billing. | no |
    | `RUN_DOMAIN` | optional: deployments get `https://<name>.<RUN_DOMAIN>`; default `run.openharness.tech` | no |
    | `PREVIEW_INTERNAL_URL`, `PREVIEW_EDGE_SECRET` | optional: run test instances on Cloudflare Containers instead of the `preview` service; see [Test instances on Cloudflare Containers](#test-instances-on-cloudflare-containers-optional). Read when the app runs, so a redeploy is enough to switch. | secret: yes |
+   | `BUILDER_REMOTE_URL`, `BUILD_EDGE_SECRET`, `BUILDER_TARGET` | optional: compile builds on Cloudflare Containers, then switch the builder to its slim image (`builder-slim`); see [Builds on Cloudflare Containers](#builds-on-cloudflare-containers-optional). | secret: `BUILD_EDGE_SECRET` |
    | `PREVIEW_RUNTIME` | optional: `runsc` once gVisor is installed on the server (see [Test instances in a gVisor sandbox](#test-instances-in-a-gvisor-sandbox)); unset means `runc` | no |
    | `OPENHARNESS_SIGNING_KEY` | optional: a base64 Ed25519 seed for signing downloads. Unset, the builder makes one on first start and keeps it on the volume (see [Signed downloads](#signed-downloads)). | yes |
 
@@ -267,6 +268,28 @@ Setup, staging first:
 
 To go back, clear `PREVIEW_INTERNAL_URL` and `PREVIEW_EDGE_SECRET` and redeploy: the app uses the `preview` service again. Keep that service until the Containers version has run on production for a while.
 
+## Builds on Cloudflare Containers (optional)
+
+The compile step of every binary build can run on [Cloudflare Containers](https://developers.cloudflare.com/containers/) instead of in the `builder` service. Builds are the heaviest thing on the server (a CPU and up to 2 GB of memory each); moved off it, the `builder` service can switch to an image of about 20 MB without the Go toolchain.
+
+How it fits together (`edge/builder`):
+- The `builder` service still owns everything with a key: the build cache, minisign signatures, R2, download links and `/signing-key.pub`. Only the compile leaves it: it sends the spec and the target to a Worker with a shared secret and gets the raw binary back (`builder/remote.go`), then hashes, signs and stores it as before.
+- The Worker refuses anything without the secret and hands each build to one of two containers, chosen by a hash of the request, so a repeat build lands where its Go cache is warm.
+- Each container (`standard-2`: 1 vCPU, 6 GiB) runs the same binary in its `compiler` role, with the Go toolchain and a build cache warmed for all six targets. It has no keys and no internet access: the runtime source has no modules to download.
+- A container stops 10 minutes after its last build. If the Worker can't be reached and the `builder` image still has Go, the build runs locally instead; a spec the compiler refuses is not retried.
+
+Cost: billed only while a container runs, mostly memory (6 GiB, about $0.054 an hour after the 25 GiB-hours included); CPU is billed as it is used. A burst of builds plus the 10-minute idle stop comes to about a cent.
+
+Setup, staging first (the Workers Paid plan, tokens and GitHub environments from [Test instances on Cloudflare Containers](#test-instances-on-cloudflare-containers-optional) are shared):
+
+1. **A shared secret.** Add `BUILD_EDGE_SECRET` (its own `openssl rand -hex 32`) to the GitHub environment.
+2. **Deploy the Worker.** Pushing to `staging` deploys it, or run **Actions → Builds on Cloudflare → Run workflow**. The first deploy builds the compiler image (the Go toolchain plus a warmed cache, under 1 GB) and takes several minutes. The log ends with `https://openharness-builder-<environment>.<your-subdomain>.workers.dev`.
+3. **Point the builder at it.** In Coolify, set `BUILDER_REMOTE_URL` to the Worker's address and `BUILD_EDGE_SECRET` to the same value, then redeploy. The builder's log shows `remote build ... ms=...` for each build.
+4. **Check it.** Build a version from a harness page and download it. The first build after an idle stop also starts a container; later ones reuse it.
+5. **Slim the image.** Once builds have worked for a while, set `BUILDER_TARGET=builder-slim` in Coolify and redeploy. The builder no longer has a local fallback, so builds fail while the Worker is down.
+
+To go back, set `BUILDER_TARGET` back to `builder` (or remove it), clear `BUILDER_REMOTE_URL`, and redeploy.
+
 ## What is public
 
 Everything in the app requires a signed-in, verified account: harnesses, the editor, test instances (`/api/preview`, `/preview/*`), the builder's catalog and validation, builds and deployments. The anonymous builder at `/build` is retired: it redirects to Harnesses, and the builder's open download endpoint (`/api/build`) answers 410. The builder and preview services have no public routes of their own; `web` forwards only what the app needs.
@@ -332,7 +355,9 @@ The `builder` image already sets everything it needs; `docker-compose.yml` passe
 | `OPENHARNESS_PUBLIC_URL` | unset | Absolute site URL used in link-preview tags (WhatsApp, Slack, X), e.g. `https://harness.example.com`. When unset, it's taken from the proxy's `X-Forwarded-Proto`/`X-Forwarded-Host`. |
 | `OPENHARNESS_GA_ID` | unset | Google Analytics 4 Measurement ID (`G-…`). When set, the site loads the GA4 tag and reports step views plus a few product events; when unset, no Google script loads. See [Analytics](#analytics). |
 | `OPENHARNESS_BUILD_CONCURRENCY` | `2` (`1` in compose) | Parallel binary builds. Each is CPU-bound and uses a few hundred MB of RAM. |
-| `OPENHARNESS_ROLE` | `all` (compose: `builder`; the preview image: `preview`) | `builder` serves everything except test instances; `preview` serves only `/healthz`, `/api/preview` and `/preview/…`. |
+| `OPENHARNESS_ROLE` | `all` (compose: `builder`; the preview image: `preview`) | `builder` serves everything except test instances; `preview` serves only `/healthz`, `/api/preview` and `/preview/…`; `compiler` (edge/builder's containers) serves only `/healthz` and `POST /compile`. |
+| `OPENHARNESS_REMOTE_BUILD_URL`, `OPENHARNESS_REMOTE_BUILD_SECRET` | unset (compose: `BUILDER_REMOTE_URL`, `BUILD_EDGE_SECRET`) | Send the compile step to edge/builder; falls back to local Go if the image has it. |
+| `OPENHARNESS_REMOTE_BUILD_CONCURRENCY` | `4` | Parallel remote builds. |
 | `OPENHARNESS_INTERNAL_TOKEN` | unset (compose: `BUILDER_INTERNAL_TOKEN`) | Bearer token for `/internal/*`, the API's build endpoints. Unset, those answer 404. The web app also refuses `/internal/*` from outside. |
 | `OPENHARNESS_DATA_DIR` | user cache dir (compose: `/data/openharness`) | Cached version builds and the signing key. |
 | `OPENHARNESS_SIGNING_KEY` | unset | Base64 Ed25519 seed for download signatures; unset, a key is made in the data dir. |

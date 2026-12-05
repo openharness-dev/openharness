@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -156,6 +157,8 @@ func Filename(s *spec.Spec, goos, goarch string) string {
 }
 
 // Build compiles the binary and returns the path of a temp file the caller must remove.
+// With OPENHARNESS_REMOTE_BUILD_URL set the compile runs remotely (remote.go),
+// falling back to the local toolchain, if there is one, when the remote fails.
 func Build(ctx context.Context, s *spec.Spec, goos, goarch string) (string, error) {
 	if errs := s.Validate(); len(errs) > 0 {
 		return "", fmt.Errorf("spec is invalid: %s", strings.Join(errs, "; "))
@@ -163,6 +166,20 @@ func Build(ctx context.Context, s *spec.Spec, goos, goarch string) (string, erro
 	if !validTarget(goos, goarch) {
 		return "", fmt.Errorf("unsupported target %s/%s", goos, goarch)
 	}
+	if u := remoteBuildURL(); u != "" {
+		p, err := remoteBuild(ctx, u, s, goos, goarch)
+		if err == nil || errors.Is(err, ErrRemoteRejected) || ctx.Err() != nil {
+			return p, err
+		}
+		if _, gerr := GoToolchain(); gerr != nil {
+			return "", err
+		}
+		slog.Warn("remote build failed; building locally", "target", goos+"/"+goarch, "err", err.Error())
+	}
+	return localBuild(ctx, s, goos, goarch)
+}
+
+func localBuild(ctx context.Context, s *spec.Spec, goos, goarch string) (string, error) {
 	goBin, err := GoToolchain()
 	if err != nil {
 		return "", err
