@@ -254,10 +254,13 @@ Cost: Containers need the Workers Paid plan ($5 a month). Memory is billed while
 Setup, staging first:
 
 1. **Workers Paid.** In Cloudflare, **Workers & Pages → Plans**, subscribe to Workers Paid.
-2. **A deploy token.** **My Profile → API Tokens → Create Token → Custom token** with these account permissions: **Workers Scripts: Edit**, **Containers: Edit** (listed as *Cloudchamber* in some accounts) and **Workers Observability: Edit**. Restrict it to your account. Copy the **Account ID** from the account's overview page as well.
-3. **GitHub secrets.** In the repository, **Settings → Secrets and variables → Actions**:
-   - repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`;
-   - **Settings → Environments**: create `staging` and `production`, and in each add the secret `PREVIEW_EDGE_SECRET` with its own `openssl rand -hex 32`.
+2. **A deploy token per environment.** Create one for staging and a separate one for production, so either can be revoked alone: **My Profile → API Tokens → Create Token → Custom token** with these account permissions: **Workers Scripts: Edit**, **Containers: Edit** (listed as *Cloudchamber* in some accounts) and **Workers Observability: Edit**. Restrict it to your account. Copy the **Account ID** from the account's overview page as well.
+3. **GitHub environments.** In the repository, **Settings → Environments**, create `staging` and `production`, and in each add these environment secrets (not repository secrets):
+   - `CLOUDFLARE_API_TOKEN`: that environment's token;
+   - `CLOUDFLARE_ACCOUNT_ID`;
+   - `PREVIEW_EDGE_SECRET`: its own `openssl rand -hex 32`.
+
+   On `production`, set **Deployment branches** to `main` only, so a run from another branch cannot use the production token.
 4. **Deploy the Worker.** Pushing to `staging` deploys it, or run **Actions → Test instances on Cloudflare → Run workflow** and pick the environment. The first deploy builds and uploads the image and takes a few minutes. The log ends with the Worker's address, `https://openharness-preview-<environment>.<your-subdomain>.workers.dev`.
 5. **Point the app at it.** In Coolify, on that environment's resource, set `PREVIEW_INTERNAL_URL` to the Worker's address and `PREVIEW_EDGE_SECRET` to the same value as the GitHub environment secret, then redeploy.
 6. **Check it.** Open a harness, go to **Test**, start an instance and send a message. The reply should stream in as before. In Cloudflare, **Workers & Pages → openharness-preview-<environment> → Containers** lists the running container.

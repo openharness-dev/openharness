@@ -4,9 +4,11 @@ name: Test instances on Cloudflare
 # container image) to Cloudflare. Staging deploys on every push to the
 # staging branch that touches it; production only when run by hand.
 # Setup (docs/DEPLOY.md, "Test instances on Cloudflare Containers"):
-#   repository secrets  CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
-#   environment secret  PREVIEW_EDGE_SECRET (GitHub environments "staging"
-#                       and "production"; same value as the web app's)
+#   environment secrets in GitHub environments "staging" and "production",
+#   each with its own values:
+#     CLOUDFLARE_API_TOKEN   a separate token per environment
+#     CLOUDFLARE_ACCOUNT_ID
+#     PREVIEW_EDGE_SECRET    same value as that environment's web app
 
 on:
   push:
@@ -77,7 +79,7 @@ jobs:
       - name: Check the Cloudflare secrets are set
         run: |
           [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || {
-            echo "::error::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as repository secrets (docs/DEPLOY.md)"; exit 1; }
+            echo "::error::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as secrets of the $TARGET environment (docs/DEPLOY.md)"; exit 1; }
       - run: npm ci --ignore-scripts
       # Builds edge/preview/Dockerfile (linux/amd64) with Docker and pushes it
       # to Cloudflare's registry, then deploys the Worker.
