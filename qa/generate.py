@@ -740,6 +740,9 @@ tc("DEP-14", "Google Analytics opt-in", "P2", "Functional", "D", "GA4 property; 
     "Remove the variable, redeploy, view source."],
    "Events page_view (/step/<id>), select_preset, test_start, test_message, build_download appear with only fixed parameters (no names, prompts or keys). Without the variable, no googletagmanager script loads.")
 tc("DEP-12", "Logs readable in Coolify", "P2", "Functional", "D", "", ["Open the resource logs."], "Startup line 'OpenHarness builder running … mode=public'; build/preview lines with agent names.")
+tc("DEP-15", "The database sleeps between deploys", "P1", "Functional", "D", "Staging on Neon; no deploys running.",
+   ["Watch the worker log for 5 minutes after a deploy finishes.", "Leave staging idle for 10 minutes and check the compute in Neon's console.", "Start a deploy (or Retry a failed one)."],
+   "The log shows `jobs idle; the database can sleep` about 2 minutes after the queue empties. Neon shows the compute as Idle (suspended). The deploy starts within a few seconds of queuing: the worker logs `jobs running`.")
 
 # =====================================================================
 section("PERF", "Performance and resilience")

@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
 	"flag"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -59,6 +61,9 @@ func main() {
 		os.Exit(1)
 	}
 	cfg.MaxConns = 4
+	// Close idle connections before Neon's 5-minute suspend does, so a job
+	// after a quiet spell never gets a dead one.
+	cfg.MaxConnIdleTime = 4 * time.Minute
 	cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeExec
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
@@ -117,6 +122,7 @@ func main() {
 		Queues:  map[string]river.QueueConfig{"deployments": {MaxWorkers: 2}},
 		Workers: workers,
 		// Poll rather than LISTEN, which a transaction-mode pooler can't carry.
+		// It polls only while runner.go has the client running.
 		PollOnly:          true,
 		FetchPollInterval: 2 * time.Second,
 		Logger:            log,
@@ -125,19 +131,23 @@ func main() {
 		log.Error("job client", "err", err.Error())
 		os.Exit(1)
 	}
-	if err := client.Start(ctx); err != nil {
-		log.Error("start jobs (has the API created River's tables?)", "err", err.Error())
-		os.Exit(1)
-	}
+	// The job client runs only while there is work (runner.go), so the
+	// database can scale to zero between deploys. It starts once now.
+	runner := newJobRunner(client, riverQueue{client}, log)
+	runnerDone := make(chan struct{})
+	go func() {
+		runner.Run(ctx)
+		close(runnerDone)
+	}()
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`{"status":"ok"}`)) })
+	mux.Handle("POST /internal/wake", wakeHandler(os.Getenv("WORKER_INTERNAL_TOKEN"), runner.Wake))
 	srv := &http.Server{Addr: net.JoinHostPort(env("HOST", "0.0.0.0"), port), Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	go func() {
 		<-ctx.Done()
 		sctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		_ = client.Stop(sctx)
 		_ = srv.Shutdown(sctx)
 	}()
 	log.Info("worker running", "addr", srv.Addr)
@@ -145,4 +155,20 @@ func main() {
 		log.Error("health server", "err", err.Error())
 		os.Exit(1)
 	}
+	<-runnerDone // a running job gets River's graceful stop
+}
+
+// wakeHandler serves POST /internal/wake: the API calls it after queuing a
+// job. It needs WORKER_INTERNAL_TOKEN (already shared with the API); without
+// a token configured it answers 404, like the API's internal routes.
+func wakeHandler(token string, wake func()) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if token == "" || !ok || subtle.ConstantTimeCompare([]byte(got), []byte(token)) != 1 {
+			http.NotFound(w, r)
+			return
+		}
+		wake()
+		w.WriteHeader(http.StatusNoContent)
+	})
 }

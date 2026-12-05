@@ -89,14 +89,15 @@ func main() {
 
 	s := &Server{log: log, started: time.Now(), version: version, commit: commit,
 		cloud: newAWSVerifier(), runDomain: env("RUN_DOMAIN", "run.openharness.tech"), workerToken: os.Getenv("WORKER_INTERNAL_TOKEN"), downloadLimit: envInt("MAX_DOWNLOADABLE_HARNESSES", 1)}
+	s.waker = newWorkerWaker(env("WORKER_INTERNAL_URL", "http://worker:8090"), os.Getenv("WORKER_INTERNAL_TOKEN"), log)
 	if dsn := os.Getenv("DATABASE_URL"); dsn != "" {
 		cfg, err := pgxpool.ParseConfig(dsn)
 		if err != nil {
 			log.Error("invalid DATABASE_URL", "err", err.Error())
 			os.Exit(1)
 		}
-		cfg.MaxConns = 5 // Neon's free tier allows few connections; the pooled URL multiplexes them
-		cfg.MaxConnIdleTime = 5 * time.Minute
+		cfg.MaxConns = 5                      // Neon's free tier allows few connections; the pooled URL multiplexes them
+		cfg.MaxConnIdleTime = 4 * time.Minute // under Neon's 5-minute suspend, so no request gets a connection it closed
 		// Unnamed prepared statements only: safe behind Neon's pooler
 		// (PgBouncer in transaction mode).
 		cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeExec
