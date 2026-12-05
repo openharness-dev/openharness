@@ -110,7 +110,7 @@ jobs:
           dir=$(mktemp -d)
           printf 'export default { fetch: () => new Response("Not found", { status: 404 }) };\n' > "$dir/index.js"
           printf '{"name":"%s","main":"index.js","compatibility_date":"2026-11-20","workers_dev":false}\n' "$name" > "$dir/wrangler.json"
-          npx wrangler deploy --config "$dir/wrangler.json"
+          WRANGLER_LOG=${{ runner.debug == '1' && 'debug' || 'log' }} npx wrangler deploy --config "$dir/wrangler.json"
       # Builds edge/preview/Dockerfile (linux/amd64) with Docker and pushes it
       # to Cloudflare's registry, then deploys the Worker.
       - name: Deploy
