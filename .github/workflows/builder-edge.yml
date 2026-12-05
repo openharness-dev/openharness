@@ -1,0 +1,115 @@
+name: Builds on Cloudflare
+
+# Deploys edge/builder (a Worker, its Durable Object and the compiler
+# container image) to Cloudflare. Staging deploys on every push to the
+# staging branch that touches it; production only when run by hand.
+# Setup (docs/DEPLOY.md, "Builds on Cloudflare Containers"):
+#   environment secrets in GitHub environments "staging" and "production",
+#   each with its own values:
+#     CLOUDFLARE_API_TOKEN   a separate token per environment
+#     CLOUDFLARE_ACCOUNT_ID
+#     BUILD_EDGE_SECRET      same value as that environment's builder service
+
+on:
+  push:
+    branches: [staging]
+    paths:
+      - "edge/builder/**"
+      - "**/*.go"
+      - "go.mod"
+      - ".github/workflows/builder-edge.yml"
+  pull_request:
+    paths:
+      - "edge/builder/**"
+      - ".github/workflows/builder-edge.yml"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Where to deploy
+        type: choice
+        options: [staging, production]
+        default: staging
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Worker typecheck & tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: edge/builder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: edge/builder/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm test
+
+  deploy:
+    name: Deploy (${{ inputs.environment || 'staging' }})
+    needs: check
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ${{ inputs.environment || 'staging' }}
+    concurrency:
+      group: builder-edge-${{ inputs.environment || 'staging' }}
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: edge/builder
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      TARGET: ${{ inputs.environment || 'staging' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: edge/builder/package-lock.json
+      - name: Check the Cloudflare secrets are set
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || {
+            echo "::error::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as secrets of the $TARGET environment (docs/DEPLOY.md)"; exit 1; }
+      # Prints only what Cloudflare says about the token (never the token):
+      # whether it is active, and whether it can reach this account's Workers.
+      - name: Check the Cloudflare token
+        working-directory: .
+        run: |
+          api() { curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4$1"; }
+          show() { jq -c '{success, status: (.result.status? // null), errors: [.errors[]? | {code, message}]}'; }
+          echo "Account token:   $(api "/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify" | show)"
+          echo "User token:      $(api "/user/tokens/verify" | show)"
+          workers=$(api "/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts")
+          echo "List Workers:    $(echo "$workers" | jq -c '{success, errors: [.errors[]? | {code, message}]}')"
+          if [ "$(echo "$workers" | jq -r .success)" != "true" ]; then
+            echo "::error::The token cannot list Workers in CLOUDFLARE_ACCOUNT_ID. Check that the token's account resources include this account (Account ID on the account's overview page) and that it has Workers Scripts: Edit."
+            exit 1
+          fi
+      - run: npm ci --ignore-scripts
+      # Builds edge/builder/Dockerfile (linux/amd64) with Docker and pushes it
+      # to Cloudflare's registry, then deploys the Worker.
+      - name: Deploy
+        env:
+          # "Re-run with debug logging" also turns on wrangler's debug log
+          # (request lines and error codes; headers stay sanitised).
+          WRANGLER_LOG: ${{ runner.debug == '1' && 'debug' || 'log' }}
+        run: npx wrangler deploy --env "$TARGET"
+      - name: Set the shared secret
+        env:
+          BUILD_EDGE_SECRET: ${{ secrets.BUILD_EDGE_SECRET }}
+        run: |
+          if [ -z "$BUILD_EDGE_SECRET" ]; then
+            echo "::warning::BUILD_EDGE_SECRET is not set for the $TARGET environment; the Worker refuses every request until it is."
+            exit 0
+          fi
+          printf '%s' "$BUILD_EDGE_SECRET" | npx wrangler secret put BUILD_SECRET --env "$TARGET"

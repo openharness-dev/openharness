@@ -74,7 +74,7 @@ func main() {
 	trustProxy := flag.Bool("trust-proxy", envBool("OPENHARNESS_TRUST_PROXY"), "read the client IP from X-Forwarded-For (only behind your own proxy; env OPENHARNESS_TRUST_PROXY)")
 	maxPreviews := flag.Int("max-previews", 0, "max concurrent test instances (default 4 local, 40 public)")
 	warm := flag.Bool("warm", false, "compile the runtime for every target once to fill the Go build cache, then exit")
-	role := flag.String("role", envOr("OPENHARNESS_ROLE", "all"), "which endpoints to serve: all, builder (no test instances) or preview (test instances only) (env OPENHARNESS_ROLE)")
+	role := flag.String("role", envOr("OPENHARNESS_ROLE", "all"), "which endpoints to serve: all, builder (no test instances), preview (test instances only) or compiler (remote compiles for edge/builder) (env OPENHARNESS_ROLE)")
 	edge := flag.Bool("preview-edge", envBool("OPENHARNESS_PREVIEW_EDGE"), "run one test instance per process, with the ID and limits set by the Cloudflare Worker in front (edge/preview; env OPENHARNESS_PREVIEW_EDGE)")
 	health := flag.Bool("healthcheck", false, "GET /healthz on the listen address and exit 0 if it answers 200 (for images without curl)")
 	flag.Parse()
@@ -83,10 +83,14 @@ func main() {
 		os.Exit(healthcheck(*addr))
 	}
 	switch *role {
-	case "all", "builder", "preview":
+	case "all", "builder", "preview", "compiler":
 	default:
-		fmt.Fprintln(os.Stderr, "unknown role:", *role, "(want all, builder or preview)")
+		fmt.Fprintln(os.Stderr, "unknown role:", *role, "(want all, builder, preview or compiler)")
 		os.Exit(2)
+	}
+	if *role == "compiler" {
+		// The compiler is the remote end of remote builds; never forward again.
+		os.Unsetenv("OPENHARNESS_REMOTE_BUILD_URL")
 	}
 
 	if *warm {
@@ -133,7 +137,7 @@ func main() {
 	}
 
 	var arts *artifacts
-	if *role != "preview" {
+	if *role == "all" || *role == "builder" {
 		// Signed, cached builds of saved harness versions, requested by the
 		// control-plane API over the private network (see artifacts.go).
 		dataDir := os.Getenv("OPENHARNESS_DATA_DIR")
@@ -196,8 +200,10 @@ func main() {
 				}
 			}
 		}()
-		if _, err := builder.GoToolchain(); err != nil {
+		if _, err := builder.GoToolchain(); err != nil && os.Getenv("OPENHARNESS_REMOTE_BUILD_URL") == "" {
 			a.log.Warn("binary builds will fail", "err", err.Error())
+		} else if err != nil {
+			a.log.Info("builds run remotely (no local Go toolchain to fall back on)")
 		}
 	}
 	mode := "local"
@@ -219,6 +225,10 @@ func main() {
 func (a *app) routes(role string) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, map[string]any{"status": "ok"}) })
+	if role == "compiler" {
+		mux.HandleFunc("POST /compile", a.compile)
+		return mux
+	}
 	if role != "builder" {
 		mux.HandleFunc("POST /api/preview", a.startPreview)
 		mux.HandleFunc("/preview/{id}/", a.routePreview)

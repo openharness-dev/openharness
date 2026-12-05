@@ -63,7 +63,11 @@ services:
           memory: 256m
 
   builder:
-    build: .
+    build:
+      context: .
+      # builder (default): Go toolchain inside, compiles locally.
+      # builder-slim: ~20 MB, needs BUILDER_REMOTE_URL (edge/builder).
+      target: ${BUILDER_TARGET:-builder}
     expose:
       - "7070"
     environment:
@@ -87,6 +91,10 @@ services:
       OPENHARNESS_R2_BUCKET: ${R2_BUILDS_BUCKET:-openharness-builds}
       OPENHARNESS_R2_KEY_ID: ${R2_BUILDS_KEY_ID:-}
       OPENHARNESS_R2_SECRET: ${R2_BUILDS_SECRET:-}
+      # Optional: compile on Cloudflare Containers (edge/builder) instead of
+      # here. Signing, caching and downloads stay in this service.
+      OPENHARNESS_REMOTE_BUILD_URL: ${BUILDER_REMOTE_URL:-}
+      OPENHARNESS_REMOTE_BUILD_SECRET: ${BUILD_EDGE_SECRET:-}
     volumes:
       - openharness-data:/data
     restart: unless-stopped
