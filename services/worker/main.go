@@ -20,6 +20,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
+
+	"openharness/internal/objstore"
 )
 
 func env(k, def string) string {
@@ -93,6 +95,20 @@ func main() {
 		d.dns = newCloudflareDNS(tok, zone)
 	} else {
 		log.Warn("CLOUDFLARE_API_TOKEN/CLOUDFLARE_ZONE_ID not set; deployments get <ip>.sslip.io hostnames")
+	}
+
+	// Optional copies in object storage: deployment state and nightly
+	// database dumps. A bad setting is reported, not fatal.
+	backups, err := objstore.New(os.Getenv("OPENHARNESS_R2_ENDPOINT"), os.Getenv("OPENHARNESS_R2_BUCKET"),
+		os.Getenv("OPENHARNESS_R2_KEY_ID"), os.Getenv("OPENHARNESS_R2_SECRET"))
+	switch {
+	case err != nil:
+		log.Error("BACKUPS DISABLED", "err", err.Error())
+	case backups == nil:
+		log.Warn("OPENHARNESS_R2_* not set; deployment state and the database are not backed up by this worker")
+	default:
+		d.prov.(*pulumiProvisioner).backups = backups
+		go (&dbBackup{store: backups, cfg: cfg.ConnConfig, pgDump: env("PG_DUMP", "pg_dump"), tmp: env("WORKER_TMP_DIR", os.TempDir()), log: log}).loop(ctx)
 	}
 
 	workers := river.NewWorkers()

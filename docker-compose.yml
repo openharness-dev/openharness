@@ -81,6 +81,12 @@ services:
       # (base64 Ed25519 seed) to keep it out of the volume entirely.
       OPENHARNESS_DATA_DIR: /data/openharness
       OPENHARNESS_SIGNING_KEY: ${OPENHARNESS_SIGNING_KEY:-}
+      # Optional: keep finished builds in R2 and serve downloads from there.
+      # Its own bucket and key: the builder must not be able to read backups.
+      OPENHARNESS_R2_ENDPOINT: ${R2_ENDPOINT:-}
+      OPENHARNESS_R2_BUCKET: ${R2_BUILDS_BUCKET:-openharness-builds}
+      OPENHARNESS_R2_KEY_ID: ${R2_BUILDS_KEY_ID:-}
+      OPENHARNESS_R2_SECRET: ${R2_BUILDS_SECRET:-}
     volumes:
       - openharness-data:/data
     restart: unless-stopped
@@ -95,7 +101,8 @@ services:
   # the API). Pulumi state lives on its volume, encrypted with the passphrase.
   worker:
     build:
-      context: services/worker
+      context: .
+      dockerfile: services/worker/Dockerfile
     expose:
       - "8090"
     environment:
@@ -111,6 +118,11 @@ services:
       # Optional until DNS moves to Cloudflare; without them endpoints are <ip>.sslip.io.
       CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
       CLOUDFLARE_ZONE_ID: ${CLOUDFLARE_ZONE_ID:-}
+      # Optional: copies of deployment state and nightly database dumps in R2.
+      OPENHARNESS_R2_ENDPOINT: ${R2_ENDPOINT:-}
+      OPENHARNESS_R2_BUCKET: ${R2_BACKUPS_BUCKET:-openharness-backups}
+      OPENHARNESS_R2_KEY_ID: ${R2_BACKUPS_KEY_ID:-}
+      OPENHARNESS_R2_SECRET: ${R2_BACKUPS_SECRET:-}
     volumes:
       - worker-data:/data
     depends_on:
@@ -174,6 +186,9 @@ services:
       # smtps://user:pass@smtp.example.com:465
       SMTP_URL: ${SMTP_URL:-}
       EMAIL_FROM: ${EMAIL_FROM:-OpenHarness <no-reply@openharness.tech>}
+      # Behind Cloudflare's proxy: a random value that a Cloudflare rule also
+      # adds as X-Edge-Secret, so visitors' addresses can be trusted.
+      EDGE_SECRET: ${EDGE_SECRET:-}
       # Optional sign-in providers and bot check; each turns on when set.
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}

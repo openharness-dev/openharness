@@ -585,9 +585,15 @@ tc("CLD-14", "Several AWS accounts", "P1", "Functional", "S", "Two AWS accounts 
 tc("CLD-15", "Download quota", "P0", "Functional", "S", "MAX_DOWNLOADABLE_HARNESSES=1 (default); an org with no builds yet.",
    ["Build harness A (editor Build step or a version).", "Build A again for another platform.", "Build harness B.", "Delete A; build B."],
    "A builds and downloads (twice). B: 'Your plan includes binary downloads for 1 harness…'. After deleting A, B builds.")
+tc("CLD-16", "Light/dark switch", "P2", "UI", "S", "Signed in; system theme dark.",
+   ["Click the switch in the top bar.", "Open another page; reload; sign out.", "Repeat at 375 px width."],
+   "The theme changes at once and stays on every page with no flash of the other one. On a phone the switch is reachable and the menu scrolls sideways.")
 tc("CLD-08", "Public OIDC documents", "P0", "Functional", "S", "",
    ["`curl <site>/oidc/.well-known/openid-configuration`", "`curl <site>/oidc/jwks`"],
    "issuer is <site>/oidc, RS256 only; JWKS has one RSA key. Both public, no login.")
+tc("CLD-17", "Visitor addresses behind Cloudflare", "P0", "Security", "D", "EDGE_SECRET set; the Cloudflare rule adds X-Edge-Secret; `app` is proxied.",
+   ["Sign in through Cloudflare and look at the session's address.", "Send a sign-in straight to the server with a made-up CF-Connecting-IP and a wrong X-Edge-Secret."],
+   "The first session shows your own address, not Cloudflare's. The made-up address is ignored.")
 
 # =====================================================================
 section("PLAY", "Test playground (builder)", "Env L, fixtures running, a spec pointing at the mock (import qa-base).")

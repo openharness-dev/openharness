@@ -63,6 +63,25 @@ A GitHub or Google sign-in links to an existing account only when the provider h
 
 With `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` set (Cloudflare dashboard → Turnstile → Add widget, domain `app.openharness.tech`), sign-up, sign-in and password reset show a Cloudflare Turnstile check. Auth endpoints are rate limited either way (5 sign-in attempts a minute per IP, 5 sign-ups an hour).
 
+## Cloudflare in front of the app (optional)
+
+Cloudflare can proxy `app.openharness.tech`: it absorbs floods, filters bad requests and caches static files. Do the steps in this order, so that the app knows visitors' real addresses before traffic goes through Cloudflare. Otherwise all visitors behind one Cloudflare address share a rate limit.
+
+1. **Shared secret.** Generate one with `openssl rand -hex 32`. In Coolify, set it as `EDGE_SECRET` (secret) and redeploy.
+2. **Request header.** In Cloudflare, under **Rules → Overview → Create rule → Request Header Transform Rule**, match **Hostname equals `app.openharness.tech`** and choose **Set static**, header `X-Edge-Secret`, value the same secret. The app believes Cloudflare's `CF-Connecting-IP` only on requests that carry it. Anyone can send requests from Cloudflare's addresses, so an address check would prove nothing.
+3. **Zone settings:**
+   - SSL/TLS mode **Full**. Not Flexible, which causes a redirect loop, and not Full (strict), which would take the site down if the server's certificate lapsed.
+   - **Email Address Obfuscation** off, and Web Analytics' automatic script injection off: both add scripts that our content security policy blocks.
+   - **Bot Fight Mode** off. It can challenge programs that must get through: AWS reading `/oidc/*`, agents posting to `/api/agents/heartbeat`, and instances downloading from `/dl/*`. The free plan can't exempt paths from it. [Turnstile](#bot-protection-optional) protects the sign-in forms instead.
+4. **Switch the `app` DNS record to Proxied.** Leave `app.staging` on DNS only: the free certificate covers one level of subdomain, so `app.staging.openharness.tech` would stop working.
+5. **Check:** sign in, then look at the session's address under **Settings → Account**. It should be your own, not Cloudflare's.
+
+To undo it, set the record back to **DNS only**.
+
+Cloudflare ends a request that stays silent for about two minutes. Builds can take longer, so they continue in the background and the page asks again until they are done.
+
+The server's own address still answers directly, so this doesn't stop an attacker who knows it. The app's own rate limits and sign-in checks apply either way. Coolify renews the server's certificate over HTTP; if renewals fail behind the proxy, install a Cloudflare Origin CA certificate in Coolify.
+
 ## Coolify setup
 
 1. **DNS:** add an A record for `app.openharness.tech` pointing at the server (and keep the existing `openharness.prakhargurunani.com` if you want it to redirect).
@@ -80,6 +99,7 @@ With `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` set (Cloudflare dashboard �
    | `SMTP_URL`, `EMAIL_FROM` | see [Email](#email-smtp) | `SMTP_URL`: yes |
    | `GITHUB_CLIENT_ID`/`_SECRET`, `GOOGLE_CLIENT_ID`/`_SECRET` | optional, see [Sign-in with GitHub or Google](#sign-in-with-github-or-google-optional) | secrets: yes |
    | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | optional, see [Bot protection](#bot-protection-optional) | secret key: yes |
+   | `EDGE_SECRET` | optional, see [Cloudflare in front of the app](#cloudflare-in-front-of-the-app-optional) | yes |
    | `OPENHARNESS_GA_ID` | your GA4 Measurement ID, or empty | no |
    | `BUILDER_INTERNAL_TOKEN` | 32+ random bytes: `openssl rand -base64 32`. The API uses it to ask the builder for signed builds of saved versions over the private network; it also keys the download links. Unset, the **Builds** panel answers "not configured". Use a different value on staging and production. | yes |
    | `OIDC_SIGNING_KEY` | Signs the 5-minute tokens that customers' AWS accounts trust for cloud connections. Generate once per environment (see [Cloud deployments](#cloud-deployments-aws)); changing it breaks every existing connection until it is checked again. Unset: a throwaway key, so connections break on each restart. | yes |
@@ -144,6 +164,40 @@ AWS must be able to fetch `https://app.openharness.tech/oidc/.well-known/openid-
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ZONE_ID` | after the DNS move (above) | token: yes |
 
 The worker needs up to about 1 GB of memory while Pulumi runs. On the 4 GB server, that is a reason to resize to 8 GB before the public beta, as the plan says.
+
+## Object storage (Cloudflare R2, optional)
+
+With R2 configured:
+- **Finished builds** move there, and downloads come straight from R2 through links that last 10 minutes. Builds are deleted after 30 days. If R2 is unavailable, new builds stay on the server's disk and are served from there.
+- **Deployment state** (Pulumi) is copied there after every change. The copies are encrypted with `PULUMI_CONFIG_PASSPHRASE`, so keep that safe. If the worker's volume is lost, the next job for a deployment restores its state first.
+- **The database** is dumped there every night and kept for 30 days, separately from the database provider's own backups.
+
+Use two buckets with separate keys, so the builder can't read your backups:
+
+1. In Cloudflare, open **R2** and create `openharness-builds` and `openharness-backups`. For EU data residency, choose **Specify jurisdiction → European Union** on both.
+2. Create two API tokens (**R2 → API Tokens → Manage**), each with **Object Read & Write** on one bucket only.
+3. Set these in Coolify, then **Reload Compose File** and **Redeploy**:
+
+| Variable | Value | Secret |
+|---|---|---|
+| `R2_ENDPOINT` | `https://<account id>.r2.cloudflarestorage.com` (EU buckets: `https://<account id>.eu.r2.cloudflarestorage.com`) | no |
+| `R2_BUILDS_KEY_ID`, `R2_BUILDS_SECRET` | the builds bucket's token | yes |
+| `R2_BACKUPS_KEY_ID`, `R2_BACKUPS_SECRET` | the backups bucket's token | yes |
+| `R2_BUILDS_BUCKET`, `R2_BACKUPS_BUCKET` | only if you chose other names | no |
+
+The worker logs `database backed up to object storage` after each backup and `DATABASE BACKUP FAILED` with the reason if one fails. The database user must be able to read every row despite row-level security (Neon's default owner can); otherwise the backup fails rather than saving part of the data.
+
+**To restore**, download the newest `db/….dump` from the backups bucket and restore it into an empty database, using its direct (unpooled) connection string. The role the tenant policies use has to exist first:
+
+```bash
+psql "$NEW_DATABASE_URL" -c "create role openharness_tenant nologin nosuperuser nobypassrls noinherit; grant openharness_tenant to current_user"
+```
+
+```bash
+pg_restore --no-owner --exit-on-error --dbname "$NEW_DATABASE_URL" backup.dump
+```
+
+Practice this once before you need it.
 
 ## Test instances in a gVisor sandbox
 

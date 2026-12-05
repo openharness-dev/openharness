@@ -16,12 +16,16 @@ import (
 type mocks struct {
 	mu        sync.Mutex
 	resources map[string]resource.PropertyMap // by "type::name"
+	ignored   map[string][]string             // IgnoreChanges, same keys
 }
 
 func (m *mocks) NewResource(args pulumi.MockResourceArgs) (string, resource.PropertyMap, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.resources[args.TypeToken+"::"+args.Name] = args.Inputs
+	if m.ignored != nil {
+		m.ignored[args.TypeToken+"::"+args.Name] = args.RegisterRPC.GetIgnoreChanges()
+	}
 	outs := args.Inputs.Copy()
 	switch args.TypeToken {
 	case "aws:secretsmanager/secret:Secret":
@@ -140,6 +144,24 @@ func TestProgramResources(t *testing.T) {
 	}
 	if strings.Contains(ud, "ohd_x") || strings.Contains(ud, strings.Repeat("cd", 32)) {
 		t.Fatal("secrets leaked into user data")
+	}
+}
+
+// A key change must not touch the running instance. Its user data holds a
+// download link that differs every time, and the newest system image changes
+// every few weeks; either would replace the server, its IP and its data.
+func TestKeySyncKeepsInstance(t *testing.T) {
+	for _, keep := range []bool{true, false} {
+		m := &mocks{resources: map[string]resource.PropertyMap{}, ignored: map[string][]string{}}
+		p := testPlan()
+		p.KeepInstance = keep
+		if err := pulumi.RunErr(program(p), pulumi.WithMocks(pulumiProject, "dep-test", m)); err != nil {
+			t.Fatal(err)
+		}
+		got := strings.Join(m.ignored["aws:ec2/instance:Instance::agent"], ",")
+		if keep != (got == "ami,userData") {
+			t.Errorf("keep=%t: instance ignores changes to %q", keep, got)
+		}
 	}
 }
 

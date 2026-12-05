@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { getSession } from "@/lib/session";
+import { ThemeToggle } from "./theme-toggle";
 
 export function Brand() {
   return (
@@ -18,6 +19,7 @@ export function TopbarFrame({ children }: { children: ReactNode }) {
     <header className="topbar">
       <Brand />
       {children}
+      <ThemeToggle />
     </header>
   );
 }

@@ -5,9 +5,17 @@ Notable changes to OpenHarness. The format follows [Keep a Changelog](https://ke
 ## [Unreleased]
 
 ### Changed
+- **Light/dark switch** in the app's top bar. It follows the system setting until you choose, then remembers your choice. On phones the menu has its own row, and Sign out is available there too.
 - **Everything requires an account.** The anonymous builder at `/build` is retired and redirects to Harnesses. The builder's open download endpoint is closed (410). Test instances and builder endpoints need a session. The public routes are listed in docs/DEPLOY.md.
 
+### Fixed
+- Creating or revoking an endpoint key no longer replaces the deployment's server (which would have changed its address and lost its data).
+- Builds that take longer than a couple of minutes no longer fail when the connection drops: they finish in the background and the page waits for them.
+- The deploy worker now creates the folder for its deployment state; without it, the first deploy on a new server failed.
+
 ### Added
+- **Cloudflare in front of the app (optional):** with `EDGE_SECRET` set, rate limits, sessions and the audit log use visitors' real addresses behind Cloudflare's proxy.
+- **Cloudflare R2 (optional):** finished builds are stored and downloaded from R2; deployment state is copied there after every change and restored if the worker's disk is lost; the database is backed up there nightly and kept 30 days.
 - **Download quota:** an organization can download binaries for at most `MAX_DOWNLOADABLE_HARNESSES` harnesses (default 1). More builds of the same harness are always allowed.
   - The editor's Build step now builds the saved draft through the API: signed, listed in the harness's build history, audited and counted.
 - **Several cloud accounts per organization**, including more than one connection to the same AWS account; each environment can deploy to a different account.

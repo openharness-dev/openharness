@@ -1,12 +1,15 @@
 # syntax=docker/dockerfile:1
 # Deploy worker: runs Pulumi (Automation API) against customers' clouds.
-# Build context: services/worker.
+# Build context: the repo root (the module replaces `openharness` with ../..
+# to share internal/objstore).
 FROM golang:1.26-bookworm AS build
 WORKDIR /src
-COPY go.mod go.sum ./
-RUN go mod download
-COPY . .
-RUN go test -count=1 ./... \
+COPY go.mod ./
+COPY internal/objstore ./internal/objstore
+COPY services/worker/go.mod services/worker/go.sum ./services/worker/
+RUN cd services/worker && go mod download
+COPY services/worker ./services/worker
+RUN cd services/worker && go test -count=1 ./... \
  && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/worker .
 
 FROM debian:bookworm-slim
@@ -14,6 +17,9 @@ FROM debian:bookworm-slim
 ARG PULUMI_VERSION=3.278.0
 ARG PULUMI_AWS_VERSION=7.54.0
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
+ && curl -fsSL -o /usr/share/keyrings/pgdg.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+ && echo "deb [signed-by=/usr/share/keyrings/pgdg.asc] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
+ && apt-get update && apt-get install -y --no-install-recommends postgresql-client-18 \
  && rm -rf /var/lib/apt/lists/* \
  && arch="$(dpkg --print-architecture)" \
  && case "$arch" in \
@@ -32,7 +38,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 USER worker
 ENV PULUMI_HOME=/home/worker/.pulumi \
     PULUMI_SKIP_UPDATE_CHECK=true \
-    PULUMI_BACKEND_URL=file:///data/pulumi
+    PULUMI_BACKEND_URL=file:///data/pulumi \
+    PG_DUMP=/usr/lib/postgresql/18/bin/pg_dump
 RUN pulumi plugin install resource aws "v${PULUMI_AWS_VERSION}"
 
 COPY --from=build /out/worker /usr/local/bin/worker

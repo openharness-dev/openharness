@@ -22,6 +22,9 @@ import (
 	"github.com/pulumi/pulumi/sdk/v3/go/auto/optdestroy"
 	"github.com/pulumi/pulumi/sdk/v3/go/auto/optup"
 	"github.com/pulumi/pulumi/sdk/v3/go/common/workspace"
+	"github.com/pulumi/pulumi/sdk/v3/go/pulumi"
+
+	"openharness/internal/objstore"
 )
 
 // Provisioner creates, updates and removes a deployment's cloud resources.
@@ -40,7 +43,9 @@ type pulumiProvisioner struct {
 	backendURL string
 	passphrase string
 	workDir    string // token files
-	awsVersion string // provider plugin installed in the image
+
+	backups *objstore.Store             // nil: state is only on this disk
+	prog    func(p Plan) pulumi.RunFunc // tests replace the AWS program
 }
 
 const pulumiProject = "openharness-deployments"
@@ -50,6 +55,12 @@ func stackName(deploymentID string) string { return "dep-" + deploymentID }
 func (pp *pulumiProvisioner) stack(ctx context.Context, deploymentID, region string, creds CloudCreds, prog func() Plan) (auto.Stack, func(), error) {
 	if pp.passphrase == "" {
 		return auto.Stack{}, nil, errors.New("PULUMI_CONFIG_PASSPHRASE is not set on the worker")
+	}
+	// Pulumi doesn't create the folder of a file:// backend itself.
+	if dir, ok := strings.CutPrefix(pp.backendURL, "file://"); ok {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return auto.Stack{}, nil, err
+		}
 	}
 	tokDir, err := os.MkdirTemp(pp.workDir, "tok-")
 	if err != nil {
@@ -61,9 +72,13 @@ func (pp *pulumiProvisioner) stack(ctx context.Context, deploymentID, region str
 		cleanup()
 		return auto.Stack{}, nil, err
 	}
-	var run = program(Plan{})
+	newProgram := pp.prog
+	if newProgram == nil {
+		newProgram = program
+	}
+	run := newProgram(Plan{})
 	if prog != nil {
-		run = program(prog())
+		run = newProgram(prog())
 	}
 	s, err := auto.UpsertStackInlineSource(ctx, stackName(deploymentID), pulumiProject, run,
 		auto.Project(workspace.Project{
@@ -95,6 +110,10 @@ func (pp *pulumiProvisioner) stack(ctx context.Context, deploymentID, region str
 		cleanup()
 		return auto.Stack{}, nil, err
 	}
+	if err := pp.restoreState(ctx, s, deploymentID); err != nil {
+		cleanup()
+		return auto.Stack{}, nil, err
+	}
 	return s, cleanup, nil
 }
 
@@ -105,6 +124,7 @@ func (pp *pulumiProvisioner) Up(ctx context.Context, p Plan, creds CloudCreds, l
 	}
 	defer cleanup()
 	res, err := s.Up(ctx, optup.ProgressStreams(log), optup.ErrorProgressStreams(log))
+	pp.saveState(ctx, s, p.DeploymentID)
 	if err != nil {
 		return Outputs{}, cloudError(err)
 	}
@@ -130,9 +150,16 @@ func (pp *pulumiProvisioner) Destroy(ctx context.Context, deploymentID, region s
 	}
 	defer cleanup()
 	if _, err := s.Destroy(ctx, optdestroy.ProgressStreams(log), optdestroy.ErrorProgressStreams(log)); err != nil {
+		pp.saveState(ctx, s, deploymentID)
 		return cloudError(err)
 	}
-	return s.Workspace().RemoveStack(ctx, stackName(deploymentID))
+	if err := s.Workspace().RemoveStack(ctx, stackName(deploymentID)); err != nil {
+		return err
+	}
+	if pp.backups != nil {
+		return pp.backups.Delete(ctx, stateKey(deploymentID))
+	}
+	return nil
 }
 
 // cloudError keeps the useful part of a Pulumi failure (the provider's
