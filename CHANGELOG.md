@@ -5,6 +5,7 @@ Notable changes to OpenHarness. The format follows [Keep a Changelog](https://ke
 ## [Unreleased]
 
 ### Changed
+- Test instances on Cloudflare Containers stop an hour after they start, however busy, as well as after 30 idle minutes.
 - The web app forwards test-instance traffic when a request arrives instead of through a rewrite fixed at build time, so `PREVIEW_INTERNAL_URL` takes effect on redeploy. It no longer passes session cookies on to the test-instance service.
 - **Light/dark switch** in the app's top bar. It follows the system setting until you choose, then remembers your choice. On phones the menu has its own row, and Sign out is available there too.
 - **Everything requires an account.** The anonymous builder at `/build` is retired and redirects to Harnesses. The builder's open download endpoint is closed (410). Test instances and builder endpoints need a session. The public routes are listed in docs/DEPLOY.md.

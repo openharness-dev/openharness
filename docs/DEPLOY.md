@@ -241,13 +241,13 @@ The `sandbox` network is only for `web` and `preview`. Coolify may also attach e
 
 ## Test instances on Cloudflare Containers (optional)
 
-Instead of the shared `preview` service, test instances can run on [Cloudflare Containers](https://developers.cloudflare.com/containers/). Each one gets its own small container (a microVM with 1/4 vCPU and 1 GiB), started when the visitor clicks **Test** and stopped 30 minutes after their last message. That isolates visitors from each other and takes test instances off the server.
+Instead of the shared `preview` service, test instances can run on [Cloudflare Containers](https://developers.cloudflare.com/containers/). Each one gets its own small container (a microVM with 1/4 vCPU and 1 GiB), started when the visitor clicks **Test** and stopped 30 minutes after their last message, or an hour after it started, whichever comes first. That isolates visitors from each other and takes test instances off the server.
 
 How it fits together (`edge/preview`):
 - The web app forwards `/api/preview` and `/preview/*` to a Worker, adding a shared secret and the signed-in user's ID (`apps/web/src/lib/preview-proxy.ts`). The Worker refuses anything without the secret.
 - The Worker names each instance and routes every request for it to a Durable Object of that name, which starts the container and forwards to it.
 - The container runs the same binary as `preview`, in edge mode (`OPENHARNESS_PREVIEW_EDGE=1`): one instance, named by the Worker.
-- The limits move to the Worker, per user instead of per address: 2 running instances (a third closes the oldest), 30 starts and 120 messages an hour.
+- The limits move to the Worker, per user instead of per address: 2 running instances (a third closes the oldest), 30 starts and 120 messages an hour. Each instance also stops an hour after it started, however busy, so a script can't keep one alive for days.
 - Public mode still applies inside the container: no server environment, and no private addresses after DNS.
 
 Cost: Containers need the Workers Paid plan ($5 a month). Memory is billed while a container runs, about $0.009 per GiB-hour after the 25 GiB-hours included, so a 15-minute session plus the 30-minute idle stop costs well under a cent. Stopped containers cost nothing.
