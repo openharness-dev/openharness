@@ -189,6 +189,10 @@ services:
       # Behind Cloudflare's proxy: a random value that a Cloudflare rule also
       # adds as X-Edge-Secret, so visitors' addresses can be trusted.
       EDGE_SECRET: ${EDGE_SECRET:-}
+      # Optional: test instances on Cloudflare Containers (edge/preview) instead
+      # of the preview service. Both set, or neither (docs/DEPLOY.md).
+      PREVIEW_INTERNAL_URL: ${PREVIEW_INTERNAL_URL:-http://preview:7070}
+      PREVIEW_EDGE_SECRET: ${PREVIEW_EDGE_SECRET:-}
       # Optional sign-in providers and bot check; each turns on when set.
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}

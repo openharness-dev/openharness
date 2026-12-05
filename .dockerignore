@@ -9,3 +9,4 @@ qa-data
 apps/*/node_modules
 apps/*/.next
 **/.env*
+edge/*/node_modules

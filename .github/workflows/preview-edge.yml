@@ -1,0 +1,96 @@
+name: Test instances on Cloudflare
+
+# Deploys edge/preview (a Worker, its Durable Objects and the test-instance
+# container image) to Cloudflare. Staging deploys on every push to the
+# staging branch that touches it; production only when run by hand.
+# Setup (docs/DEPLOY.md, "Test instances on Cloudflare Containers"):
+#   environment secrets in GitHub environments "staging" and "production",
+#   each with its own values:
+#     CLOUDFLARE_API_TOKEN   a separate token per environment
+#     CLOUDFLARE_ACCOUNT_ID
+#     PREVIEW_EDGE_SECRET    same value as that environment's web app
+
+on:
+  push:
+    branches: [staging]
+    paths:
+      - "edge/preview/**"
+      - "**/*.go"
+      - "go.mod"
+      - ".github/workflows/preview-edge.yml"
+  pull_request:
+    paths:
+      - "edge/preview/**"
+      - ".github/workflows/preview-edge.yml"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Where to deploy
+        type: choice
+        options: [staging, production]
+        default: staging
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Worker typecheck & tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: edge/preview
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: edge/preview/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm test
+
+  deploy:
+    name: Deploy (${{ inputs.environment || 'staging' }})
+    needs: check
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ${{ inputs.environment || 'staging' }}
+    concurrency:
+      group: preview-edge-${{ inputs.environment || 'staging' }}
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: edge/preview
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      TARGET: ${{ inputs.environment || 'staging' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: edge/preview/package-lock.json
+      - name: Check the Cloudflare secrets are set
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || {
+            echo "::error::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as secrets of the $TARGET environment (docs/DEPLOY.md)"; exit 1; }
+      - run: npm ci --ignore-scripts
+      # Builds edge/preview/Dockerfile (linux/amd64) with Docker and pushes it
+      # to Cloudflare's registry, then deploys the Worker.
+      - name: Deploy
+        run: npx wrangler deploy --env "$TARGET"
+      - name: Set the shared secret
+        env:
+          PREVIEW_EDGE_SECRET: ${{ secrets.PREVIEW_EDGE_SECRET }}
+        run: |
+          if [ -z "$PREVIEW_EDGE_SECRET" ]; then
+            echo "::warning::PREVIEW_EDGE_SECRET is not set for the $TARGET environment; the Worker refuses every request until it is."
+            exit 0
+          fi
+          printf '%s' "$PREVIEW_EDGE_SECRET" | npx wrangler secret put PREVIEW_SECRET --env "$TARGET"

@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"syscall"
@@ -42,6 +43,7 @@ type preview struct {
 type config struct {
 	public          bool
 	trustProxy      bool
+	edge            bool // one test instance per process, named by the Worker in front
 	maxPreviews     int
 	previewsPerIP   int
 	previewIdle     time.Duration
@@ -73,6 +75,7 @@ func main() {
 	maxPreviews := flag.Int("max-previews", 0, "max concurrent test instances (default 4 local, 40 public)")
 	warm := flag.Bool("warm", false, "compile the runtime for every target once to fill the Go build cache, then exit")
 	role := flag.String("role", envOr("OPENHARNESS_ROLE", "all"), "which endpoints to serve: all, builder (no test instances) or preview (test instances only) (env OPENHARNESS_ROLE)")
+	edge := flag.Bool("preview-edge", envBool("OPENHARNESS_PREVIEW_EDGE"), "run one test instance per process, with the ID and limits set by the Cloudflare Worker in front (edge/preview; env OPENHARNESS_PREVIEW_EDGE)")
 	health := flag.Bool("healthcheck", false, "GET /healthz on the listen address and exit 0 if it answers 200 (for images without curl)")
 	flag.Parse()
 
@@ -101,7 +104,7 @@ func main() {
 	}
 
 	cfg := config{
-		public: *public, trustProxy: *trustProxy, maxPreviews: *maxPreviews,
+		public: *public, trustProxy: *trustProxy, maxPreviews: *maxPreviews, edge: *edge,
 		previewsPerIP: 2, previewIdle: 30 * time.Minute,
 		buildPerHour: 20, previewPerHour: 30, messagesPerHour: 120,
 	}
@@ -111,6 +114,11 @@ func main() {
 			cfg.maxPreviews = 40
 		}
 	}
+	if cfg.edge {
+		// Each container holds one visitor's instance; the Worker applies the
+		// per-user limits, since every request here comes from the same caller.
+		cfg.maxPreviews = 1
+	}
 	a := &app{cfg: cfg, log: slog.New(slog.NewTextHandler(os.Stderr, nil))}
 	if cfg.public {
 		// A visitor's spec must never read this server's environment or reach
@@ -118,8 +126,10 @@ func main() {
 		runtime.LookupEnv = func(string) string { return "" }
 		runtime.BlockPrivateNetworks = true
 		a.buildLimit = newLimiter(cfg.buildPerHour, time.Hour/time.Duration(cfg.buildPerHour))
-		a.previewLimit = newLimiter(cfg.previewPerHour, time.Hour/time.Duration(cfg.previewPerHour))
-		a.chatLimit = newLimiter(cfg.messagesPerHour/4, time.Hour/time.Duration(cfg.messagesPerHour))
+		if !cfg.edge {
+			a.previewLimit = newLimiter(cfg.previewPerHour, time.Hour/time.Duration(cfg.previewPerHour))
+			a.chatLimit = newLimiter(cfg.messagesPerHour/4, time.Hour/time.Duration(cfg.messagesPerHour))
+		}
 	}
 
 	var arts *artifacts
@@ -342,7 +352,23 @@ func (a *app) startPreview(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]any{"error": "spec is invalid", "errors": errs})
 		return
 	}
-	p := &preview{id: "p" + randomID(), owner: clientIP(r, a.cfg.trustProxy), created: time.Now(), lastUsed: time.Now()}
+	id := "p" + randomID()
+	if a.cfg.edge {
+		// The Worker names the instance after the container it routes to.
+		id = r.Header.Get(edgePreviewIDHeader)
+		if !previewIDRe.MatchString(id) {
+			errJSON(w, 400, "missing or invalid "+edgePreviewIDHeader)
+			return
+		}
+		a.mu.Lock()
+		taken := len(a.previews) > 0
+		a.mu.Unlock()
+		if taken {
+			errJSON(w, 409, "this container already holds a test instance")
+			return
+		}
+	}
+	p := &preview{id: id, owner: clientIP(r, a.cfg.trustProxy), created: time.Now(), lastUsed: time.Now()}
 	var notes []string
 	if a.cfg.public {
 		dir, err := os.MkdirTemp("", "oh-preview-*")
@@ -437,6 +463,11 @@ func (a *app) janitor(ctx context.Context) {
 		}
 	}
 }
+
+// edgePreviewIDHeader carries the instance ID the Worker chose (edge mode).
+const edgePreviewIDHeader = "X-Openharness-Preview-Id"
+
+var previewIDRe = regexp.MustCompile(`^p[0-9a-f]{24}$`)
 
 func randomID() string {
 	b := make([]byte, 12)
