@@ -1,0 +1,59 @@
+// Remote builds on Cloudflare Containers (see src/index.ts and
+// docs/DEPLOY.md, "Builds on Cloudflare Containers").
+// Deployed by .github/workflows/builder-edge.yml with --env staging or
+// --env production; there is no top-level deployment.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "openharness-builder",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-20",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+
+  "env": {
+    "staging": {
+      "name": "openharness-builder-staging",
+      "workers_dev": true,
+      // Only the builder service calls this Worker; no per-version preview URLs.
+      "preview_urls": false,
+      "observability": { "enabled": true },
+      "vars": { "POOL_SIZE": "2" },
+      "containers": [
+        {
+          "name": "openharness-builder-staging",
+          "class_name": "BuildBox",
+          "scheduling_policy": "durable_object",
+          "images": { "base": { "dockerfile": "./Dockerfile", "build_context": "../.." } }
+        }
+      ],
+      "durable_objects": {
+        "bindings": [{ "name": "BUILD_BOX", "class_name": "BuildBox" }]
+      },
+      "exports": {
+        "BuildBox": { "type": "durable-object", "storage": "sqlite", "container": "openharness-builder-staging" }
+      }
+    },
+    "production": {
+      "name": "openharness-builder-production",
+      "workers_dev": true,
+      // Only the builder service calls this Worker; no per-version preview URLs.
+      "preview_urls": false,
+      "observability": { "enabled": true },
+      "vars": { "POOL_SIZE": "2" },
+      "containers": [
+        {
+          "name": "openharness-builder-production",
+          "class_name": "BuildBox",
+          "scheduling_policy": "durable_object",
+          "images": { "base": { "dockerfile": "./Dockerfile", "build_context": "../.." } }
+        }
+      ],
+      "durable_objects": {
+        "bindings": [{ "name": "BUILD_BOX", "class_name": "BuildBox" }]
+      },
+      "exports": {
+        "BuildBox": { "type": "durable-object", "storage": "sqlite", "container": "openharness-builder-production" }
+      }
+    }
+  }
+}

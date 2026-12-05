@@ -26,10 +26,29 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
   CMD ["/usr/local/bin/openharness", "--healthcheck"]
 ENTRYPOINT ["/usr/local/bin/openharness"]
 
+# ---- slim builder image -----------------------------------------------------
+# For remote builds (OPENHARNESS_REMOTE_BUILD_URL, edge/builder on Cloudflare
+# Containers): the compile runs there, so this image keeps only the binary
+# that signs, caches and serves builds. No Go toolchain, so no local
+# fallback either. docker-compose.yml picks it with BUILDER_TARGET=builder-slim.
+# Same user id as the full image, so the existing /data volume stays writable.
+FROM gcr.io/distroless/static-debian12:nonroot AS builder-slim
+COPY --from=build /out/openharness /usr/local/bin/openharness
+ENV OPENHARNESS_ADDR=0.0.0.0:7070 \
+    OPENHARNESS_PUBLIC=1 \
+    OPENHARNESS_TRUST_PROXY=1 \
+    OPENHARNESS_ROLE=builder
+USER 10001:10001
+EXPOSE 7070
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+  CMD ["/usr/local/bin/openharness", "--healthcheck"]
+ENTRYPOINT ["/usr/local/bin/openharness"]
+
 # ---- runtime image ----------------------------------------------------------
-# The Go toolchain stays in the final image on purpose: every download is a
+# The Go toolchain stays in this image on purpose: every download is a
 # fresh cross-compile of the agent runtime with the user's spec embedded.
-FROM golang:1.26-bookworm
+# It stays the last stage, so it is what a plain `docker build .` produces.
+FROM golang:1.26-bookworm AS builder
 
 ENV GOTOOLCHAIN=local \
     GOPROXY=off \
