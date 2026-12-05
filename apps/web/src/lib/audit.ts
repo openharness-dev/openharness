@@ -3,16 +3,11 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { auditEvents } from "@/db/schema";
+import { clientIp } from "@/lib/client-ip";
 import { uuidv7 } from "@/lib/ids";
 
 type RequestInfo = { ip?: string; userAgent?: string };
 const requestInfo = new AsyncLocalStorage<RequestInfo>();
-
-/** Client IP: the last X-Forwarded-For hop, which Coolify's proxy appended. */
-export function clientIp(headers: Headers): string | undefined {
-  const hops = headers.get("x-forwarded-for")?.split(",").map((s) => s.trim()).filter(Boolean);
-  return hops?.at(-1) || headers.get("x-real-ip") || undefined;
-}
 
 /** Runs fn with the request's IP and user agent available to recordAudit. */
 export function withRequestInfo<T>(headers: Headers, fn: () => T): T {

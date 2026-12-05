@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore } from "react";
 import { Alert, useAction } from "@/components/form";
 import { LocalTime } from "@/components/local-time";
 import { BUILD_TARGETS, type BuildLink, type BuildRecord } from "@/lib/harness-types";
+import { untilBuilt } from "@/lib/until-built";
 import { buildLink, buildVersion } from "../actions";
 
 const targetLabel = (b: BuildRecord) =>
@@ -96,7 +97,7 @@ export function BuildsPanel({
             e.preventDefault();
             const f = new FormData(e.currentTarget);
             const version = Number(f.get("version"));
-            run(async () => onLink(await buildVersion(id, version, target, f.get("docker") === "on")));
+            run(async () => onLink(await untilBuilt(() => buildVersion(id, version, target, f.get("docker") === "on"))));
           }}
         >
           <select name="version" aria-label="Version to build" defaultValue={versions[0]}>

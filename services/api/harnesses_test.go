@@ -261,6 +261,18 @@ func TestRealDatabaseHarnesses(t *testing.T) {
 		t.Fatalf("draft build has a version: %v", out)
 	}
 
+	// A build that outlasts one request: 202, nothing recorded, ask again.
+	fb.slow, buildWait = true, 50*time.Millisecond
+	code, out = call("dev", "POST", vb, map[string]any{"os": "windows", "arch": "amd64"})
+	expect(code, out, 202, "slow build")
+	fb.slow = false
+	code, out = call("dev", "POST", vb, map[string]any{"os": "windows", "arch": "amd64"})
+	expect(code, out, 201, "asking again")
+	code, out = call("viewer", "GET", base+"/"+id+"/builds", nil)
+	if n := len(out["builds"].([]any)); n != 3 {
+		t.Fatalf("builds recorded = %d, want 3", n)
+	}
+
 	// Download quota: binaries for one harness per org; more builds of that
 	// harness are fine, another harness is refused until the first is deleted.
 	s.downloadLimit = 1
@@ -338,9 +350,13 @@ func TestRealDatabaseHarnesses(t *testing.T) {
 	}
 }
 
-type fakeBuilds struct{ gone bool }
+type fakeBuilds struct{ gone, slow bool }
 
-func (f *fakeBuilds) Build(_ context.Context, spec json.RawMessage, goos, goarch string, docker bool) (Artifact, error) {
+func (f *fakeBuilds) Build(ctx context.Context, spec json.RawMessage, goos, goarch string, docker bool) (Artifact, error) {
+	if f.slow {
+		<-ctx.Done()
+		return Artifact{}, fmt.Errorf("build service: %w", ctx.Err())
+	}
 	if !json.Valid(spec) {
 		return Artifact{}, errors.New("bad spec")
 	}

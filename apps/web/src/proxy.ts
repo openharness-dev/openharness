@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { auth } from "@/lib/auth";
+import { withClientIp } from "@/lib/client-ip";
 
 // Runs on every request except static files and /healthz (see the matcher):
 //  1. Production only: the app lives on one origin, SITE_URL
@@ -76,7 +77,10 @@ export async function proxy(request: NextRequest) {
   if (routed) return routed;
   const gated = await gate(request);
   if (gated) return gated;
-  if (BUILDER_OR_API.test(request.nextUrl.pathname)) return NextResponse.next();
+  // Auth rate limits, the audit log and the builder's and preview's limits
+  // key on the caller's address; see src/lib/client-ip.ts.
+  const requestHeaders = withClientIp(request.headers);
+  if (BUILDER_OR_API.test(request.nextUrl.pathname)) return NextResponse.next({ request: { headers: requestHeaders } });
 
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const isDev = process.env.NODE_ENV === "development";
@@ -99,14 +103,8 @@ export async function proxy(request: NextRequest) {
     ...(isDev ? [] : ["upgrade-insecure-requests"]),
   ].join("; ");
 
-  const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", csp);
-  // Auth rate limits and the audit log key on this; overwrite whatever the
-  // client sent with the last X-Forwarded-For hop (added by Coolify's proxy).
-  const ip = request.headers.get("x-forwarded-for")?.split(",").map((s) => s.trim()).filter(Boolean).at(-1);
-  if (ip) requestHeaders.set("x-client-ip", ip);
-  else requestHeaders.delete("x-client-ip");
   if (!/^[A-Za-z0-9-]{8,64}$/.test(requestHeaders.get("x-request-id") ?? "")) {
     requestHeaders.set("x-request-id", crypto.randomUUID());
   }

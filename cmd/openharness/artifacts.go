@@ -42,6 +42,7 @@ const (
 	linkTTL      = 10 * time.Minute
 	artifactTTL  = 30 * 24 * time.Hour // unused artifacts are removed after this
 	internalBody = 2 << 20
+	buildLimit   = 15 * time.Minute // including time spent queued
 )
 
 var artifactKeyRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
@@ -207,7 +208,8 @@ func (s *artifacts) offloadAll(ctx context.Context) int {
 }
 
 // get returns a cached artifact or builds, signs and stores it. Concurrent
-// requests for the same key share one build.
+// requests for the same key share one build, which carries on if the caller
+// gives up: asking again picks it up where it is.
 func (s *artifacts) get(ctx context.Context, sp *spec.Spec, goos, goarch string, docker bool) (artifactMeta, bool, error) {
 	key, err := cacheKey(sp, goos, goarch, docker)
 	if err != nil {
@@ -217,26 +219,27 @@ func (s *artifacts) get(ctx context.Context, sp *spec.Spec, goos, goarch string,
 		return m, true, nil
 	}
 	s.mu.Lock()
-	if f, ok := s.inflight[key]; ok {
-		s.mu.Unlock()
-		select {
-		case <-f.done:
-			return f.meta, true, f.err
-		case <-ctx.Done():
-			return artifactMeta{}, false, ctx.Err()
-		}
+	f, shared := s.inflight[key]
+	if !shared {
+		f = &inflightBuild{done: make(chan struct{})}
+		s.inflight[key] = f
+		go func() {
+			bctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), buildLimit)
+			defer cancel()
+			f.meta, f.err = s.build(bctx, key, sp, goos, goarch, docker)
+			s.mu.Lock()
+			delete(s.inflight, key)
+			s.mu.Unlock()
+			close(f.done)
+		}()
 	}
-	f := &inflightBuild{done: make(chan struct{})}
-	s.inflight[key] = f
 	s.mu.Unlock()
-	defer func() {
-		s.mu.Lock()
-		delete(s.inflight, key)
-		s.mu.Unlock()
-		close(f.done)
-	}()
-	f.meta, f.err = s.build(ctx, key, sp, goos, goarch, docker)
-	return f.meta, false, f.err
+	select {
+	case <-f.done:
+		return f.meta, shared, f.err
+	case <-ctx.Done():
+		return artifactMeta{}, false, ctx.Err()
+	}
 }
 
 func (s *artifacts) build(ctx context.Context, key string, sp *spec.Spec, goos, goarch string, docker bool) (artifactMeta, error) {

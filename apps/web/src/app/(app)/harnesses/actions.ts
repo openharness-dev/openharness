@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { api } from "@/lib/api";
+import { api, type ApiResult } from "@/lib/api";
 import type { BuildLink, EnvName, HarnessSummary, VersionSummary } from "@/lib/harness-types";
 import { requireOrg } from "@/lib/session";
 
@@ -61,7 +61,16 @@ export async function promote(id: string, env: EnvName, version: number): Promis
 
 // ------------------------------------------------------------------ builds
 
-export type BuildResult = { ok: true; link: BuildLink } | { ok: false; error: string; problems?: string[] };
+export type BuildResult = { ok: true; link: BuildLink } | { ok: false; error: string; problems?: string[]; pending?: boolean };
+
+function buildResult(res: ApiResult<BuildLink>): BuildResult {
+  if (!res.ok) {
+    return { ok: false, error: res.message, problems: Array.isArray(res.details?.problems) ? (res.details.problems as string[]) : undefined };
+  }
+  // 202: still building. The browser asks again (src/lib/until-built.ts).
+  if (res.status === 202) return { ok: false, pending: true, error: "Still building" };
+  return { ok: true, link: res.data };
+}
 
 /** Builds a signed binary of a saved version (cached by spec and target). */
 export async function buildVersion(id: string, version: number, target: string, docker: boolean): Promise<BuildResult> {
@@ -69,14 +78,11 @@ export async function buildVersion(id: string, version: number, target: string, 
   const res = await api<BuildLink>(`${await base(id)}/versions/${Number(version)}/builds`, {
     method: "POST",
     body: { os, arch, docker: docker === true },
-    // A first build for a target compiles from scratch; Docker bundles build three binaries.
-    timeoutMs: 420_000,
+    timeoutMs: 100_000,
   });
-  if (!res.ok) {
-    return { ok: false, error: res.message, problems: Array.isArray(res.details?.problems) ? (res.details.problems as string[]) : undefined };
-  }
-  revalidatePath(`/harnesses/${id}`);
-  return { ok: true, link: res.data };
+  const out = buildResult(res);
+  if (out.ok) revalidatePath(`/harnesses/${id}`);
+  return out;
 }
 
 /** Builds the saved draft (the editor's Build step); counts toward the download quota. */
@@ -85,13 +91,11 @@ export async function buildDraft(id: string, target: string, docker: boolean): P
   const res = await api<BuildLink>(`${await base(id)}/draft/builds`, {
     method: "POST",
     body: { os, arch, docker: docker === true },
-    timeoutMs: 420_000,
+    timeoutMs: 100_000,
   });
-  if (!res.ok) {
-    return { ok: false, error: res.message, problems: Array.isArray(res.details?.problems) ? (res.details.problems as string[]) : undefined };
-  }
-  revalidatePath(`/harnesses/${id}`);
-  return { ok: true, link: res.data };
+  const out = buildResult(res);
+  if (out.ok) revalidatePath(`/harnesses/${id}`);
+  return out;
 }
 
 /** A fresh 10-minute link for an earlier build. */
