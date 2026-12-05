@@ -372,6 +372,8 @@ CLD-16,Cloud connections and deployments (web app),Light/dark switch,P2,UI,S,Sig
 3. Repeat at 375 px width.",The theme changes at once and stays on every page with no flash of the other one. On a phone the switch is reachable and the menu scrolls sideways.,,,,,
 CLD-08,Cloud connections and deployments (web app),Public OIDC documents,P0,Functional,S,,"1. `curl <site>/oidc/.well-known/openid-configuration`
 2. `curl <site>/oidc/jwks`","issuer is <site>/oidc, RS256 only; JWKS has one RSA key. Both public, no login.",,,,,
+CLD-17,Cloud connections and deployments (web app),Visitor addresses behind Cloudflare,P0,Security,D,EDGE_SECRET set; the Cloudflare rule adds X-Edge-Secret; `app` is proxied.,"1. Sign in through Cloudflare and look at the session's address.
+2. Send a sign-in straight to the server with a made-up CF-Connecting-IP and a wrong X-Edge-Secret.","The first session shows your own address, not Cloudflare's. The made-up address is ignored.",,,,,
 PLAY-01,Test playground (builder),Start a test instance,P0,Functional,L,,1. Open Test → Start test instance.,Status 'Test instance running at /preview/<id>/v1'; chat box focused.,,,,,
 PLAY-02,Test playground (builder),Chat with streaming and activity,P0,Functional,L,,"1. Send '[[tool:calculator {""expression"":""2^10""}]]'.",Agent activity panel shows the tool call (activity is always streamed in previews); answer 'TOOL_RESULT: 1024'; trace id shown.,,,,,
 PLAY-03,Test playground (builder),Markdown rendering,P2,UI,L,,1. Send '[[say:**bold** and `code`]]' and a fenced code block.,"Bold, inline code and code blocks render; HTML is escaped.",,,,,

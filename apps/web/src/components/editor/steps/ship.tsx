@@ -11,6 +11,7 @@ import type { Spec } from "@/lib/spec.generated";
 import { Callout, CodeBlock, Section, useEditor } from "../fields";
 import { stepOfError } from "../errors";
 import { buildDraft } from "@/app/(app)/harnesses/actions";
+import { untilBuilt } from "@/lib/until-built";
 
 type Target = { os: string; arch: string; family?: string; label: string; archLabel?: string };
 type BuilderInfo = { public: boolean; targets: Target[]; hostTarget: { os: string; arch: string } | null };
@@ -566,7 +567,7 @@ export function BuildStep() {
     setBuildErrors([]);
     setResult(null);
     try {
-      const res = await buildDraft(harnessId, `${t.os}/${t.arch}`, docker);
+      const res = await untilBuilt(() => buildDraft(harnessId, `${t.os}/${t.arch}`, docker));
       if (!res.ok) {
         if (res.problems?.length) setBuildErrors(res.problems);
         throw new Error(res.error);

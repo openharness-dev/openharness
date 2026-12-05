@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -114,10 +115,21 @@ func (s *Server) downloadAllowed(w http.ResponseWriter, r *http.Request, orgID, 
 	return true
 }
 
+// buildWait is how long one request waits for a build. Cloudflare cuts off
+// requests that stay silent for about two minutes, and on a busy day a build
+// can queue for longer, so the caller gets 202 and asks again; the build
+// service keeps working on it.
+var buildWait = 80 * time.Second
+
 func (s *Server) finishBuild(w http.ResponseWriter, r *http.Request, orgID, id string, n int, spec json.RawMessage, goos, goarch string, docker bool) {
-	art, err := s.builds.Build(r.Context(), spec, goos, goarch, docker)
+	ctx, cancel := context.WithTimeout(r.Context(), buildWait)
+	defer cancel()
+	art, err := s.builds.Build(ctx, spec, goos, goarch, docker)
 	var bad badRequest
 	switch {
+	case err != nil && ctx.Err() != nil && r.Context().Err() == nil:
+		writeJSON(w, http.StatusAccepted, map[string]any{"status": "building"})
+		return
 	case errors.As(err, &bad):
 		writeError(w, http.StatusBadRequest, "bad_request", string(bad))
 		return

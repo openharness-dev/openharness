@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"openharness/builder"
+	"openharness/spec"
 )
 
 func artifactServer(t *testing.T, token string) (*artifacts, http.Handler) {
@@ -161,5 +163,30 @@ func TestArtifactBuildCacheDownload(t *testing.T) {
 	}
 	if rec := do(h, "GET", first.DownloadURL, "", ""); rec.Code != 410 {
 		t.Errorf("download after prune: %d", rec.Code)
+	}
+}
+
+// A caller that gives up doesn't stop the build; asking again gets it.
+func TestBuildOutlivesRequest(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds a binary")
+	}
+	if _, err := builder.GoToolchain(); err != nil {
+		t.Skip("no Go toolchain")
+	}
+	s, _ := artifactServer(t, "secret")
+	sp, err := spec.Parse([]byte(`{"name":"patient"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := builder.HostTarget()
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, _, err := s.get(ctx, sp, host.OS, host.Arch, false); err == nil {
+		t.Fatal("a cancelled request got a build")
+	}
+	m, cached, err := s.get(t.Context(), sp, host.OS, host.Arch, false)
+	if err != nil || !cached || m.Size == 0 {
+		t.Fatalf("second request: %+v cached=%t %v", m, cached, err)
 	}
 }

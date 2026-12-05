@@ -33,7 +33,7 @@ GitHub (main) ─[5]─▶ Coolify build ─▶ images
 
 | # | Threat | Where | Mitigation (now) | Planned |
 |---|---|---|---|---|
-| S1 | Spoofed client IP to dodge rate limits | builder | Client IP from the last `X-Forwarded-For` hop (the one Coolify's proxy appended); Next.js's proxy passes XFF through without adding to it | Rate limits move to the edge (Cloudflare) |
+| S1 | Spoofed client IP to dodge rate limits | builder | Client IP from the last `X-Forwarded-For` hop (the one Coolify's proxy appended); Next.js's proxy passes XFF through without adding to it. Behind Cloudflare, `CF-Connecting-IP` is used only when the request carries the shared `EDGE_SECRET`, which is removed before requests are passed on | Rate limits move to the edge (Cloudflare) |
 | S2 | Spoofed `Host` for poisoned OG/canonical URLs | web | `SITE_URL` pins `metadataBase`; header fallback is regex-validated | — |
 | S3 | Account takeover: credential stuffing, weak or breached passwords | web | Better Auth; 12-character minimum; breached passwords refused (Have I Been Pwned k-anonymity check); 5 sign-in attempts a minute per IP; optional Turnstile; TOTP two-factor with backup codes; passkeys | Owners can require 2FA for an org; Argon2id (Better Auth's default scrypt today) |
 | S4 | Stolen session cookie | web | HttpOnly, Secure (`__Secure-` prefix on HTTPS), SameSite=Lax; refreshed every 30 min, 14-day lifetime; sessions page with per-device and "everywhere else" sign-out; password change or reset revokes other sessions | `__Host-` prefix |
@@ -86,7 +86,7 @@ GitHub (main) ─[5]─▶ Coolify build ─▶ images
 ## Known gaps (accepted for now)
 
 - Access tokens between `web` and `api`, and download signatures (minisign), use Ed25519, which the NSA's December 2026 advisory does not list as approved. No practical attack is public; the tokens live 5 minutes on a private network. Move both to a post-quantum or approved algorithm when the libraries support it.
-- No WAF or CDN in front yet: the origin IP is public.
+- Cloudflare's firewall is optional, and the origin still answers requests sent straight to its address, so those skip the firewall (not the app's own limits).
 - The legacy builder serves its own HTML with its own, looser headers until the React port.
 - No error tracking or tracing yet (structured logs and health checks only).
 - Rate limits are kept in the web process's memory: they reset on restart and won't be shared across instances (fine on one server; Redis when there are more).

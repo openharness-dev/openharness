@@ -33,6 +33,8 @@ export function Turnstile({
     if (!siteKey || !box.current || !window.turnstile || widget.current) return;
     widget.current = window.turnstile.render(box.current, {
       sitekey: siteKey,
+      // Follow the app's light/dark switch, or the system without a choice.
+      theme: document.documentElement.dataset.theme ?? "auto",
       callback: (t: string) => onToken(t),
       "expired-callback": () => onToken(undefined),
       "error-callback": () => onToken(undefined),
