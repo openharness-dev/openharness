@@ -96,25 +96,6 @@ jobs:
             exit 1
           fi
       - run: npm ci --ignore-scripts
-      # Before deploying, wrangler reads the Worker's secrets. For a Worker
-      # that does not exist yet Cloudflare answers 403 to an account-owned
-      # token (not 404), which stops the first deploy. So the first run
-      # creates an empty placeholder (it answers 404 to everything); the real
-      # deploy replaces it straight away.
-      - name: Create the Worker on the first deploy
-        run: |
-          name="openharness-preview-$TARGET"
-          base="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers"
-          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
-          code=$(curl -sS -o /dev/null -w '%{http_code}' -H "$auth" "$base/services/$name")
-          if [ "$code" != 404 ]; then echo "$name exists ($code)"; exit 0; fi
-          dir=$(mktemp -d)
-          printf 'export default { fetch: () => new Response("Not found", { status: 404 }) };\n' > "$dir/index.js"
-          curl -sS -X PUT -H "$auth" "$base/scripts/$name" \
-            -F 'metadata={"main_module":"index.js","compatibility_date":"2026-11-20"};type=application/json' \
-            -F "index.js=@$dir/index.js;type=application/javascript+module" \
-            | jq -c '{success, errors: [.errors[]? | {code, message}]}' | tee "$dir/out"
-          [ "$(jq -r .success "$dir/out")" = true ]
       # Builds edge/preview/Dockerfile (linux/amd64) with Docker and pushes it
       # to Cloudflare's registry, then deploys the Worker.
       - name: Deploy
