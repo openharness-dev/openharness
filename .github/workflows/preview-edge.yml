@@ -80,6 +80,21 @@ jobs:
         run: |
           [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || {
             echo "::error::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as secrets of the $TARGET environment (docs/DEPLOY.md)"; exit 1; }
+      # Prints only what Cloudflare says about the token (never the token):
+      # whether it is active, and whether it can reach this account's Workers.
+      - name: Check the Cloudflare token
+        working-directory: .
+        run: |
+          api() { curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4$1"; }
+          show() { jq -c '{success, status: (.result.status? // null), errors: [.errors[]? | {code, message}]}'; }
+          echo "Account token:   $(api "/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify" | show)"
+          echo "User token:      $(api "/user/tokens/verify" | show)"
+          workers=$(api "/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts")
+          echo "List Workers:    $(echo "$workers" | jq -c '{success, errors: [.errors[]? | {code, message}]}')"
+          if [ "$(echo "$workers" | jq -r .success)" != "true" ]; then
+            echo "::error::The token cannot list Workers in CLOUDFLARE_ACCOUNT_ID. Check that the token's account resources include this account (Account ID on the account's overview page) and that it has Workers Scripts: Edit."
+            exit 1
+          fi
       - run: npm ci --ignore-scripts
       # Builds edge/preview/Dockerfile (linux/amd64) with Docker and pushes it
       # to Cloudflare's registry, then deploys the Worker.
