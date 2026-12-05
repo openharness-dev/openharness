@@ -1,7 +1,8 @@
 // Per-user limits for test instances, the same ones the shared preview
 // service applies per address (cmd/openharness/main.go): at most 2 running
 // instances (starting a third closes the oldest), 30 starts and 120 messages
-// an hour. Pure functions over a small state object, so they can be tested
+// an hour. Each instance also stops 2 hours after it started, however busy
+// it is (PreviewBox enforces that; here it stops counting). Pure functions over a small state object, so they can be tested
 // without Cloudflare; the Limits Durable Object stores the state.
 
 export const LIMITS = {
@@ -10,11 +11,14 @@ export const LIMITS = {
   messagesPerHour: 120,
   // An instance nobody has used for this long is gone (the container stops).
   idleMs: 30 * 60 * 1000,
+  // No instance runs longer than this, however busy.
+  lifetimeMs: 2 * 60 * 60 * 1000,
 };
 
 const HOUR = 60 * 60 * 1000;
 
-export type Instance = { id: string; lastUsed: number };
+// `started` is missing in state saved before the lifetime limit existed.
+export type Instance = { id: string; lastUsed: number; started?: number };
 export type State = { instances: Instance[]; starts: number[]; messages: number[] };
 
 export function emptyState(): State {
@@ -23,10 +27,15 @@ export function emptyState(): State {
 
 function prune(s: State, now: number): State {
   return {
-    instances: s.instances.filter((i) => now - i.lastUsed < LIMITS.idleMs),
+    instances: s.instances.filter((i) => now - i.lastUsed < LIMITS.idleMs && !expired(i.started ?? i.lastUsed, now)),
     starts: s.starts.filter((t) => now - t < HOUR),
     messages: s.messages.filter((t) => now - t < HOUR),
   };
+}
+
+// Whether an instance that started at `started` has reached its lifetime.
+export function expired(started: number, now: number): boolean {
+  return now - started >= LIMITS.lifetimeMs;
 }
 
 // Seconds until the oldest timestamp leaves the hour window.
@@ -50,7 +59,7 @@ export function start(prev: State, id: string, now: number): StartResult {
   return {
     ok: true,
     evict,
-    state: { instances: [...byAge, { id, lastUsed: now }], starts: [...s.starts, now], messages: s.messages },
+    state: { instances: [...byAge, { id, lastUsed: now, started: now }], starts: [...s.starts, now], messages: s.messages },
   };
 }
 
