@@ -1,7 +1,7 @@
 // Per-user limits for test instances, the same ones the shared preview
 // service applies per address (cmd/openharness/main.go): at most 2 running
 // instances (starting a third closes the oldest), 30 starts and 120 messages
-// an hour. Each instance also stops 2 hours after it started, however busy
+// an hour. Each instance also stops an hour after it started, however busy
 // it is (PreviewBox enforces that; here it stops counting). Pure functions over a small state object, so they can be tested
 // without Cloudflare; the Limits Durable Object stores the state.
 
@@ -12,7 +12,7 @@ export const LIMITS = {
   // An instance nobody has used for this long is gone (the container stops).
   idleMs: 30 * 60 * 1000,
   // No instance runs longer than this, however busy.
-  lifetimeMs: 2 * 60 * 60 * 1000,
+  lifetimeMs: 60 * 60 * 1000,
 };
 
 const HOUR = 60 * 60 * 1000;

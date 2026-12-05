@@ -7,7 +7,7 @@
 // forwards to it, so every request for an instance reaches the one process
 // that holds it. The Limits object (one per user) applies the same limits
 // the shared preview service applies per address, and each instance stops
-// 2 hours after it started, however busy (an alarm on its PreviewBox).
+// an hour after it started, however busy (an alarm on its PreviewBox).
 //
 // The container runs the usual preview binary (cmd/openharness, role
 // preview) in edge mode: one instance, the ID taken from the Worker.
@@ -137,7 +137,7 @@ export class PreviewBox extends DurableObject<Env> {
       const started = await this.ctx.storage.get<number>("started");
       if (started !== undefined && limits.expired(started, Date.now())) {
         await this.expire();
-        return failure(url.pathname, 404, "This test instance reached its 2-hour limit. Start a new one.", "not_found");
+        return failure(url.pathname, 404, "This test instance reached its 1-hour limit. Start a new one.", "not_found");
       }
     }
     if (!c.running) {

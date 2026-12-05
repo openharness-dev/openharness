@@ -596,7 +596,7 @@ tc("CLD-17", "Visitor addresses behind Cloudflare", "P0", "Security", "D", "EDGE
    "The first session shows your own address, not Cloudflare's. The made-up address is ignored.")
 tc("CLD-18", "Test instances on Cloudflare Containers", "P0", "Functional", "D", "Staging: the preview Worker deployed; PREVIEW_INTERNAL_URL and PREVIEW_EDGE_SECRET set in Coolify; a model key for the test.",
    ["Open a harness → Test, start an instance and send a message.", "Start a second and a third instance.", "`curl -X POST <worker>/api/preview` without the secret.", "Clear both settings, redeploy, start an instance."],
-   "The reply streams in and the Worker's Containers tab lists a running container. The third start closes the first (its chat says the instance expired). An instance kept busy stops 2 hours after it started. Without the secret the Worker answers 404. With the settings cleared, test instances run on the server's preview service again.")
+   "The reply streams in and the Worker's Containers tab lists a running container. The third start closes the first (its chat says the instance expired). An instance kept busy stops an hour after it started. Without the secret the Worker answers 404. With the settings cleared, test instances run on the server's preview service again.")
 
 # =====================================================================
 section("PLAY", "Test playground (builder)", "Env L, fixtures running, a spec pointing at the mock (import qa-base).")

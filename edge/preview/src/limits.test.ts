@@ -77,7 +77,7 @@ test("an instance stops counting after its lifetime, however busy", () => {
     s = use(u.state, "b", false, T0 + t * MIN).state;
   }
   assert.equal(s.instances.length, 2);
-  // Past two hours both are gone, so a new start evicts nothing.
+  // Past the lifetime both are gone, so a new start evicts nothing.
   const r = start(s, "c", T0 + LIMITS.lifetimeMs);
   assert.ok(r.ok);
   assert.deepEqual(r.evict, []);
