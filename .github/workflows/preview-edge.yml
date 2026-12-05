@@ -96,6 +96,21 @@ jobs:
             exit 1
           fi
       - run: npm ci --ignore-scripts
+      # Before deploying, wrangler reads the Worker's secrets. For a Worker
+      # that does not exist yet Cloudflare answers 403 to an account-owned
+      # token (not 404), which stops the first deploy. So the first run
+      # creates an empty placeholder (it answers 404 to everything); the real
+      # deploy replaces it straight away.
+      - name: Create the Worker on the first deploy
+        run: |
+          name="openharness-preview-$TARGET"
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/services/$name")
+          if [ "$code" != 404 ]; then echo "$name exists ($code)"; exit 0; fi
+          dir=$(mktemp -d)
+          printf 'export default { fetch: () => new Response("Not found", { status: 404 }) };\n' > "$dir/index.js"
+          printf '{"name":"%s","main":"index.js","compatibility_date":"2026-11-20","workers_dev":false}\n' "$name" > "$dir/wrangler.json"
+          npx wrangler deploy --config "$dir/wrangler.json"
       # Builds edge/preview/Dockerfile (linux/amd64) with Docker and pushes it
       # to Cloudflare's registry, then deploys the Worker.
       - name: Deploy
