@@ -69,6 +69,9 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       TARGET: ${{ inputs.environment || 'staging' }}
+      # "Re-run with debug logging" also turns on wrangler's debug log
+      # (request lines and error codes; headers stay sanitised).
+      WRANGLER_LOG: ${{ runner.debug == '1' && 'debug' || 'log' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
