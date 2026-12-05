@@ -5,6 +5,7 @@ Notable changes to OpenHarness. The format follows [Keep a Changelog](https://ke
 ## [Unreleased]
 
 ### Changed
+- **Light/dark switch** in the app's top bar. It follows the system setting until you choose, then remembers your choice. On phones the menu has its own row, and Sign out is available there too.
 - **Everything requires an account.** The anonymous builder at `/build` is retired and redirects to Harnesses. The builder's open download endpoint is closed (410). Test instances and builder endpoints need a session. The public routes are listed in docs/DEPLOY.md.
 
 ### Fixed
