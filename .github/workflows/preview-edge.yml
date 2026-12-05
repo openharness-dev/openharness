@@ -69,9 +69,6 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       TARGET: ${{ inputs.environment || 'staging' }}
-      # "Re-run with debug logging" also turns on wrangler's debug log
-      # (request lines and error codes; headers stay sanitised).
-      WRANGLER_LOG: ${{ runner.debug == '1' && 'debug' || 'log' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -87,6 +84,10 @@ jobs:
       # Builds edge/preview/Dockerfile (linux/amd64) with Docker and pushes it
       # to Cloudflare's registry, then deploys the Worker.
       - name: Deploy
+        env:
+          # "Re-run with debug logging" also turns on wrangler's debug log
+          # (request lines and error codes; headers stay sanitised).
+          WRANGLER_LOG: ${{ runner.debug == '1' && 'debug' || 'log' }}
         run: npx wrangler deploy --env "$TARGET"
       - name: Set the shared secret
         env:
