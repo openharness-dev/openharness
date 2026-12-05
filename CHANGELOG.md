@@ -5,6 +5,7 @@ Notable changes to OpenHarness. The format follows [Keep a Changelog](https://ke
 ## [Unreleased]
 
 ### Changed
+- The web app forwards test-instance traffic when a request arrives instead of through a rewrite fixed at build time, so `PREVIEW_INTERNAL_URL` takes effect on redeploy. It no longer passes session cookies on to the test-instance service.
 - **Light/dark switch** in the app's top bar. It follows the system setting until you choose, then remembers your choice. On phones the menu has its own row, and Sign out is available there too.
 - **Everything requires an account.** The anonymous builder at `/build` is retired and redirects to Harnesses. The builder's open download endpoint is closed (410). Test instances and builder endpoints need a session. The public routes are listed in docs/DEPLOY.md.
 
@@ -14,6 +15,7 @@ Notable changes to OpenHarness. The format follows [Keep a Changelog](https://ke
 - The deploy worker now creates the folder for its deployment state; without it, the first deploy on a new server failed.
 
 ### Added
+- **Test instances on Cloudflare Containers (optional):** each test instance runs in its own container behind a Worker (`edge/preview`), with the preview limits applied per user. Set `PREVIEW_INTERNAL_URL` and `PREVIEW_EDGE_SECRET` to switch; clear them to go back to the `preview` service. Deployed by a GitHub Actions workflow.
 - **Cloudflare in front of the app (optional):** with `EDGE_SECRET` set, rate limits, sessions and the audit log use visitors' real addresses behind Cloudflare's proxy.
 - **Cloudflare R2 (optional):** finished builds are stored and downloaded from R2; deployment state is copied there after every change and restored if the worker's disk is lost; the database is backed up there nightly and kept 30 days.
 - **Download quota:** an organization can download binaries for at most `MAX_DOWNLOADABLE_HARNESSES` harnesses (default 1). More builds of the same harness are always allowed.
