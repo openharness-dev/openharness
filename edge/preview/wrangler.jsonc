@@ -14,6 +14,8 @@
     "staging": {
       "name": "openharness-preview-staging",
       "workers_dev": true,
+      // Only the web app calls this Worker; no per-version preview URLs.
+      "preview_urls": false,
       "observability": { "enabled": true },
       "containers": [
         {
@@ -37,6 +39,8 @@
     "production": {
       "name": "openharness-preview-production",
       "workers_dev": true,
+      // Only the web app calls this Worker; no per-version preview URLs.
+      "preview_urls": false,
       "observability": { "enabled": true },
       "containers": [
         {

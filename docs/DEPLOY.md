@@ -254,7 +254,7 @@ Cost: Containers need the Workers Paid plan ($5 a month). Memory is billed while
 Setup, staging first:
 
 1. **Workers Paid.** In Cloudflare, **Workers & Pages → Plans**, subscribe to Workers Paid.
-2. **A deploy token per environment.** Create one for staging and a separate one for production, so either can be revoked alone: **My Profile → API Tokens → Create Token → Custom token** with these account permissions: **Workers Scripts: Edit**, **Containers: Edit** (listed as *Cloudchamber* in some accounts) and **Workers Observability: Edit**. Restrict it to your account. Copy the **Account ID** from the account's overview page as well.
+2. **A deploy token per environment.** Create one for staging and a separate one for production, so either can be revoked alone: **My Profile → API Tokens → Create Token → Custom token** with these account permissions: **Workers Scripts: Edit**, **Containers: Edit** (listed as *Cloudchamber* in some accounts) and **Workers Observability: Edit**. Under account resources, include your account with **all resources**: a token limited to a domain, zone or particular Workers can list Workers but is refused on each one ("No access to the specified resource"). Copy the **Account ID** from the account's overview page as well.
 3. **GitHub environments.** In the repository, **Settings → Environments**, create `staging` and `production`, and in each add these environment secrets (not repository secrets):
    - `CLOUDFLARE_API_TOKEN`: that environment's token;
    - `CLOUDFLARE_ACCOUNT_ID`;
