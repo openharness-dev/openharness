@@ -1,0 +1,65 @@
+// Test instances on Cloudflare Containers (see src/index.ts and
+// docs/DEPLOY.md, "Test instances on Cloudflare Containers").
+// Deployed by .github/workflows/preview-edge.yml with --env staging or
+// --env production; there is no top-level deployment.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "openharness-preview",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-20",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+
+  "env": {
+    "staging": {
+      "name": "openharness-preview-staging",
+      "workers_dev": true,
+      // Only the web app calls this Worker; no per-version preview URLs.
+      "preview_urls": false,
+      "observability": { "enabled": true },
+      "containers": [
+        {
+          "name": "openharness-preview-staging",
+          "class_name": "PreviewBox",
+          "scheduling_policy": "durable_object",
+          "images": { "base": { "dockerfile": "./Dockerfile", "build_context": "../.." } }
+        }
+      ],
+      "durable_objects": {
+        "bindings": [
+          { "name": "PREVIEW_BOX", "class_name": "PreviewBox" },
+          { "name": "LIMITS", "class_name": "Limits" }
+        ]
+      },
+      "exports": {
+        "PreviewBox": { "type": "durable-object", "storage": "sqlite", "container": "openharness-preview-staging" },
+        "Limits": { "type": "durable-object", "storage": "sqlite" }
+      }
+    },
+    "production": {
+      "name": "openharness-preview-production",
+      "workers_dev": true,
+      // Only the web app calls this Worker; no per-version preview URLs.
+      "preview_urls": false,
+      "observability": { "enabled": true },
+      "containers": [
+        {
+          "name": "openharness-preview-production",
+          "class_name": "PreviewBox",
+          "scheduling_policy": "durable_object",
+          "images": { "base": { "dockerfile": "./Dockerfile", "build_context": "../.." } }
+        }
+      ],
+      "durable_objects": {
+        "bindings": [
+          { "name": "PREVIEW_BOX", "class_name": "PreviewBox" },
+          { "name": "LIMITS", "class_name": "Limits" }
+        ]
+      },
+      "exports": {
+        "PreviewBox": { "type": "durable-object", "storage": "sqlite", "container": "openharness-preview-production" },
+        "Limits": { "type": "durable-object", "storage": "sqlite" }
+      }
+    }
+  }
+}
