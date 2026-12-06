@@ -40,6 +40,8 @@ migrate (one-shot) ─▶ applies ./apps/web/drizzle migrations before api and w
    - the **direct** connection string (pooling off) → `DATABASE_URL_UNPOOLED`
 3. Paste them only into Coolify's environment variables (below). They are secrets: never commit them or send them anywhere else.
 
+**Scale to zero.** Neon suspends a compute after 5 minutes without queries and bills only while it runs, so an idle staging or quiet production costs next to nothing. Nothing in the stack queries it on a timer: health checks don't touch the database, and the deploy worker runs its job queue only while there are jobs (see Worker settings). The API and worker close idle connections after 4 minutes, before Neon does.
+
 Migrations live in `apps/web/drizzle` (generated from `apps/web/src/db/schema.ts` with `npm run db:generate`). The `migrate` service applies them on every deploy; if it fails, `api` and `web` do not start and the deploy is marked failed. Coolify's Docker Compose deploys remove the old containers before starting the new ones, so a failed migration takes the app down until a deploy succeeds: check the `migrate` container's log (it names the problem but never the connection string), fix it, and redeploy.
 
 Tenant tables (today: `audit_events`) use Postgres row-level security keyed on a per-transaction `app.org_id` setting. Tenant transactions also switch to `openharness_tenant`, a role created by migration 0003 that cannot log in or bypass row-level security, so isolation holds even though the app connects as Neon's owner role. That migration needs the connecting role to have `CREATEROLE`, which Neon's default owner role has.
@@ -165,6 +167,9 @@ AWS must be able to fetch `https://app.openharness.tech/oidc/.well-known/openid-
 | `WORKER_INTERNAL_TOKEN` | random (`openssl rand -base64 32`); shared by `api` and `worker`, which asks the API for 5-minute cloud tokens | yes |
 | `PULUMI_CONFIG_PASSPHRASE` | random; encrypts secrets in the Pulumi state on the `worker-data` volume. **Back it up**: without it the stacks can't be updated or removed | yes |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ZONE_ID` | after the DNS move (above) | token: yes |
+| `WORKER_INTERNAL_URL` | optional, on `api`: where it wakes the worker; default `http://worker:8090` | no |
+
+**The worker sleeps between jobs.** River, its job queue, would poll Postgres every 2 seconds and keep Neon awake around the clock. So the worker runs River only while there is work: the API calls the worker's `POST /internal/wake` (with `WORKER_INTERNAL_TOKEN`) after it queues a job, and the worker stops River once the queue has been empty for 2 minutes. It also starts on boot, when a retry is due, and every 6 hours as a safety net, so a lost wake delays a job at worst until then. Its log shows `jobs running` and `jobs idle; the database can sleep`.
 
 The worker needs up to about 1 GB of memory while Pulumi runs. On the 4 GB server, that is a reason to resize to 8 GB before the public beta, as the plan says.
 
