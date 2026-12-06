@@ -133,7 +133,7 @@ func main() {
 	}
 	// The job client runs only while there is work (runner.go), so the
 	// database can scale to zero between deploys. It starts once now.
-	runner := newJobRunner(client, riverQueue{client}, log)
+	runner := newJobRunner(client, riverQueue{client, []string{"deployments"}}, log)
 	runnerDone := make(chan struct{})
 	go func() {
 		runner.Run(ctx)

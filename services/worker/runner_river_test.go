@@ -23,6 +23,11 @@ func (runnerTestArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{Queue: "runner_test"}
 }
 
+type otherQueueArgs struct{}
+
+func (otherQueueArgs) Kind() string                 { return "runner_test_other" }
+func (otherQueueArgs) InsertOpts() river.InsertOpts { return river.InsertOpts{Queue: "someone_else"} }
+
 type runnerTestWorker struct {
 	river.WorkerDefaults[runnerTestArgs]
 	done *atomic.Int32
@@ -78,12 +83,16 @@ func TestRunnerWithRiver(t *testing.T) {
 
 	var started, stopped atomic.Int32
 	counted := &countingClient{jobClient: client, started: &started, stopped: &stopped}
-	r := newJobRunner(counted, riverQueue{client}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	r := newJobRunner(counted, riverQueue{client, []string{"runner_test"}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	r.settle, r.check, r.maxSleep = 300*time.Millisecond, 50*time.Millisecond, time.Hour
 	runCtx, stop := context.WithCancel(ctx)
 	runDone := make(chan struct{})
 	go func() { r.Run(runCtx); close(runDone) }()
 
+	// A job in a queue this worker doesn't process must not keep it awake.
+	if _, err := inserter.Insert(ctx, otherQueueArgs{}, nil); err != nil {
+		t.Fatal(err)
+	}
 	waitFor(t, "idle stop", func() bool { return stopped.Load() == 1 })
 	if _, err := inserter.Insert(ctx, runnerTestArgs{N: 1}, nil); err != nil {
 		t.Fatal(err)

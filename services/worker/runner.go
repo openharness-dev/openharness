@@ -150,15 +150,18 @@ func (r *jobRunner) nextDue(ctx context.Context) time.Duration {
 	return d
 }
 
-// riverQueue reads River's job table.
+// riverQueue reads River's job table, counting only the queues this worker
+// processes: a job in someone else's queue would otherwise keep it (and the
+// database) awake for good.
 type riverQueue struct {
 	client interface {
 		JobList(ctx context.Context, params *river.JobListParams) (*river.JobListResult, error)
 	}
+	queues []string
 }
 
 func (q riverQueue) Busy(ctx context.Context) (bool, error) {
-	res, err := q.client.JobList(ctx, river.NewJobListParams().
+	res, err := q.client.JobList(ctx, river.NewJobListParams().Queues(q.queues...).
 		States(rivertype.JobStateAvailable, rivertype.JobStateRunning, rivertype.JobStatePending).First(1))
 	if err != nil {
 		return false, err
@@ -167,7 +170,7 @@ func (q riverQueue) Busy(ctx context.Context) (bool, error) {
 }
 
 func (q riverQueue) NextScheduled(ctx context.Context) (time.Time, bool, error) {
-	res, err := q.client.JobList(ctx, river.NewJobListParams().
+	res, err := q.client.JobList(ctx, river.NewJobListParams().Queues(q.queues...).
 		States(rivertype.JobStateScheduled, rivertype.JobStateRetryable).
 		OrderBy(river.JobListOrderByScheduledAt, river.SortOrderAsc).First(1))
 	if err != nil || len(res.Jobs) == 0 {
