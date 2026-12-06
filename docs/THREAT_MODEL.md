@@ -31,6 +31,7 @@ GitHub (main) ─[5]─▶ Coolify build ─▶ images
 5. **Source → deploy.** Whatever lands on `main` deploys to staging.
 6. **web → test-instance Worker (optional).** Over the internet to a `workers.dev` address. web adds a shared secret (`PREVIEW_EDGE_SECRET`) and the signed-in user's ID; the Worker answers 404 without the secret, and the secret never reaches the container. The Worker keys its limits on that user ID, so the secret must stay with web.
 7. **builder → build Worker (optional).** Over the internet to a `workers.dev` address. The builder sends a spec and a target with a shared secret (`BUILD_EDGE_SECRET`) and signs whatever binary comes back, so a forged response would carry our signature. The Worker answers 404 without the secret; the compiler containers hold no keys and have no internet access.
+8. **api → worker.** Internal network only. After queuing a job the API calls the worker's `POST /internal/wake` with `WORKER_INTERNAL_TOKEN`; without it the worker answers 404. A wake only makes the worker look at the queue sooner, so a forged one costs a few queries at most.
 
 ## STRIDE
 

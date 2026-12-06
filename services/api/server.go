@@ -33,8 +33,9 @@ type Server struct {
 	jobs        Jobs             // nil until River is set up
 	oidc        *OIDCIssuer      // nil when AUTH_ISSUER is not set
 	cloud       CloudVerifier
-	runDomain   string // deployments get <slug>.<runDomain>
-	workerToken string // shared with the deploy worker (WORKER_INTERNAL_TOKEN)
+	runDomain   string       // deployments get <slug>.<runDomain>
+	workerToken string       // shared with the deploy worker (WORKER_INTERNAL_TOKEN)
+	waker       *workerWaker // pokes the deploy worker after a job is queued; nil is fine
 	// downloadLimit is how many harnesses an org can download binaries
 	// for (MAX_DOWNLOADABLE_HARNESSES; 0 = unlimited). One number for now;
 	// per-plan entitlements replace it with billing.

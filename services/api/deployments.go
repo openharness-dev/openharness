@@ -272,6 +272,7 @@ func (s *Server) createDeployment(w http.ResponseWriter, r *http.Request) {
 		s.deployError(w, r, "create deployment", err)
 		return
 	}
+	s.waker.Wake()
 	writeJSON(w, http.StatusCreated, map[string]any{"deployment": d, "apiKey": key})
 }
 
@@ -339,6 +340,7 @@ func (s *Server) destroyDeployment(w http.ResponseWriter, r *http.Request) {
 		s.deployError(w, r, "destroy deployment", err)
 		return
 	}
+	s.waker.Wake()
 	w.WriteHeader(http.StatusAccepted)
 }
 
@@ -351,6 +353,7 @@ func (s *Server) retryDeployment(w http.ResponseWriter, r *http.Request) {
 		s.deployError(w, r, "retry deployment", err)
 		return
 	}
+	s.waker.Wake()
 	w.WriteHeader(http.StatusAccepted)
 }
 
@@ -375,6 +378,7 @@ func (s *Server) createEndpointKey(w http.ResponseWriter, r *http.Request) {
 		s.deployError(w, r, "create key", err)
 		return
 	}
+	s.waker.Wake()
 	writeJSON(w, http.StatusCreated, map[string]any{"key": k, "apiKey": plain})
 }
 
@@ -392,6 +396,7 @@ func (s *Server) revokeEndpointKey(w http.ResponseWriter, r *http.Request) {
 		s.deployError(w, r, "revoke key", err)
 		return
 	}
+	s.waker.Wake()
 	w.WriteHeader(http.StatusNoContent)
 }
 
