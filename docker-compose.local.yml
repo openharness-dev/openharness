@@ -2,6 +2,7 @@
 # email (inbox at http://localhost:8025), and the web app on
 # http://localhost:3000. With no proxy in front, client IPs come from the
 # connection rather than headers.
+# Everything is built from this checkout rather than pulled from ghcr.io.
 #   docker compose -f docker-compose.yml -f docker-compose.local.yml up --build
 services:
   db:
@@ -22,6 +23,10 @@ services:
       - "127.0.0.1:8025:8025"
 
   migrate:
+    build:
+      context: apps/web
+      target: migrator
+    pull_policy: build
     environment:
       DATABASE_URL_UNPOOLED: postgres://openharness:openharness@db:5432/openharness
     depends_on:
@@ -29,6 +34,10 @@ services:
         condition: service_healthy
 
   api:
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    pull_policy: build
     environment:
       DATABASE_URL: postgres://openharness:openharness@db:5432/openharness
       AUTH_ISSUER: http://localhost:3000
@@ -36,6 +45,10 @@ services:
       WORKER_INTERNAL_TOKEN: local-worker-token
 
   worker:
+    build:
+      context: .
+      dockerfile: services/worker/Dockerfile
+    pull_policy: build
     environment:
       DATABASE_URL: postgres://openharness:openharness@db:5432/openharness
       DATABASE_URL_UNPOOLED: postgres://openharness:openharness@db:5432/openharness
@@ -45,11 +58,19 @@ services:
       PULUMI_CONFIG_PASSPHRASE: local-only-passphrase
 
   builder:
+    build:
+      context: .
+      target: ${BUILDER_TARGET:-builder}
+    pull_policy: build
     environment:
       OPENHARNESS_TRUST_PROXY: "0"
       OPENHARNESS_INTERNAL_TOKEN: local-builder-token
 
   web:
+    build:
+      context: apps/web
+      target: runner
+    pull_policy: build
     ports:
       - "127.0.0.1:3000:3000"
     environment:
@@ -58,3 +79,9 @@ services:
       # Local only; never reuse this value anywhere real.
       BETTER_AUTH_SECRET: local-only-not-a-secret-0123456789abcdef
       SMTP_URL: smtp://mailpit:1025
+
+  preview:
+    build:
+      context: .
+      target: preview
+    pull_policy: build
