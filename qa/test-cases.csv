@@ -496,6 +496,9 @@ DEP-14,Deployment (Coolify) and operations,Google Analytics opt-in,P2,Functional
 3. GA → Realtime / DebugView.
 4. Remove the variable, redeploy, view source.","Events page_view (/step/<id>), select_preset, test_start, test_message, build_download appear with only fixed parameters (no names, prompts or keys). Without the variable, no googletagmanager script loads.",,,,,
 DEP-12,Deployment (Coolify) and operations,Logs readable in Coolify,P2,Functional,D,,1. Open the resource logs.,Startup line 'OpenHarness builder running … mode=public'; build/preview lines with agent names.,,,,,
+DEP-15,Deployment (Coolify) and operations,The database sleeps between deploys,P1,Functional,D,Staging on Neon; no deploys running.,"1. Watch the worker log for 5 minutes after a deploy finishes.
+2. Leave staging idle for 10 minutes and check the compute in Neon's console.
+3. Start a deploy (or Retry a failed one).",The log shows `jobs idle; the database can sleep` about 2 minutes after the queue empties. Neon shows the compute as Idle (suspended). The deploy starts within a few seconds of queuing: the worker logs `jobs running`.,,,,,
 PERF-01,Performance and resilience,Warm build time,P1,Performance,L,Cache warm (`go run ./cmd/openharness --warm` once).,1. Build 5 times for the host target.,Each ≤ 3 s locally (X-Build-Ms header).,,,,,
 PERF-02,Performance and resilience,Cold build time,P2,Performance,L,Fresh cache dir.,1. First build.,Completes (≈5–40 s depending on CPU).,,,,,
 PERF-03,Performance and resilience,Docker bundle build time,P2,Performance,L,Warm cache.,1. Build with Docker on.,≈3 builds' worth (few seconds warm).,,,,,
