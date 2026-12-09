@@ -21,7 +21,7 @@
   --mark: rgb(255 255 255 / 0.9);
   --corner: 14px;
   --corner-w: 3px;
-  --font: "Helvetica Neue", Helvetica, Inter, Arial, system-ui, sans-serif;
+  --font: var(--font-inter), Inter, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   color-scheme: light;
 }

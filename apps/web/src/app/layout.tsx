@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import Script from "next/script";
+import { Inter } from "next/font/google";
 import { env } from "@/env";
 import "./globals.css";
+
+// Inter, downloaded at build time and served from our own domain.
+const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
 
 const title = "OpenHarness: build your own AI agent";
 const description =
@@ -49,7 +53,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const saved = (await cookies()).get("oh-theme")?.value;
   const theme = saved === "light" || saved === "dark" ? saved : undefined;
   return (
-    <html lang="en" data-theme={theme}>
+    <html lang="en" data-theme={theme} className={inter.variable}>
       <body>
         {children}
         {gaId && (
