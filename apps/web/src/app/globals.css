@@ -17,3 +17,30 @@
   background-color: var(--cds-layer-01);
   border-inline-end: 1px solid var(--cds-border-subtle-01);
 }
+
+/* The public header: the mark beside the name. */
+.oh-brand { display: inline-flex; align-items: center; gap: var(--cds-spacing-03); font-weight: 600; }
+
+/* The app's side nav (no header): the brand at the top, the theme and
+   account items pushed to the bottom, and the email under the account
+   menu. Carbon tokens and spacing only. */
+.cds--side-nav--ux { inset-block-start: 0; block-size: 100dvh; }
+.cds--side-nav__items { display: flex; flex-direction: column; }
+.oh-nav-spacer { flex: 1 0 var(--cds-spacing-07); list-style: none; }
+.cds--side-nav__footer { flex: none; block-size: 3rem; }
+.oh-nav-brand { list-style: none; }
+.oh-nav-brand a {
+  display: flex; align-items: center; gap: var(--cds-spacing-04); block-size: 3rem; padding-inline: var(--cds-spacing-05) 0;
+  color: var(--cds-text-primary); font-size: 1rem; font-weight: 600; text-decoration: none; white-space: nowrap; overflow: hidden;
+}
+.oh-nav-brand a:hover { background: var(--cds-layer-hover-01); }
+.oh-nav-brand svg { flex: none; }
+.cds--side-nav--rail:not(.cds--side-nav--expanded):not(:hover) .oh-nav-brand span { display: none; }
+.oh-nav-email { padding: var(--cds-spacing-02) var(--cds-spacing-05) var(--cds-spacing-03) 3rem; font-size: 0.75rem; color: var(--cds-text-secondary); list-style: none; overflow-wrap: anywhere; }
+.oh-nav-note { padding: var(--cds-spacing-04) var(--cds-spacing-05); font-size: 0.75rem; color: var(--cds-text-primary); list-style: none; }
+/* Small screens: the menu button that opens the side nav, top left. */
+.oh-nav-toggle { position: fixed; inset-block-start: var(--cds-spacing-03); inset-inline-start: var(--cds-spacing-03); z-index: 8001; background: var(--cds-layer-01); }
+@media (max-width: 1055px) {
+  .cds--content { padding-block-start: var(--cds-spacing-10); }
+  .oh-nav-brand a { padding-inline-start: 3.5rem; }
+}

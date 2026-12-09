@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { Header, HeaderGlobalAction, HeaderGlobalBar, HeaderMenuItem, HeaderName, HeaderNavigation, Theme } from "@carbon/react";
 import { Asleep, Light } from "@carbon/icons-react";
+import { OpenHarnessMark } from "./logo";
 
 const subscribe = () => () => {};
 
@@ -21,7 +22,10 @@ export function PublicHeader({ signedIn, savedTheme }: { signedIn: boolean; save
     <Theme theme="g100">
       <Header aria-label="OpenHarness">
         <HeaderName as={Link} href="/" prefix="">
-          OpenHarness
+          <span className="oh-brand">
+            <OpenHarnessMark />
+            OpenHarness
+          </span>
         </HeaderName>
         <HeaderNavigation aria-label="Main">
           <HeaderMenuItem href="https://github.com/openharness-dev/openharness" rel="noreferrer">
