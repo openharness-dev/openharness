@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Button } from "@carbon/react";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import { Alert, Field, useAction } from "@/components/form";
 
@@ -23,9 +24,9 @@ export function ProfileSection({ name }: { name: string }) {
         }}
       >
         <Field label="Name" name="name" defaultValue={name} required maxLength={80} autoComplete="name" />
-        <button className="btn secondary" disabled={pending}>
+        <Button type="submit" kind="tertiary" disabled={pending}>
           {pending ? "Saving…" : "Save"}
-        </button>
+        </Button>
       </form>
       <div className="mt">
         <Alert>{error}</Alert>
@@ -55,9 +56,9 @@ export function EmailSection({ email }: { email: string }) {
         }}
       >
         <Field label="New email" name="email" type="email" required autoComplete="email" />
-        <button className="btn secondary" disabled={pending}>
+        <Button type="submit" kind="tertiary" disabled={pending}>
           {pending ? "Sending…" : "Change email"}
-        </button>
+        </Button>
       </form>
       <div className="mt">
         <Alert>{error}</Alert>
@@ -106,9 +107,9 @@ export function PasswordSection({ hasPassword }: { hasPassword: boolean }) {
         <div className="form-row">
           <Field label="Current password" name="current" type="password" required autoComplete="current-password" />
           <Field label="New password" name="new" type="password" required minLength={12} maxLength={128} autoComplete="new-password" />
-          <button className="btn secondary" disabled={pending}>
+          <Button type="submit" kind="tertiary" disabled={pending}>
             {pending ? "Changing…" : "Change password"}
-          </button>
+          </Button>
         </div>
       </form>
     </section>

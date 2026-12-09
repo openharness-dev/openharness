@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { api } from "@/lib/api";
 import type { Connection } from "@/lib/deploy-types";
 import { can, requireOrg } from "@/lib/session";
+import { Alert } from "@/components/form";
 import { ConnectionCard, NewConnectionForm } from "./connections";
 
 export const metadata: Metadata = { title: "Cloud accounts" };
@@ -21,7 +22,7 @@ export default async function ConnectionsPage() {
       </p>
       {canManage ? <NewConnectionForm /> : null}
       {!res.ok ? (
-        <p className="alert error">Couldn&apos;t load connections: {res.message}</p>
+        <Alert>Couldn&apos;t load connections: {res.message}</Alert>
       ) : res.data.connections.length === 0 ? (
         <div className="card section">
           <h2>No cloud accounts yet</h2>

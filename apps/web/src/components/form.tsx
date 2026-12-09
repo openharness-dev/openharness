@@ -1,26 +1,55 @@
 "use client";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { InlineNotification, Modal, PasswordInput, TextInput } from "@carbon/react";
 
+/** A Carbon inline notification (low contrast, no close button). */
 export function Alert({ kind = "error", children }: { kind?: "error" | "ok" | "info"; children: ReactNode }) {
   if (!children) return null;
   return (
-    <div className={`alert ${kind === "info" ? "" : kind}`} role={kind === "error" ? "alert" : "status"}>
+    <InlineNotification
+      kind={kind === "ok" ? "success" : kind}
+      lowContrast
+      hideCloseButton
+      role={kind === "error" ? "alert" : "status"}
+      className="oh-notification"
+    >
       {children}
-    </div>
+    </InlineNotification>
   );
 }
 
-export function Field({
-  label,
-  hint,
-  ...input
-}: { label: string; hint?: ReactNode } & React.InputHTMLAttributes<HTMLInputElement>) {
+type FieldProps = { label: string; hint?: ReactNode; invalidText?: ReactNode } & Omit<
+  React.InputHTMLAttributes<HTMLInputElement>,
+  "size"
+>;
+
+/** A Carbon text input (or password input, with show/hide) with its label
+ *  and helper text. Takes the usual input props. */
+export function Field({ label, hint, invalidText, id, type, ...input }: FieldProps) {
+  const auto = useId();
+  const fieldId = id ?? auto;
+  if (type === "password") {
+    return (
+      <PasswordInput
+        {...(input as Omit<React.ComponentProps<typeof PasswordInput>, "id" | "labelText">)}
+        id={fieldId}
+        labelText={label}
+        helperText={hint}
+        invalid={Boolean(invalidText)}
+        invalidText={invalidText}
+      />
+    );
+  }
   return (
-    <label className="field">
-      <span>{label}</span>
-      <input {...input} />
-      {hint ? <small>{hint}</small> : null}
-    </label>
+    <TextInput
+      {...(input as Omit<React.ComponentProps<typeof TextInput>, "id" | "labelText">)}
+      id={fieldId}
+      type={type}
+      labelText={label}
+      helperText={hint}
+      invalid={Boolean(invalidText)}
+      invalidText={invalidText}
+    />
   );
 }
 
@@ -98,15 +127,9 @@ export function useConfirm() {
   const [opts, setOpts] = useState<ConfirmOptions | null>(null);
   const [typed, setTyped] = useState("");
   const resolver = useRef<(ok: boolean) => void>(undefined);
-  const ref = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const d = ref.current;
-    if (opts && d && !d.open) d.showModal();
-  }, [opts]);
+  const typeId = useId();
 
   function close(ok: boolean) {
-    ref.current?.close();
     setOpts(null);
     setTyped("");
     resolver.current?.(ok);
@@ -122,43 +145,38 @@ export function useConfirm() {
 
   const blocked = Boolean(opts?.typeToConfirm) && typed !== opts?.typeToConfirm;
   const dialog = opts ? (
-    <dialog
-      ref={ref}
-      className="card confirm-dialog"
-      aria-labelledby="confirm-title"
-      onCancel={(e) => {
-        e.preventDefault();
-        close(false);
+    <Modal
+      open
+      danger={opts.danger}
+      size="sm"
+      modalHeading={opts.title}
+      primaryButtonText={opts.confirmLabel}
+      secondaryButtonText="Cancel"
+      primaryButtonDisabled={blocked}
+      onRequestSubmit={() => {
+        if (!blocked) close(true);
       }}
-      onClick={(e) => e.target === e.currentTarget && close(false)}
+      onRequestClose={() => close(false)}
+      onSecondarySubmit={() => close(false)}
+      className="oh-modal"
     >
-      <form
-        method="dialog"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!blocked) close(true);
-        }}
-      >
-        <h2 id="confirm-title">{opts.title}</h2>
-        {opts.body ? <div className="confirm-body">{opts.body}</div> : null}
-        {opts.typeToConfirm ? (
-          <label className="field">
-            <span>
+      {opts.body ? <div className="confirm-body">{opts.body}</div> : null}
+      {opts.typeToConfirm ? (
+        <TextInput
+          id={typeId}
+          data-modal-primary-focus
+          autoComplete="off"
+          spellCheck={false}
+          labelText={
+            <>
               Type <strong className="mono">{opts.typeToConfirm}</strong> to confirm
-            </span>
-            <input autoFocus autoComplete="off" spellCheck={false} value={typed} onChange={(e) => setTyped(e.target.value)} />
-          </label>
-        ) : null}
-        <div className="btn-row confirm-actions">
-          <button type="button" className="btn secondary" onClick={() => close(false)} autoFocus={!opts.typeToConfirm}>
-            Cancel
-          </button>
-          <button className={`btn${opts.danger ? " danger-solid" : ""}`} disabled={blocked}>
-            {opts.confirmLabel}
-          </button>
-        </div>
-      </form>
-    </dialog>
+            </>
+          }
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+        />
+      ) : null}
+    </Modal>
   ) : null;
   return { confirm, dialog };
 }

@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useState } from "react";
+import { Button, Select, SelectItem } from "@carbon/react";
 import { Alert, Field } from "@/components/form";
 import { PRESETS } from "@/lib/harness-types";
 import { createHarness } from "./actions";
@@ -25,19 +26,14 @@ export function NewHarnessForm() {
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
-          <label className="field">
-            <span>Start from</span>
-            <select name="preset" value={preset} onChange={(e) => setPreset(e.target.value)}>
-              {PRESETS.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button className="btn" disabled={pending}>
+          <Select id="new-harness-preset" labelText="Start from" name="preset" value={preset} onChange={(e) => setPreset(e.target.value)}>
+            {PRESETS.map((p) => (
+              <SelectItem key={p.id} value={p.id} text={p.label} />
+            ))}
+          </Select>
+          <Button type="submit" disabled={pending}>
             {pending ? "Creating…" : "Create"}
-          </button>
+          </Button>
         </div>
       </form>
     </section>

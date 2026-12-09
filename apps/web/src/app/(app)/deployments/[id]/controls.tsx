@@ -1,7 +1,8 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Field, copyText, useAction, useConfirm } from "@/components/form";
+import { Button, CodeSnippet, Table, TableBody, TableCell, TableRow, Tag } from "@carbon/react";
+import { Alert, Field, useAction, useConfirm } from "@/components/form";
 import { LocalTime } from "@/components/local-time";
 import type { EndpointKey } from "@/lib/deploy-types";
 import { createEndpointKey, destroyDeployment, retryDeployment, revokeEndpointKey } from "../actions";
@@ -53,9 +54,7 @@ export function RetryButton({ deploymentId }: { deploymentId: string }) {
   return (
     <>
       <Alert>{error}</Alert>
-      <button
-        type="button"
-        className="btn"
+      <Button
         disabled={pending}
         onClick={() =>
           run(async () => {
@@ -66,14 +65,13 @@ export function RetryButton({ deploymentId }: { deploymentId: string }) {
         }
       >
         {pending ? "Queuing…" : "Retry"}
-      </button>
+      </Button>
     </>
   );
 }
 
 /** Shows a new key once, with a copy button. Takes focus so it's seen. */
 export function NewKey({ apiKey }: { apiKey: string }) {
-  const [copy, setCopy] = useState<"idle" | "ok" | "failed">("idle");
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     ref.current?.focus();
@@ -84,17 +82,9 @@ export function NewKey({ apiKey }: { apiKey: string }) {
       <p>
         <strong>Copy this API key now.</strong> It won&apos;t be shown again; OpenHarness keeps only its hash.
       </p>
-      <code className="mono key-value">{apiKey}</code>
-      <div className="btn-row">
-        <button
-          type="button"
-          className="btn secondary small"
-          onClick={async () => setCopy((await copyText(apiKey)) ? "ok" : "failed")}
-        >
-          {copy === "ok" ? "Copied" : "Copy"}
-        </button>
-        {copy === "failed" ? <span className="row-status bad">Couldn&apos;t copy; select the key and copy it by hand.</span> : null}
-      </div>
+      <CodeSnippet type="single" feedback="Copied">
+        {apiKey}
+      </CodeSnippet>
     </div>
   );
 }
@@ -130,9 +120,9 @@ export function KeysPanel({ deploymentId, keys, canChange }: { deploymentId: str
         >
           <div className="form-row">
             <Field label="Label" name="label" required maxLength={64} placeholder="Website chat" />
-            <button className="btn secondary" disabled={pending}>
+            <Button type="submit" kind="tertiary" disabled={pending}>
               {pending ? "Working…" : "Create key"}
-            </button>
+            </Button>
           </div>
         </form>
       ) : null}
@@ -142,24 +132,26 @@ export function KeysPanel({ deploymentId, keys, canChange }: { deploymentId: str
         </p>
       ) : (
         <div className="table-card">
-          <table className="table">
-            <tbody>
+          <Table>
+            <TableBody>
               {keys.map((k) => (
-                <tr key={k.id}>
-                  <td>
+                <TableRow key={k.id}>
+                  <TableCell>
                     {k.label} <span className="mono muted small">{k.prefix}…</span>
-                  </td>
-                  <td className="muted small">
+                  </TableCell>
+                  <TableCell className="muted small">
                     <LocalTime iso={k.createdAt} />
                     {k.createdBy ? ` · ${k.createdBy}` : ""}
-                  </td>
-                  <td className="actions">
+                  </TableCell>
+                  <TableCell className="actions">
                     {k.revokedAt ? (
-                      <span className="pill muted">revoked</span>
+                      <Tag as="span" type="gray" size="sm">
+                        revoked
+                      </Tag>
                     ) : canChange ? (
-                      <button
-                        type="button"
-                        className="btn secondary small"
+                      <Button
+                        kind="tertiary"
+                        size="sm"
                         disabled={pending}
                         onClick={async () => {
                           const ok = await confirm({
@@ -177,13 +169,13 @@ export function KeysPanel({ deploymentId, keys, canChange }: { deploymentId: str
                         }}
                       >
                         Revoke
-                      </button>
+                      </Button>
                     ) : null}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
     </section>
@@ -200,9 +192,8 @@ export function DestroyButton({ deploymentId, name }: { deploymentId: string; na
       <h2>Remove deployment</h2>
       <p>Stops the agent and deletes everything this deployment created in your cloud account.</p>
       <Alert>{error}</Alert>
-      <button
-        type="button"
-        className="btn danger"
+      <Button
+        kind="danger--tertiary"
         disabled={pending}
         onClick={async () => {
           const ok = await confirm({
@@ -221,7 +212,7 @@ export function DestroyButton({ deploymentId, name }: { deploymentId: string; na
         }}
       >
         {pending ? "Removing…" : `Remove ${name}`}
-      </button>
+      </Button>
     </section>
   );
 }

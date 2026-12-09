@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { LinkButton } from "@/components/carbon";
 import { ResetForm } from "./reset-form";
 
 export const metadata: Metadata = { title: "Choose a new password" };
@@ -11,9 +11,9 @@ export default async function ResetPage({ searchParams }: { searchParams: Promis
       <>
         <h1>This link has expired</h1>
         <p>Reset links work once, for an hour. Ask for a fresh one and try again.</p>
-        <Link className="btn block" href="/forgot-password">
+        <LinkButton className="block" href="/forgot-password">
           Get a new link
-        </Link>
+        </LinkButton>
       </>
     );
   }

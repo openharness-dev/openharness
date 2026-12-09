@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "@carbon/react";
 import type { ModelRef } from "@/lib/spec.generated";
 import { Callout, Field, ListEditor, Section, useEditor } from "../fields";
 import { getPath } from "../spec-path";
@@ -19,9 +20,10 @@ function QuickFill({ path }: { path: string }) {
       <div className="quickfill" role="group" aria-label="Quick-fill provider">
         <span className="quickfill-label">Quick fill</span>
         {PROVIDER_PRESETS.map((p) => (
-          <button
+          <Button
             key={p.id}
-            type="button"
+            kind="tertiary"
+            size="sm"
             className="btn-chip"
             onClick={() =>
               update((d) => {
@@ -30,7 +32,7 @@ function QuickFill({ path }: { path: string }) {
             }
           >
             {p.label}
-          </button>
+          </Button>
         ))}
       </div>
     </div>

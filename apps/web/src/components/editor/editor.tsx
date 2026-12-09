@@ -5,6 +5,7 @@
 // that gate saving a version.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Breadcrumb, BreadcrumbItem, Button } from "@carbon/react";
 import { useConfirm } from "@/components/form";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Spec } from "@/lib/spec.generated";
@@ -274,31 +275,37 @@ export function HarnessEditor({
       <div className="editor">
         {dialog}
         <div className="ed-bar">
-          <p className="crumbs">
-            <Link href="/harnesses">Harnesses</Link> / <Link href={`/harnesses/${harness.id}`}>{harness.name}</Link> / Editor
-          </p>
+          <Breadcrumb noTrailingSlash className="crumbs">
+            <BreadcrumbItem>
+              <Link href="/harnesses">Harnesses</Link>
+            </BreadcrumbItem>
+            <BreadcrumbItem>
+              <Link href={`/harnesses/${harness.id}`}>{harness.name}</Link>
+            </BreadcrumbItem>
+            <BreadcrumbItem isCurrentPage>Editor</BreadcrumbItem>
+          </Breadcrumb>
           <span className={`ed-status ed-status-${status}`}>
             {statusText[status]}
           </span>
           <span className="ed-bar-actions">
-            <button type="button" className="btn secondary small" aria-pressed={showSpec} onClick={() => setShowSpec(!showSpec)}>
+            <Button kind="tertiary" size="sm" aria-pressed={showSpec} onClick={() => setShowSpec(!showSpec)}>
               Spec JSON
-            </button>
-            <Link className="btn secondary small" href={`/harnesses/${harness.id}`}>
+            </Button>
+            <Button as={Link} kind="tertiary" size="sm" href={`/harnesses/${harness.id}`}>
               Versions & environments
-            </Link>
+            </Button>
           </span>
         </div>
 
         {status === "conflict" ? (
           <div className="ed-banner" role="alert">
             <span>{conflictBy} saved a newer draft while you were editing. Autosave is paused.</span>
-            <button type="button" className="btn small" onClick={() => window.location.reload()}>
+            <Button size="sm" onClick={() => window.location.reload()}>
               Load their draft
-            </button>
-            <button
-              type="button"
-              className="btn secondary small"
+            </Button>
+            <Button
+              kind="tertiary"
+              size="sm"
               onClick={async () => {
                 const ok = await confirm({
                   title: "Overwrite their draft with yours?",
@@ -310,14 +317,14 @@ export function HarnessEditor({
               }}
             >
               Overwrite with mine
-            </button>
+            </Button>
           </div>
         ) : status === "error" ? (
           <div className="ed-banner" role="alert">
             <span>Your changes are not saved: {saveError}</span>
-            <button type="button" className="btn small" onClick={() => void push(false)}>
+            <Button size="sm" onClick={() => void push(false)}>
               Retry
-            </button>
+            </Button>
           </div>
         ) : status === "readonly" ? (
           <div className="ed-banner ed-banner-info">
@@ -396,16 +403,16 @@ export function HarnessEditor({
 
             <footer className="ed-step-nav">
               {idx > 0 ? (
-                <button type="button" className="btn secondary" onClick={() => goTo(steps[idx - 1].id)}>
+                <Button kind="tertiary" onClick={() => goTo(steps[idx - 1].id)}>
                   ← {steps[idx - 1].title}
-                </button>
+                </Button>
               ) : (
                 <span />
               )}
               {idx < steps.length - 1 ? (
-                <button type="button" className="btn" onClick={() => goTo(steps[idx + 1].id)}>
+                <Button onClick={() => goTo(steps[idx + 1].id)}>
                   Next: {steps[idx + 1].title} →
-                </button>
+                </Button>
               ) : (
                 <span />
               )}

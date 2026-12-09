@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { Button, Select, SelectItem, Table, TableBody, TableCell, TableHeader, TableRow } from "@carbon/react";
 import { Alert, Field, useAction, useConfirm } from "@/components/form";
 import { LocalTime } from "@/components/local-time";
 import { ENVIRONMENTS, type EnvName } from "@/lib/harness-types";
@@ -43,9 +44,9 @@ export function SaveVersionForm({ id }: { id: string }) {
       <Alert kind="ok">{done}</Alert>
       <div className="form-row">
         <Field label="Version message" name="message" maxLength={500} placeholder="What changed?" />
-        <button className="btn" disabled={pending}>
+        <Button type="submit" disabled={pending}>
           {pending ? "Saving…" : "Save as a version"}
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -69,17 +70,17 @@ export function VersionActions({
     <span className="row-actions">
       {dialog}
       {previous ? (
-        <Link className="btn secondary small" href={`/harnesses/${id}/compare?from=${previous}&to=${version}`}>
+        <Button as={Link} kind="tertiary" size="sm" href={`/harnesses/${id}/compare?from=${previous}&to=${version}`}>
           Diff
-        </Link>
+        </Button>
       ) : null}
-      <a className="btn secondary small" href={`/api/app/harnesses/${id}/versions/${version}/spec`}>
+      <Button kind="tertiary" size="sm" href={`/api/app/harnesses/${id}/versions/${version}/spec`}>
         Spec
-      </a>
+      </Button>
       {canWrite ? (
-        <button
-          type="button"
-          className="btn secondary small"
+        <Button
+          kind="tertiary"
+          size="sm"
           disabled={pending}
           onClick={async () => {
             const ok = await confirm({
@@ -96,7 +97,7 @@ export function VersionActions({
           }}
         >
           {pending ? "Restoring…" : "Restore"}
-        </button>
+        </Button>
       ) : null}
       {error ? (
         <span className="row-status bad" role="alert">
@@ -136,26 +137,26 @@ export function EnvironmentsPanel({
       <Alert>{error}</Alert>
       <Alert kind="ok">{done}</Alert>
       <div className="table-card">
-      <table className="table">
-        <tbody>
+      <Table>
+        <TableBody>
           {ENVIRONMENTS.map((env) => {
             const e = byName[env];
             const allowed = env === "production" ? canProd : canWrite;
             return (
-              <tr key={env}>
-                <th scope="row" className="env-name">
+              <TableRow key={env}>
+                <TableHeader scope="row" className="env-name">
                   {env}
-                </th>
-                <td className="mono">{e ? `v${e.version}` : <span className="muted">not set</span>}</td>
-                <td className="muted">
+                </TableHeader>
+                <TableCell className="mono">{e ? `v${e.version}` : <span className="muted">not set</span>}</TableCell>
+                <TableCell className="muted">
                   {e ? (
                     <>
                       <LocalTime iso={e.updatedAt} />
                       {e.updatedBy ? ` · ${e.updatedBy}` : ""}
                     </>
                   ) : null}
-                </td>
-                <td className="actions">
+                </TableCell>
+                <TableCell className="actions">
                   {allowed && versions.length ? (
                     <form
                       className="inline-form"
@@ -169,26 +170,31 @@ export function EnvironmentsPanel({
                         }, `${env} now points at v${version}.`);
                       }}
                     >
-                      <select name="version" aria-label={`Version for ${env}`} defaultValue={e?.version ?? versions[0]}>
+                      <Select
+                        id={`${id}-env-${env}`}
+                        name="version"
+                        size="sm"
+                        hideLabel
+                        labelText={`Version for ${env}`}
+                        defaultValue={e?.version ?? versions[0]}
+                      >
                         {versions.map((n) => (
-                          <option key={n} value={n}>
-                            v{n}
-                          </option>
+                          <SelectItem key={n} value={n} text={`v${n}`} />
                         ))}
-                      </select>
-                      <button className="btn secondary small" disabled={pending}>
+                      </Select>
+                      <Button type="submit" kind="tertiary" size="sm" disabled={pending}>
                         {pending ? "Promoting…" : "Promote"}
-                      </button>
+                      </Button>
                     </form>
                   ) : env === "production" && canWrite && !canProd ? (
                     <span className="muted small">Owners and admins promote to production</span>
                   ) : null}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             );
           })}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
       </div>
     </section>
   );
@@ -217,9 +223,9 @@ export function DetailsForm({ id, name, description }: { id: string; name: strin
         <div className="form-row">
           <Field label="Name" name="name" defaultValue={name} required maxLength={64} />
           <Field label="Description" name="description" defaultValue={description} maxLength={280} />
-          <button className="btn secondary" disabled={pending}>
+          <Button type="submit" kind="tertiary" disabled={pending}>
             {pending ? "Saving…" : "Save"}
-          </button>
+          </Button>
         </div>
       </form>
     </section>
@@ -236,9 +242,8 @@ export function DangerZone({ id, name }: { id: string; name: string }) {
       <h2>Delete harness</h2>
       <p>It disappears from the list and the name becomes free. Versions are kept for 30 days, then removed.</p>
       <Alert>{error}</Alert>
-      <button
-        type="button"
-        className="btn danger"
+      <Button
+        kind="danger--tertiary"
         disabled={pending}
         onClick={async () => {
           const ok = await confirm({
@@ -257,7 +262,7 @@ export function DangerZone({ id, name }: { id: string; name: string }) {
         }}
       >
         {pending ? "Deleting…" : `Delete ${name}`}
-      </button>
+      </Button>
     </section>
   );
 }

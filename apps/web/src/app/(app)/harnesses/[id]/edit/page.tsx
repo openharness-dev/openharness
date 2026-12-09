@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
 import type { HarnessDetail } from "@/lib/harness-types";
 import { can, requireOrg } from "@/lib/session";
+import { Alert } from "@/components/form";
 import { HarnessEditor } from "@/components/editor/editor";
 import type { Catalog } from "@/components/editor/fields";
 import "@/components/editor/editor.css";
@@ -21,7 +22,7 @@ export default async function EditPage({ params }: { params: Promise<{ id: strin
   if (!h.ok || !catalog.ok) {
     return (
       <main className="page">
-        <p className="alert error">Couldn&apos;t open the editor: {!h.ok ? h.message : !catalog.ok ? catalog.message : ""}</p>
+        <Alert>Couldn&apos;t open the editor: {!h.ok ? h.message : !catalog.ok ? catalog.message : ""}</Alert>
       </main>
     );
   }

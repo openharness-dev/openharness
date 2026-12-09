@@ -6,6 +6,9 @@ import { ENVIRONMENTS, type BuildRecord, type HarnessDetail } from "@/lib/harnes
 import { can, requireOrg } from "@/lib/session";
 import { LocalTime } from "@/components/local-time";
 import type { Connection, Deployment } from "@/lib/deploy-types";
+import { Alert } from "@/components/form";
+import { LinkButton } from "@/components/carbon";
+import { Breadcrumb, BreadcrumbItem, Button, StatusTag, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/carbon";
 import { BuildsPanel } from "./builds";
 import { DeployPanel } from "./deploy";
 import { DangerZone, DetailsForm, EnvironmentsPanel, SaveVersionForm, VersionActions } from "./controls";
@@ -26,7 +29,7 @@ export default async function HarnessPage({ params }: { params: Promise<{ id: st
   if (!res.ok) {
     return (
       <main className="page">
-        <p className="alert error">Couldn&apos;t load this harness: {res.message}</p>
+        <Alert>Couldn&apos;t load this harness: {res.message}</Alert>
       </main>
     );
   }
@@ -38,23 +41,23 @@ export default async function HarnessPage({ params }: { params: Promise<{ id: st
 
   return (
     <main className="page">
-      <p className="crumbs">
-        <Link href="/harnesses">Harnesses</Link> /
-      </p>
+      <Breadcrumb className="crumbs">
+        <BreadcrumbItem>
+          <Link href="/harnesses">Harnesses</Link>
+        </BreadcrumbItem>
+      </Breadcrumb>
       <h1 className="page-title">{h.name}</h1>
       {h.description ? <p className="page-sub">{h.description}</p> : <p className="page-sub" />}
 
       <div className="btn-row">
-        <Link className="btn" href={`/harnesses/${h.id}/edit`}>
-          {canWrite ? "Edit" : "View"}
-        </Link>
-        <a className="btn secondary" href={`/api/app/harnesses/${h.id}/spec`}>
+        <LinkButton href={`/harnesses/${h.id}/edit`}>{canWrite ? "Edit" : "View"}</LinkButton>
+        <Button kind="tertiary" href={`/api/app/harnesses/${h.id}/spec`}>
           Download draft spec
-        </a>
+        </Button>
         {latest ? (
-          <Link className="btn secondary" href={`/harnesses/${h.id}/compare?from=${latest.number}&to=draft`}>
+          <LinkButton kind="tertiary" href={`/harnesses/${h.id}/compare?from=${latest.number}&to=draft`}>
             Changes since v{latest.number}
-          </Link>
+          </LinkButton>
         ) : null}
       </div>
 
@@ -73,43 +76,43 @@ export default async function HarnessPage({ params }: { params: Promise<{ id: st
           <p className="empty">No versions yet. Save one when the draft is ready.</p>
         ) : (
           <div className="table-card">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">Version</th>
-                  <th scope="col">Message</th>
-                  <th scope="col">Saved</th>
-                  <th scope="col">
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeader>Version</TableHeader>
+                  <TableHeader>Message</TableHeader>
+                  <TableHeader>Saved</TableHeader>
+                  <TableHeader>
                     <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
+                  </TableHeader>
+                </TableRow>
+              </TableHead>
+              <TableBody>
                 {h.versions.map((v) => (
-                  <tr key={v.number}>
-                    <td className="mono">
+                  <TableRow key={v.number}>
+                    <TableCell className="mono">
                       v{v.number}{" "}
                       {ENVIRONMENTS.filter((e) => h.environments[e] === v.number).map((e) => (
-                        <span key={e} className="pill muted">
+                        <StatusTag key={e} tone="muted">
                           {e}
-                        </span>
+                        </StatusTag>
                       ))}
                       <div className="muted small" title={v.sha256}>
                         {v.sha256.slice(0, 12)}
                       </div>
-                    </td>
-                    <td>{v.message || <span className="muted">No message</span>}</td>
-                    <td className="muted">
+                    </TableCell>
+                    <TableCell>{v.message || <span className="muted">No message</span>}</TableCell>
+                    <TableCell className="muted">
                       <LocalTime iso={v.createdAt} />
                       {v.createdBy ? ` · ${v.createdBy}` : ""}
-                    </td>
-                    <td className="actions">
+                    </TableCell>
+                    <TableCell className="actions">
                       <VersionActions id={h.id} version={v.number} previous={v.number > 1 ? v.number - 1 : undefined} canWrite={canWrite} />
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
       </section>
