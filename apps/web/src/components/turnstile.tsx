@@ -21,10 +21,13 @@ export function Turnstile({
   siteKey,
   nonce,
   onToken,
+  resetKey,
 }: {
   siteKey?: string;
   nonce?: string;
   onToken: (token: string | undefined) => void;
+  /** Change it (e.g. to the latest error) to get a fresh token: each is single-use. */
+  resetKey?: unknown;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const widget = useRef<string | undefined>(undefined);
@@ -49,6 +52,13 @@ export function Turnstile({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [siteKey]);
+
+  useEffect(() => {
+    if (resetKey === undefined || !widget.current || !window.turnstile) return;
+    onToken(undefined);
+    window.turnstile.reset(widget.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resetKey]);
 
   if (!siteKey) return null;
   return (

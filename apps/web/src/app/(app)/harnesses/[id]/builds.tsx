@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Alert, useAction } from "@/components/form";
 import { LocalTime } from "@/components/local-time";
 import { BUILD_TARGETS, type BuildLink, type BuildRecord } from "@/lib/harness-types";
@@ -56,7 +56,13 @@ export function BuildsPanel({
   const [picked, setTarget] = useState<string>();
   const target = picked ?? guessed;
 
+  // Stop asking about a build once this page is left; it finishes anyway
+  // and shows up in the list next time.
+  const [lifetime] = useState(() => new AbortController());
+  useEffect(() => () => lifetime.abort(), [lifetime]);
+
   const onLink = (res: Awaited<ReturnType<typeof buildVersion>>) => {
+    if (lifetime.signal.aborted) return;
     if (!res.ok) {
       setProblems(res.problems);
       return res.error;
@@ -97,7 +103,7 @@ export function BuildsPanel({
             e.preventDefault();
             const f = new FormData(e.currentTarget);
             const version = Number(f.get("version"));
-            run(async () => onLink(await untilBuilt(() => buildVersion(id, version, target, f.get("docker") === "on"))));
+            run(async () => onLink(await untilBuilt(() => buildVersion(id, version, target, f.get("docker") === "on"), lifetime.signal)));
           }}
         >
           <select name="version" aria-label="Version to build" defaultValue={versions[0]}>

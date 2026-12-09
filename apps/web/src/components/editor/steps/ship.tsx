@@ -37,7 +37,22 @@ type Preview = {
   messages: Message[];
 };
 
+type BuildResultView = { filename: string; size: number; label: string; os: string; docker: boolean };
+type BuildState = { busy: boolean; startedAt: number; error: string; errors: string[]; result: BuildResultView | null };
+type TestStart = { starting: boolean; startedAt: number; errors: string[]; error: string };
+
 type ShipState = {
+  /** Build progress and result: kept here so they survive switching steps. */
+  build: BuildState;
+  setBuild: (fn: (b: BuildState) => BuildState) => void;
+  /** Aborted when the editor unmounts, so a build poll doesn't outlive it. */
+  lifetime: AbortSignal;
+  testStart: TestStart;
+  setTestStart: (fn: (t: TestStart) => TestStart) => void;
+  /** The chat stream in flight, if any (survives switching steps). */
+  chatAbort: React.RefObject<AbortController | null>;
+  chatBusy: boolean;
+  setChatBusy: (b: boolean) => void;
   info: BuilderInfo | null;
   infoError: string;
   preview: Preview | null;
@@ -60,6 +75,17 @@ const useShip = () => {
 
 const newSession = () => crypto.randomUUID();
 
+/** Seconds since `startedAt`, ticking while `running`. */
+function useElapsed(running: boolean, startedAt: number) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [running]);
+  return running ? Math.max(0, Math.floor((now - startedAt) / 1000)) : 0;
+}
+
 export function ShipProvider({ children }: { children: ReactNode }) {
   const [info, setInfo] = useState<BuilderInfo | null>(null);
   const [infoError, setInfoError] = useState("");
@@ -67,6 +93,18 @@ export function ShipProvider({ children }: { children: ReactNode }) {
   const [apiKey, setApiKey] = useState("");
   const [target, setTarget] = useState("");
   const [docker, setDocker] = useState(false);
+  const [build, setBuild] = useState<BuildState>({ busy: false, startedAt: 0, error: "", errors: [], result: null });
+  const [testStart, setTestStart] = useState<TestStart>({ starting: false, startedAt: 0, errors: [], error: "" });
+  const [chatBusy, setChatBusy] = useState(false);
+  const chatAbort = useRef<AbortController | null>(null);
+  const [lifetime] = useState(() => new AbortController());
+  useEffect(
+    () => () => {
+      lifetime.abort();
+      chatAbort.current?.abort();
+    },
+    [lifetime],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -80,7 +118,28 @@ export function ShipProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <Ship.Provider value={{ info, infoError, preview, setPreview: setPreviewState, apiKey, setApiKey, target, setTarget, docker, setDocker }}>
+    <Ship.Provider
+      value={{
+        build,
+        setBuild,
+        lifetime: lifetime.signal,
+        testStart,
+        setTestStart,
+        chatAbort,
+        chatBusy,
+        setChatBusy,
+        info,
+        infoError,
+        preview,
+        setPreview: setPreviewState,
+        apiKey,
+        setApiKey,
+        target,
+        setTarget,
+        docker,
+        setDocker,
+      }}
+    >
       {children}
     </Ship.Provider>
   );
@@ -128,22 +187,25 @@ const messageOf = (j: { error?: string | { message?: string }; message?: string 
 
 export function TestStep() {
   const { spec } = useEditor();
-  const { info, infoError, preview, setPreview, apiKey, setApiKey } = useShip();
-  const [starting, setStarting] = useState(false);
-  const [errors, setErrors] = useState<string[]>([]);
-  const [error, setError] = useState("");
+  const { info, infoError, preview, setPreview, apiKey, setApiKey, testStart, setTestStart, lifetime } = useShip();
+  const { starting, errors, error, startedAt } = testStart;
+  const elapsed = useElapsed(starting, startedAt);
   const envs = envVarsUsed(spec);
   const stale = preview?.baseUrl && preview.snapshot !== JSON.stringify(spec);
 
   async function start() {
-    setStarting(true);
-    setErrors([]);
-    setError("");
+    if (starting) return;
+    setTestStart(() => ({ starting: true, startedAt: Date.now(), errors: [], error: "" }));
+    const setErrors = (e: string[]) => setTestStart((t) => ({ ...t, errors: e }));
+    const setError = (e: string) => setTestStart((t) => ({ ...t, error: e }));
+    // A cold start takes a few seconds; give up after two minutes.
+    const timeout = AbortSignal.timeout(120_000);
     try {
       const res = await fetch("/api/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ spec, apiKey: info?.public ? apiKey : undefined }),
+        signal: AbortSignal.any([timeout, lifetime]),
       });
       const j = await readJSON(res);
       if (!res.ok || !j?.baseUrl) {
@@ -163,9 +225,11 @@ export function TestStep() {
         }));
       }
     } catch (e) {
-      setError(`Network error: ${(e as Error).message}`);
+      const name = (e as Error).name;
+      if (name === "TimeoutError") setError("The test instance took more than two minutes to start. Try again.");
+      else if (name !== "AbortError") setError(`Network error: ${(e as Error).message}`);
     } finally {
-      setStarting(false);
+      setTestStart((t) => ({ ...t, starting: false }));
     }
   }
 
@@ -240,6 +304,11 @@ export function TestStep() {
         <button type="button" className="btn" disabled={starting || !info} onClick={start}>
           {starting ? "Starting…" : preview?.baseUrl ? "Restart test instance" : "Start test instance"}
         </button>
+        {starting ? (
+          <span className="muted small mono" role="status">
+            {elapsed}s · starting a fresh instance
+          </span>
+        ) : null}
       </section>
 
       {errors.length || error ? (
@@ -267,17 +336,15 @@ export function TestStep() {
 }
 
 function Chat() {
-  const { preview, setPreview } = useShip();
+  const { preview, setPreview, chatAbort: abortRef, chatBusy: busy, setChatBusy: setBusy } = useShip();
   const [input, setInput] = useState("");
-  const [busy, setBusy] = useState(false);
-  const abort = useRef<AbortController | null>(null);
+  const [announce, setAnnounce] = useState("");
   const log = useRef<HTMLDivElement>(null);
   const p = preview!;
 
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [p.messages]);
-  useEffect(() => () => abort.current?.abort(), []);
 
   // Update the last (assistant) message.
   const patchReply = (fn: (m: Message) => Message) =>
@@ -293,7 +360,7 @@ function Chat() {
     );
     setBusy(true);
     const ctrl = new AbortController();
-    abort.current = ctrl;
+    abortRef.current = ctrl;
     const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "text/event-stream", "X-Session-Id": p.sessionId };
     if (p.headerName.toLowerCase() !== "x-session-id") headers[p.headerName] = p.sessionId;
     const messages = p.sessionMode === "server" ? [{ role: "user", content: text }] : history.map(({ role, content }) => ({ role, content }));
@@ -324,13 +391,15 @@ function Chat() {
           }));
         });
       }
+      setAnnounce("Reply finished.");
     } catch (e) {
       const err = (e as Error).name === "AbortError" ? "Stopped." : (e as Error).message;
       patchReply((m) => ({ ...m, error: err }));
+      setAnnounce(`Reply failed: ${err}`);
     } finally {
       patchReply((m) => ({ ...m, pending: false }));
       setBusy(false);
-      abort.current = null;
+      abortRef.current = null;
     }
   }
 
@@ -348,14 +417,17 @@ function Chat() {
           type="button"
           className="btn secondary small"
           onClick={() => {
-            abort.current?.abort();
+            abortRef.current?.abort();
             setPreview((cur) => (cur ? { ...cur, messages: [], sessionId: newSession() } : cur));
           }}
         >
           Reset conversation
         </button>
       </div>
-      <div className="chat-log" ref={log} aria-live="polite">
+      <p className="sr-only" role="status">
+        {announce}
+      </p>
+      <div className="chat-log" ref={log}>
         {p.messages.length === 0 ? (
           <p className="chat-empty muted">Say hello. Agent activity (plans, tool calls, compaction) appears above each answer.</p>
         ) : (
@@ -376,7 +448,7 @@ function Chat() {
             }
           }}
         />
-        <button type="button" className="btn" onClick={() => (busy ? abort.current?.abort() : void send())}>
+        <button type="button" className="btn" onClick={() => (busy ? abortRef.current?.abort() : void send())}>
           {busy ? "Stop" : "Send"}
         </button>
       </div>
@@ -533,20 +605,11 @@ function guessTarget(info: BuilderInfo): string {
 const defaultBinaryName = (s: Spec, t: Target) => `${s.name || "agent"}-${t.os}-${t.arch}${t.os === "windows" ? ".exe" : ""}`;
 
 export function BuildStep() {
-  const { spec, errors, harnessId, saved } = useEditor();
-  const { info, infoError, target, setTarget, docker, setDocker } = useShip();
-  const [busy, setBusy] = useState(false);
-  const [elapsed, setElapsed] = useState(0);
-  const [buildError, setBuildError] = useState("");
-  const [buildErrors, setBuildErrors] = useState<string[]>([]);
-  const [result, setResult] = useState<{ filename: string; size: number; label: string; os: string; docker: boolean } | null>(null);
-
-  useEffect(() => {
-    if (!busy) return;
-    const started = Date.now();
-    const t = setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 1000);
-    return () => clearInterval(t);
-  }, [busy]);
+  const { spec, errors, harnessId, saved, validationDown, status: saveStatus } = useEditor();
+  const { info, infoError, target, setTarget, docker, setDocker, build: b, setBuild, lifetime } = useShip();
+  const { busy, error: buildError, errors: buildErrors, result } = b;
+  const elapsed = useElapsed(busy, b.startedAt);
+  const setResult = (r: BuildResultView | null) => setBuild((x) => ({ ...x, result: r }));
 
   if (!info) return infoError ? <Callout kind="warn">{infoError} Builds need it.</Callout> : <p className="muted">Loading build targets…</p>;
 
@@ -555,21 +618,19 @@ export function BuildStep() {
   const t = info.targets.find((x) => x.os === os && x.arch === arch) ?? info.targets[0];
   const isHost = (x: Target) => !info.public && info.hostTarget?.os === x.os && info.hostTarget?.arch === x.arch;
   const families = OS_FAMILIES.filter((f) => info.targets.some((x) => familyOf(x) === f.id));
-  const blocked = errors == null || errors.length > 0;
+  const blocked = !validationDown && (errors == null || errors.length > 0);
 
   // Builds go through the API: signed, recorded in the harness's build
   // history, audited, and counted toward the org's download quota. They use
   // the saved draft, so wait for autosave first.
   async function build() {
-    setBusy(true);
-    setElapsed(0);
-    setBuildError("");
-    setBuildErrors([]);
-    setResult(null);
+    if (busy) return;
+    setBuild(() => ({ busy: true, startedAt: Date.now(), error: "", errors: [], result: null }));
     try {
-      const res = await untilBuilt(() => buildDraft(harnessId, `${t.os}/${t.arch}`, docker));
+      const res = await untilBuilt(() => buildDraft(harnessId, `${t.os}/${t.arch}`, docker), lifetime);
+      if (lifetime.aborted) return;
       if (!res.ok) {
-        if (res.problems?.length) setBuildErrors(res.problems);
+        if (res.problems?.length) setBuild((x) => ({ ...x, errors: res.problems ?? [] }));
         throw new Error(res.error);
       }
       const a = document.createElement("a");
@@ -580,9 +641,9 @@ export function BuildStep() {
       a.remove();
       setResult({ filename: res.link.build.filename, size: res.link.build.size, label: t.label, os: t.os, docker });
     } catch (e) {
-      setBuildError((e as Error).message);
+      setBuild((x) => ({ ...x, error: (e as Error).message }));
     } finally {
-      setBusy(false);
+      setBuild((x) => ({ ...x, busy: false }));
     }
   }
 
@@ -590,7 +651,9 @@ export function BuildStep() {
     <>
       <Section title="Pre-flight check">
         <div className="field wide">
-          {errors == null ? (
+          {validationDown ? (
+            <Callout kind="warn">The spec checker isn&apos;t reachable right now, so this build isn&apos;t pre-checked. The build checks the spec again and reports any problems.</Callout>
+          ) : errors == null ? (
             <p className="muted">Checking spec…</p>
           ) : errors.length === 0 ? (
             <p className="preflight-ok">
@@ -699,7 +762,15 @@ export function BuildStep() {
             {busy ? "Building…" : docker ? `Build ${t.label} + Docker` : `Build for ${t.label}`}
           </button>
           {busy ? <span className="muted small mono">{elapsed}s elapsed</span> : null}
-          {!saved && !busy ? <span className="muted small">Saving the draft first…</span> : null}
+          {!saved && !busy ? (
+            <span className={`small ${saveStatus === "error" || saveStatus === "conflict" ? "err-text" : "muted"}`}>
+              {saveStatus === "error"
+                ? "The draft isn't saved. Fix the save error at the top first."
+                : saveStatus === "conflict"
+                  ? "Someone else saved a newer draft. Resolve that at the top first."
+                  : "Saving the draft first…"}
+            </span>
+          ) : null}
         </div>
         {busy ? (
           <>

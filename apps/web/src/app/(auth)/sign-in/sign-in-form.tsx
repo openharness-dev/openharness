@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import type { PublicAuthConfig } from "@/env";
-import { Alert, Field, useAction } from "@/components/form";
+import { Alert, Field, NAVIGATING, useAction } from "@/components/form";
 import { captchaHeaders, Turnstile } from "@/components/turnstile";
 import { SocialButtons } from "../social-buttons";
 
@@ -39,6 +39,7 @@ export function SignInForm({
             // With two-factor on, the plugin has already redirected.
             if (data && "twoFactorRedirect" in data && data.twoFactorRedirect) return;
             window.location.assign(next);
+            return NAVIGATING;
           });
         }}
       >
@@ -48,8 +49,8 @@ export function SignInForm({
         <label className="check">
           <input type="checkbox" name="remember" defaultChecked /> Keep me signed in on this device
         </label>
-        <Turnstile siteKey={config.turnstileSiteKey} nonce={nonce} onToken={setCaptcha} />
-        <button className="btn block" disabled={pending}>
+        <Turnstile siteKey={config.turnstileSiteKey} nonce={nonce} onToken={setCaptcha} resetKey={error} />
+        <button className="btn block" disabled={pending || (Boolean(config.turnstileSiteKey) && !captcha)}>
           {pending ? "Signing in…" : "Sign in"}
         </button>
       </form>
@@ -64,6 +65,7 @@ export function SignInForm({
               const res = await authClient.signIn.passkey();
               if (res?.error) return errorMessage(res.error);
               window.location.assign(next);
+              return NAVIGATING;
             })
           }
         >

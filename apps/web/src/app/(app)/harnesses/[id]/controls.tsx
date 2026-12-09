@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { Alert, Field, useAction } from "@/components/form";
+import { useRef, useState } from "react";
+import { Alert, Field, useAction, useConfirm } from "@/components/form";
 import { LocalTime } from "@/components/local-time";
 import { ENVIRONMENTS, type EnvName } from "@/lib/harness-types";
 import { deleteHarness, promote, renameHarness, restoreVersion, saveVersion } from "../actions";
@@ -11,6 +11,7 @@ export function SaveVersionForm({ id }: { id: string }) {
   const router = useRouter();
   const [problems, setProblems] = useState<string[]>();
   const { pending, error, done, run } = useAction();
+  const problemsRef = useRef<HTMLUListElement>(null);
   return (
     <form
       className="form"
@@ -23,6 +24,7 @@ export function SaveVersionForm({ id }: { id: string }) {
           const res = await saveVersion(id, message);
           if (res?.error) {
             setProblems(res.problems);
+            requestAnimationFrame(() => problemsRef.current?.focus());
             return res.error;
           }
           form.reset();
@@ -32,7 +34,7 @@ export function SaveVersionForm({ id }: { id: string }) {
     >
       <Alert>{error}</Alert>
       {problems?.length ? (
-        <ul className="problems">
+        <ul className="problems" ref={problemsRef} tabIndex={-1}>
           {problems.slice(0, 12).map((p) => (
             <li key={p}>{p}</li>
           ))}
@@ -61,9 +63,11 @@ export function VersionActions({
   canWrite: boolean;
 }) {
   const router = useRouter();
-  const { pending, error, run } = useAction();
+  const { pending, error, done, run } = useAction();
+  const { confirm, dialog } = useConfirm();
   return (
     <span className="row-actions">
+      {dialog}
       {previous ? (
         <Link className="btn secondary small" href={`/harnesses/${id}/compare?from=${previous}&to=${version}`}>
           Diff
@@ -77,21 +81,31 @@ export function VersionActions({
           type="button"
           className="btn secondary small"
           disabled={pending}
-          title={error}
-          onClick={() => {
-            if (!confirm(`Replace the draft with v${version}? The current draft is kept only if it was saved as a version.`)) return;
+          onClick={async () => {
+            const ok = await confirm({
+              title: `Restore v${version} as the draft?`,
+              body: <p>The current draft is replaced. It&apos;s kept only if you saved it as a version.</p>,
+              confirmLabel: `Restore v${version}`,
+            });
+            if (!ok) return;
             run(async () => {
               const res = await restoreVersion(id, version);
-              if (res?.error) {
-                alert(res.error);
-                return res.error;
-              }
+              if (res?.error) return res.error;
               router.refresh();
-            });
+            }, `Draft restored from v${version}.`);
           }}
         >
-          Restore
+          {pending ? "Restoring…" : "Restore"}
         </button>
+      ) : null}
+      {error ? (
+        <span className="row-status bad" role="alert">
+          {error}
+        </span>
+      ) : done ? (
+        <span className="row-status" role="status">
+          {done}
+        </span>
       ) : null}
     </span>
   );
@@ -121,6 +135,7 @@ export function EnvironmentsPanel({
       <p>Each environment points at one version; deploying an environment runs its version.</p>
       <Alert>{error}</Alert>
       <Alert kind="ok">{done}</Alert>
+      <div className="table-card">
       <table className="table">
         <tbody>
           {ENVIRONMENTS.map((env) => {
@@ -162,7 +177,7 @@ export function EnvironmentsPanel({
                         ))}
                       </select>
                       <button className="btn secondary small" disabled={pending}>
-                        Promote
+                        {pending ? "Promoting…" : "Promote"}
                       </button>
                     </form>
                   ) : env === "production" && canWrite && !canProd ? (
@@ -174,6 +189,7 @@ export function EnvironmentsPanel({
           })}
         </tbody>
       </table>
+      </div>
     </section>
   );
 }
@@ -202,7 +218,7 @@ export function DetailsForm({ id, name, description }: { id: string; name: strin
           <Field label="Name" name="name" defaultValue={name} required maxLength={64} />
           <Field label="Description" name="description" defaultValue={description} maxLength={280} />
           <button className="btn secondary" disabled={pending}>
-            Save
+            {pending ? "Saving…" : "Save"}
           </button>
         </div>
       </form>
@@ -213,8 +229,10 @@ export function DetailsForm({ id, name, description }: { id: string; name: strin
 export function DangerZone({ id, name }: { id: string; name: string }) {
   const router = useRouter();
   const { pending, error, run } = useAction();
+  const { confirm, dialog } = useConfirm();
   return (
     <section className="card section danger-zone">
+      {dialog}
       <h2>Delete harness</h2>
       <p>It disappears from the list and the name becomes free. Versions are kept for 30 days, then removed.</p>
       <Alert>{error}</Alert>
@@ -222,8 +240,15 @@ export function DangerZone({ id, name }: { id: string; name: string }) {
         type="button"
         className="btn danger"
         disabled={pending}
-        onClick={() => {
-          if (prompt(`Type the harness name to delete it: ${name}`) !== name) return;
+        onClick={async () => {
+          const ok = await confirm({
+            title: `Delete ${name}?`,
+            body: <p>It leaves the list and its name becomes free. Versions are kept for 30 days, then removed.</p>,
+            confirmLabel: "Delete harness",
+            danger: true,
+            typeToConfirm: name,
+          });
+          if (!ok) return;
           run(async () => {
             const res = await deleteHarness(id);
             if (res?.error) return res.error;
@@ -231,7 +256,7 @@ export function DangerZone({ id, name }: { id: string; name: string }) {
           });
         }}
       >
-        Delete {name}
+        {pending ? "Deleting…" : `Delete ${name}`}
       </button>
     </section>
   );

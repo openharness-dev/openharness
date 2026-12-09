@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { authClient, errorMessage } from "@/lib/auth-client";
-import { Alert, Field, useAction } from "@/components/form";
+import { Alert, Field, NAVIGATING, useAction } from "@/components/form";
 
 export function TwoFactorForm() {
   const [backup, setBackup] = useState(false);
@@ -22,6 +22,7 @@ export function TwoFactorForm() {
               : await authClient.twoFactor.verifyTotp({ code, trustDevice });
             if (error) return errorMessage(error);
             window.location.assign("/dashboard");
+            return NAVIGATING;
           });
         }}
       >
