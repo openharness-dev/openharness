@@ -7,7 +7,6 @@ import {
   CodeSnippet,
   Column,
   Grid,
-  Layer,
   Link,
   ListItem,
   Select,
@@ -170,27 +169,25 @@ export function BuildsPanel({
       ) : null}
 
       {last ? (
-        <Layer>
-          <Tile role="status">
-            <Stack gap={3}>
-              <p className="cds--type-body-short-01">
-                {last.cached ? "Already built; " : "Built; "}your download has started.{" "}
-                <Link href={last.downloadUrl} inline>
-                  {last.build.filename}
-                </Link>{" "}
-                ·{" "}
-                <Link href={last.signatureUrl} inline>
-                  signature
-                </Link>{" "}
-                (links work until <LocalTime iso={last.expiresAt} />)
-              </p>
-              <p className="cds--type-helper-text-01">Check it before you run it:</p>
-              <CodeSnippet type="multi" feedback="Copied">
-                {`curl -fsSLO ${window.location.origin}/signing-key.pub\nminisign -Vm ${last.build.filename} -p signing-key.pub\nshasum -a 256 ${last.build.filename}   # ${last.build.sha256}`}
-              </CodeSnippet>
-            </Stack>
-          </Tile>
-        </Layer>
+        <Tile role="status">
+          <Stack gap={3}>
+            <p className="cds--type-body-short-01">
+              {last.cached ? "Already built; " : "Built; "}your download has started.{" "}
+              <Link href={last.downloadUrl} inline>
+                {last.build.filename}
+              </Link>{" "}
+              ·{" "}
+              <Link href={last.signatureUrl} inline>
+                signature
+              </Link>{" "}
+              (links work until <LocalTime iso={last.expiresAt} />)
+            </p>
+            <p className="cds--type-helper-text-01">Check it before you run it:</p>
+            <CodeSnippet type="multi" feedback="Copied">
+              {`curl -fsSLO ${window.location.origin}/signing-key.pub\nminisign -Vm ${last.build.filename} -p signing-key.pub\nshasum -a 256 ${last.build.filename}   # ${last.build.sha256}`}
+            </CodeSnippet>
+          </Stack>
+        </Tile>
       ) : null}
 
       {builds.length ? (

@@ -9,7 +9,7 @@
 // Page, PageHeader and Panel give every page the same Carbon structure
 // (Grid, Stack, Tile, productive type) without any CSS of our own.
 import Link from "next/link";
-import { Button, ButtonSet, Column, Grid, Stack, Tag, Tile, type ButtonProps } from "@carbon/react";
+import { Button, ButtonSet, Column, Grid, Layer, Stack, Tag, Tile, type ButtonProps } from "@carbon/react";
 import type { ReactNode } from "react";
 
 export {
@@ -94,7 +94,9 @@ export function Page({ children, narrow = false }: { children: ReactNode; narrow
   return (
     <Grid>
       <Column sm={4} md={8} lg={narrow ? 10 : 16}>
-        <Stack gap={7}>{children}</Stack>
+        <Stack gap={7} className="oh-page">
+          {children}
+        </Stack>
       </Column>
     </Grid>
   );
@@ -130,8 +132,11 @@ export function PageHeader({
   );
 }
 
-/** A section of a page: a Carbon tile with a heading, an optional line of
- *  description and optional actions, then its content. */
+/** A section of a page: a Carbon tile with a heading and an optional line
+ *  of description on the left, optional actions on the right, then its
+ *  content. The content sits on
+ *  the next Carbon layer, so fields and tiles inside stand out from the
+ *  panel (don't wrap them in another Layer). */
 export function Panel({
   title,
   description,
@@ -149,16 +154,34 @@ export function Panel({
     <Tile id={id}>
       <Stack gap={5}>
         {title || description || actions ? (
-          <Stack gap={3}>
-            {title ? <h2 className="cds--type-productive-heading-03">{title}</h2> : null}
-            {description ? <p className="cds--type-body-long-01">{description}</p> : null}
-            {actions ? (
-              <ButtonSet>{actions}</ButtonSet>
-            ) : null}
-          </Stack>
+          <div className="oh-panel-head">
+            <Stack gap={3}>
+              {title ? <h2 className="cds--type-productive-heading-03">{title}</h2> : null}
+              {description ? <p className="cds--type-body-long-01">{description}</p> : null}
+            </Stack>
+            {actions ? <ButtonSet>{actions}</ButtonSet> : null}
+          </div>
         ) : null}
-        {children}
+        <Layer>
+          <Stack gap={5}>{children}</Stack>
+        </Layer>
       </Stack>
     </Tile>
+  );
+}
+
+/** Sign-in, sign-up, password and invite pages: one form, centred in a
+ *  Carbon tile under the public header. */
+export function AuthColumn({ children }: { children: ReactNode }) {
+  return (
+    <Grid className="oh-auth">
+      <Column sm={4} md={{ span: 6, offset: 1 }} lg={{ span: 6, offset: 5 }}>
+        <Tile>
+          <Layer>
+            <Stack gap={7}>{children}</Stack>
+          </Layer>
+        </Tile>
+      </Column>
+    </Grid>
   );
 }

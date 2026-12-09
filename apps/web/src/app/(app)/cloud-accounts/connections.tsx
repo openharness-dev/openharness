@@ -6,7 +6,6 @@ import {
   CodeSnippet,
   Column,
   Grid,
-  Layer,
   ListItem,
   OrderedList,
   RadioTile,
@@ -21,6 +20,7 @@ import {
 import { Alert, Field, useAction, useConfirm } from "@/components/form";
 import { LocalTime } from "@/components/local-time";
 import { AWS_REGIONS, type Connection } from "@/lib/deploy-types";
+import { Download } from "@carbon/icons-react";
 import { Panel, StatusTag } from "@/components/carbon";
 import { connectionTemplate, createConnection, deleteConnection, updateConnection, verifyConnection } from "../deployments/actions";
 
@@ -157,36 +157,34 @@ export function NewConnectionForm() {
 
         <Column lg={8} md={4} sm={4}>
           <aside aria-label={`What a ${help.label} connection needs`}>
-            <Layer>
-              <Tile>
-                <Stack gap={5}>
-                  <p className="cds--type-productive-heading-03">
-                    What {help.label} needs{help.available ? "" : " (planned)"}
-                  </p>
-                  <Stack gap={3}>
-                    <h3 className="cds--type-productive-heading-01">Authentication</h3>
-                    <p className="cds--type-body-long-01">{help.auth}</p>
-                  </Stack>
-                  <Stack gap={3}>
-                    <h3 className="cds--type-productive-heading-01">You&apos;ll need</h3>
-                    <UnorderedList>
-                      {help.needs.map((n) => (
-                        <ListItem key={n}>{n}</ListItem>
-                      ))}
-                    </UnorderedList>
-                  </Stack>
-                  <Stack gap={3}>
-                    <h3 className="cds--type-productive-heading-01">The connection can</h3>
-                    <UnorderedList>
-                      {help.grants.map((g) => (
-                        <ListItem key={g}>{g}</ListItem>
-                      ))}
-                    </UnorderedList>
-                  </Stack>
-                  <p className="cds--type-helper-text-01">{help.never}</p>
+            <Tile>
+              <Stack gap={5}>
+                <p className="cds--type-productive-heading-03">
+                  What {help.label} needs{help.available ? "" : " (planned)"}
+                </p>
+                <Stack gap={3}>
+                  <h3 className="cds--type-productive-heading-01">Authentication</h3>
+                  <p className="cds--type-body-long-01">{help.auth}</p>
                 </Stack>
-              </Tile>
-            </Layer>
+                <Stack gap={3}>
+                  <h3 className="cds--type-productive-heading-01">You&apos;ll need</h3>
+                  <UnorderedList>
+                    {help.needs.map((n) => (
+                      <ListItem key={n}>{n}</ListItem>
+                    ))}
+                  </UnorderedList>
+                </Stack>
+                <Stack gap={3}>
+                  <h3 className="cds--type-productive-heading-01">The connection can</h3>
+                  <UnorderedList>
+                    {help.grants.map((g) => (
+                      <ListItem key={g}>{g}</ListItem>
+                    ))}
+                  </UnorderedList>
+                </Stack>
+                <p className="cds--type-helper-text-01">{help.never}</p>
+              </Stack>
+            </Tile>
           </aside>
         </Column>
       </Grid>
@@ -302,9 +300,14 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
           <ListItem>
             <Stack gap={3}>
               <p className="cds--type-body-long-01">
+                Create a stack from the CloudFormation template in account <span className="cds--type-code-01">{c.accountId}</span>:
+                in the AWS console (CloudFormation → Create stack → Upload a template file), or with the AWS CLI.
+              </p>
+              <div>
                 <Button
                   kind="tertiary"
                   size="sm"
+                  renderIcon={Download}
                   disabled={pending}
                   onClick={() =>
                     run(async () => {
@@ -315,11 +318,9 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
                     })
                   }
                 >
-                  Download the CloudFormation template
-                </Button>{" "}
-                and create a stack from it in account <span className="cds--type-code-01">{c.accountId}</span>: in the AWS console
-                (CloudFormation → Create stack → Upload a template file), or with the AWS CLI:
-              </p>
+                  Download the template
+                </Button>
+              </div>
               <CodeSnippet type="multi" feedback="Copied">
                 {`aws cloudformation deploy --template-file ${stack?.filename ?? "openharness-….yaml"} \\\n  --stack-name ${stack?.stackName ?? "openharness-…"} --capabilities CAPABILITY_NAMED_IAM`}
               </CodeSnippet>

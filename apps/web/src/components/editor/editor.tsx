@@ -435,7 +435,7 @@ export function HarnessEditor({
 
                 <Stack orientation="horizontal" gap={3}>
                   {idx > 0 ? (
-                    <Button kind="secondary" onClick={() => goTo(steps[idx - 1].id)}>
+                    <Button kind="tertiary" onClick={() => goTo(steps[idx - 1].id)}>
                       ← {steps[idx - 1].title}
                     </Button>
                   ) : null}

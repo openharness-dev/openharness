@@ -48,7 +48,12 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export const viewport = { themeColor: "#161616" };
+export const viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#000000" },
+  ],
+};
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const nonce = (await headers()).get("x-nonce") ?? undefined;

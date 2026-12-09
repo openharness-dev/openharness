@@ -39,8 +39,14 @@ and type classes):
 </Page>
 ```
 
+- `Panel` puts its title and description on the left and `actions` on the
+  right, and its content one Carbon layer up (fields and tiles inside stand
+  out from the panel; don't add another `Layer`).
 - `Page narrow` for forms and reading pages (10 of 16 columns).
+- Sign-in and the other public forms: `AuthColumn` (a centred tile).
 - Several tiles side by side: `<Grid narrow>` / `<Column lg={8} md={4} sm={4}>`.
+  A nested grid lines up with the panels around it, and one inside a tile
+  stays within the tile's padding (rules in `globals.css`).
 - Spacing between things: `<Stack gap={5}>` (Carbon's spacing scale:
   3 = 8px, 5 = 16px, 7 = 32px); horizontal rows of buttons:
   `<Stack orientation="horizontal" gap={3}>`.
