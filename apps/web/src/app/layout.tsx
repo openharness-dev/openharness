@@ -1,14 +1,12 @@
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import Script from "next/script";
-import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import { Inter } from "next/font/google";
 import { env } from "@/env";
 import "./globals.css";
 
-// IBM Plex (Carbon's typefaces), downloaded at build time and served from
-// our own domain.
-const plexSans = IBM_Plex_Sans({ subsets: ["latin"], weight: ["300", "400", "600"], display: "swap", variable: "--font-plex-sans" });
-const plexMono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "600"], display: "swap", variable: "--font-plex-mono" });
+// Inter, downloaded at build time and served from our own domain.
+const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
 
 const title = "OpenHarness: build your own AI agent";
 const description =
@@ -46,7 +44,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export const viewport = { themeColor: "#161616" };
+export const viewport = { themeColor: "#0b0b0b" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
@@ -55,7 +53,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const saved = (await cookies()).get("oh-theme")?.value;
   const theme = saved === "light" || saved === "dark" ? saved : undefined;
   return (
-    <html lang="en" data-theme={theme} className={`${plexSans.variable} ${plexMono.variable}`}>
+    <html lang="en" data-theme={theme} className={inter.variable}>
       <body>
         {children}
         {gaId && (
