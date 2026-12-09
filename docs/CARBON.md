@@ -10,8 +10,11 @@ custom CSS.
 - **Theme:** `src/styles/carbon.scss` (tokens, reset, type classes, grid,
   and the component styles we load; add `@use '@carbon/react/scss/components/<name>';`
   when you use a new component).
-- **Shell:** `src/app/(app)/sidebar.tsx` is Carbon's UI shell (Header,
-  SideNav, Content). Public pages use `PublicHeader` (`components/topbar.tsx`).
+- **Shell:** `src/app/(app)/sidebar.tsx` is Carbon's UI shell without a
+  header: one full-height `SideNav` with the OpenHarness mark and name, the
+  organization switcher (`SideNavMenu`), the sections, then the theme
+  switch, the account menu and `SideNavFooter` (collapse to a rail), and
+  `Content` beside it. Public pages use `PublicHeader` (`components/topbar.tsx`).
 - **CSS:** `src/app/globals.css` is nearly empty on purpose. Don't add
   styles for things Carbon has a component or token for. The few app-only
   pieces (the editor's loop diagram, chat bubbles) use `var(--cds-*)`
