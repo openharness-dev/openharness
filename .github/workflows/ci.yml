@@ -272,7 +272,7 @@ jobs:
       - name: Build and start migrate, api, worker, builder, preview and web against a throwaway Postgres and Mailpit
         env:
           PREVIEW_RUNTIME: runsc
-        run: docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build --wait --wait-timeout 600
+        run: docker compose -f docker-compose.yml -f docker-compose.preview.yml -f docker-compose.local.yml up -d --build --wait --wait-timeout 600
       - name: Gate checks (sign-up to audit log, end to end)
         run: |
           set -euo pipefail
@@ -297,7 +297,7 @@ jobs:
           # Signed out: app pages redirect to sign-in.
           [ "$(curl -s -o /dev/null -w '%{http_code}' $B/dashboard)" = 307 ]
           # The API rejects requests without a valid token.
-          compose="docker compose -f docker-compose.yml -f docker-compose.local.yml"
+          compose="docker compose -f docker-compose.yml -f docker-compose.preview.yml -f docker-compose.local.yml"
           $compose exec -T web node -e "fetch('http://api:8080/v1/me',{headers:{Authorization:'Bearer a.b.c'}}).then(r=>{console.log('api /v1/me with a forged token:',r.status);process.exit(r.status===401?0:1)})"
           # Signed downloads: the public key is published, the builder's
           # internal endpoints are refused from outside and need the token
@@ -367,5 +367,5 @@ jobs:
           [ "$(code "$B/preview/$pid/v1/models")" = 401 ]
       - name: Container logs
         if: always()
-        run: docker compose -f docker-compose.yml -f docker-compose.local.yml logs --tail 80
+        run: docker compose -f docker-compose.yml -f docker-compose.preview.yml -f docker-compose.local.yml logs --tail 80
 
