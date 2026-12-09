@@ -130,7 +130,7 @@ Setup, once per GitHub environment (`staging` and `production`):
 
 | Name | Kind | Value |
 |---|---|---|
-| `COOLIFY_TOKEN` | secret | a Coolify API token (Keys & Tokens → API tokens) with deploy and write access |
+| `COOLIFY_TOKEN` | secret | a Coolify API token (Keys & Tokens → API tokens) with read, write and deploy access (read lets the workflow follow the deploy) |
 | `COOLIFY_URL` | variable | your Coolify address, e.g. `https://coolify.example.com` |
 | `COOLIFY_APP_UUID` | variable | the resource's UUID (in its URL in Coolify) |
 
