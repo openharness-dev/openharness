@@ -2,7 +2,7 @@
 # Deploy worker: runs Pulumi (Automation API) against customers' clouds.
 # Build context: the repo root (the module replaces `openharness` with ../..
 # to share internal/objstore).
-FROM golang:1.26-bookworm AS build
+FROM golang:1.27-bookworm AS build
 WORKDIR /src
 COPY go.mod ./
 COPY internal/objstore ./internal/objstore
