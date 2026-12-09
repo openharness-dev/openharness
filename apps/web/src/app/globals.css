@@ -10,3 +10,10 @@
    and its columns then share the spare space, scattering buttons across the
    row. Pack them at the start, as a row of actions should be. */
 .cds--stack-horizontal { justify-content: start; }
+
+/* Set the side nav apart from the page: Carbon's first layer colour and a
+   subtle rule on its edge (Carbon tokens, so both themes follow). */
+.cds--side-nav__navigation {
+  background-color: var(--cds-layer-01);
+  border-inline-end: 1px solid var(--cds-border-subtle-01);
+}
