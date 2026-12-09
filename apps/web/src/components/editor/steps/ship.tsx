@@ -7,8 +7,9 @@
 // State lives in ShipProvider so a running test instance, its conversation
 // and the chosen target survive moving between steps.
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { Accordion, AccordionItem, Button, PasswordInput, ProgressBar, Select, SelectItem, TextArea, Toggle } from "@carbon/react";
 import type { Spec } from "@/lib/spec.generated";
-import { Callout, CodeBlock, Section, useEditor } from "../fields";
+import { Callout, CodeBlock, RadioTiles, Section, useEditor } from "../fields";
 import { stepOfError } from "../errors";
 import { buildDraft } from "@/app/(app)/harnesses/actions";
 import { untilBuilt } from "@/lib/until-built";
@@ -271,12 +272,10 @@ export function TestStep() {
       {info?.public ? (
         <section className="ed-card">
           <div className="field">
-            <label className="label" htmlFor="preview-api-key">
-              Your model API key for this test
-            </label>
-            <input
+            <PasswordInput
               id="preview-api-key"
-              type="password"
+              labelText="Your model API key for this test"
+              helperText="Used for the main model and any fallbacks. Leave empty for keyless endpoints."
               className="mono"
               autoComplete="off"
               spellCheck={false}
@@ -284,7 +283,6 @@ export function TestStep() {
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
             />
-            <p className="help">Used for the main model and any fallbacks. Leave empty for keyless endpoints.</p>
           </div>
         </section>
       ) : null}
@@ -301,9 +299,9 @@ export function TestStep() {
             <span>No test instance running.</span>
           )}
         </div>
-        <button type="button" className="btn" disabled={starting || !info} onClick={start}>
+        <Button disabled={starting || !info} onClick={start}>
           {starting ? "Starting…" : preview?.baseUrl ? "Restart test instance" : "Start test instance"}
-        </button>
+        </Button>
         {starting ? (
           <span className="muted small mono" role="status">
             {elapsed}s · starting a fresh instance
@@ -413,16 +411,16 @@ function Chat() {
             {p.sessionMode === "server" ? " · server sessions: only the newest message is sent" : " · stateless: full history is sent"}
           </p>
         </div>
-        <button
-          type="button"
-          className="btn secondary small"
+        <Button
+          kind="tertiary"
+          size="sm"
           onClick={() => {
             abortRef.current?.abort();
             setPreview((cur) => (cur ? { ...cur, messages: [], sessionId: newSession() } : cur));
           }}
         >
           Reset conversation
-        </button>
+        </Button>
       </div>
       <p className="sr-only" role="status">
         {announce}
@@ -435,9 +433,11 @@ function Chat() {
         )}
       </div>
       <div className="chat-input-row">
-        <textarea
+        <TextArea
+          id="chat-message"
           rows={2}
-          aria-label="Message"
+          labelText="Message"
+          hideLabel
           placeholder="Message your agent…  (Enter to send, Shift+Enter for a new line)"
           value={input}
           onChange={(e) => setInput(e.target.value)}
@@ -448,9 +448,7 @@ function Chat() {
             }
           }}
         />
-        <button type="button" className="btn" onClick={() => (busy ? abortRef.current?.abort() : void send())}>
-          {busy ? "Stop" : "Send"}
-        </button>
+        <Button onClick={() => (busy ? abortRef.current?.abort() : void send())}>{busy ? "Stop" : "Send"}</Button>
       </div>
     </section>
   );
@@ -676,37 +674,23 @@ export function BuildStep() {
       <section className="ed-card">
         <h2 className="ed-card-title">Compile</h2>
         <div className="grid">
-          <fieldset className="field wide radio-cards">
-            <legend className="label">Operating system</legend>
-            <div className="rcards">
-              {families.map((f) => (
-                <label key={f.id} className={`rcard${familyOf(t) === f.id ? " selected" : ""}`}>
-                  <input
-                    type="radio"
-                    name="target-os"
-                    value={f.id}
-                    checked={familyOf(t) === f.id}
-                    onChange={() => {
-                      const opts = info.targets.filter((x) => familyOf(x) === f.id);
-                      const pick = opts.find(isHost) ?? opts[0];
-                      setTarget(`${pick.os}/${pick.arch}`);
-                      setResult(null);
-                    }}
-                  />
-                  <span className="rcard-head">
-                    <span className="rcard-title">{f.title}</span>
-                  </span>
-                  <span className="rcard-desc">{f.desc}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <RadioTiles
+            name="target-os"
+            label="Operating system"
+            value={familyOf(t)}
+            options={families.map((f) => ({ value: f.id, title: f.title, desc: f.desc }))}
+            onChange={(id) => {
+              const opts = info.targets.filter((x) => familyOf(x) === id);
+              const pick = opts.find(isHost) ?? opts[0];
+              setTarget(`${pick.os}/${pick.arch}`);
+              setResult(null);
+            }}
+          />
           <div className="field">
-            <label className="label" htmlFor="target-select">
-              Processor
-            </label>
-            <select
+            <Select
               id="target-select"
+              labelText="Processor"
+              helperText="Cross-compiled with Go. No runtime dependencies on the target."
               value={`${t.os}/${t.arch}`}
               onChange={(e) => {
                 setTarget(e.target.value);
@@ -716,12 +700,9 @@ export function BuildStep() {
               {info.targets
                 .filter((x) => familyOf(x) === familyOf(t))
                 .map((x) => (
-                  <option key={`${x.os}/${x.arch}`} value={`${x.os}/${x.arch}`}>
-                    {(x.archLabel || x.label) + (isHost(x) ? "  (this machine)" : "")}
-                  </option>
+                  <SelectItem key={`${x.os}/${x.arch}`} value={`${x.os}/${x.arch}`} text={(x.archLabel || x.label) + (isHost(x) ? "  (this machine)" : "")} />
                 ))}
-            </select>
-            <p className="help">Cross-compiled with Go. No runtime dependencies on the target.</p>
+            </Select>
           </div>
           <div className="field">
             <span className="label">What gets built</span>
@@ -738,29 +719,27 @@ export function BuildStep() {
             </p>
           </div>
           <div className="field wide toggle-field">
-            <label className="switch">
-              <input
-                type="checkbox"
-                role="switch"
-                checked={docker}
-                onChange={(e) => {
-                  setDocker(e.target.checked);
-                  setResult(null);
-                }}
-              />
-              <span className="switch-track" aria-hidden="true" />
-              <span className="switch-label">Include a Dockerfile</span>
-            </label>
-            <p className="help">
+            <Toggle
+              id="include-docker"
+              labelText="Include a Dockerfile"
+              hideLabel
+              toggled={docker}
+              aria-describedby="include-docker-help"
+              onToggle={(on) => {
+                setDocker(on);
+                setResult(null);
+              }}
+            />
+            <p className="help" id="include-docker-help">
               Downloads a .zip with the binary, a Dockerfile and docker-compose.yml. Containers run Linux on every host, so the zip also carries
               Linux builds for x86-64 and ARM64 and Docker picks the right one.
             </p>
           </div>
         </div>
         <div className="build-actions">
-          <button type="button" className="btn" disabled={busy || blocked || !saved} onClick={build}>
+          <Button disabled={busy || blocked || !saved} onClick={build}>
             {busy ? "Building…" : docker ? `Build ${t.label} + Docker` : `Build for ${t.label}`}
-          </button>
+          </Button>
           {busy ? <span className="muted small mono">{elapsed}s elapsed</span> : null}
           {!saved && !busy ? (
             <span className={`small ${saveStatus === "error" || saveStatus === "conflict" ? "err-text" : "muted"}`}>
@@ -774,9 +753,7 @@ export function BuildStep() {
         </div>
         {busy ? (
           <>
-            <div className="progress" role="progressbar" aria-label="Building binary" aria-busy="true">
-              <span />
-            </div>
+            <ProgressBar className="progress" label="Building binary" hideLabel size="small" />
             <p className="muted small">
               {docker
                 ? "Compiling three binaries (yours plus two Linux builds for the container). This usually takes 5–40 seconds."
@@ -877,45 +854,53 @@ function HowToRun({ t, docker, file, open }: { t: Target; docker: boolean; file:
   ].join("\n");
 
   return (
-    <details className="ed-card how-to" open={open}>
-      <summary className="ed-card-title">
-        How to run <span className="muted small"> · {t.label}</span>
-      </summary>
-      <div className="grid">
-        {envs.length ? (
-          <div className="field wide">
-            <p className="label">Environment variables this binary reads</p>
-            <ul className="env-list">
-              {envs.map((e) => (
-                <li key={e.name}>
-                  <code>{e.name}</code> <span className="muted small">{e.why}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-        <h3 className="subhead field wide">1. Start the server</h3>
-        <CodeBlock text={shell} lang={win ? "powershell" : "shell"} />
-        <h3 className="subhead field wide">2. Call it with curl</h3>
-        <CodeBlock text={curl} lang={win ? "powershell" : "shell"} />
-        <h3 className="subhead field wide">3. Or with the OpenAI Python SDK</h3>
-        <CodeBlock text={py} lang="python" />
-        {docker ? (
-          <>
-            <h3 className="subhead field wide">4. Or run it in Docker</h3>
+    <section className="ed-card how-to">
+      <Accordion>
+        <AccordionItem
+          open={open}
+          title={
+            <span className="ed-card-title">
+              How to run <span className="muted small"> · {t.label}</span>
+            </span>
+          }
+        >
+          <div className="grid">
+            {envs.length ? (
+              <div className="field wide">
+                <p className="label">Environment variables this binary reads</p>
+                <ul className="env-list">
+                  {envs.map((e) => (
+                    <li key={e.name}>
+                      <code>{e.name}</code> <span className="muted small">{e.why}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            <h3 className="subhead field wide">1. Start the server</h3>
+            <CodeBlock text={shell} lang={win ? "powershell" : "shell"} />
+            <h3 className="subhead field wide">2. Call it with curl</h3>
+            <CodeBlock text={curl} lang={win ? "powershell" : "shell"} />
+            <h3 className="subhead field wide">3. Or with the OpenAI Python SDK</h3>
+            <CodeBlock text={py} lang="python" />
+            {docker ? (
+              <>
+                <h3 className="subhead field wide">4. Or run it in Docker</h3>
+                <p className="help field wide">
+                  Works with Docker Desktop and Docker Engine. Secrets are passed in at run time and never baked into the image. Memory and sessions
+                  persist in the <code>{img}-data</code> volume.
+                </p>
+                <CodeBlock text={compose} lang={win ? "powershell" : "shell"} />
+                <p className="help field wide">Without Compose:</p>
+                <CodeBlock text={plain} lang="shell" />
+              </>
+            ) : null}
             <p className="help field wide">
-              Works with Docker Desktop and Docker Engine. Secrets are passed in at run time and never baked into the image. Memory and sessions
-              persist in the <code>{img}-data</code> volume.
+              Any OpenAI-compatible client works: set the base URL to <code>{base}</code> and the model to <code>{s.server.modelId}</code>.
             </p>
-            <CodeBlock text={compose} lang={win ? "powershell" : "shell"} />
-            <p className="help field wide">Without Compose:</p>
-            <CodeBlock text={plain} lang="shell" />
-          </>
-        ) : null}
-        <p className="help field wide">
-          Any OpenAI-compatible client works: set the base URL to <code>{base}</code> and the model to <code>{s.server.modelId}</code>.
-        </p>
-      </div>
-    </details>
+          </div>
+        </AccordionItem>
+      </Accordion>
+    </section>
   );
 }

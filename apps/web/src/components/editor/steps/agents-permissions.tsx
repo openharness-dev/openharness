@@ -1,6 +1,7 @@
 "use client";
 // Sub-agents, Permissions & sandbox, Guardrails.
 import { useState } from "react";
+import { Button, Select, SelectItem, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TextInput } from "@carbon/react";
 import type { GuardRule, SubagentSpec } from "@/lib/spec.generated";
 import { Callout, CheckGroup, Field, ListEditor, RadioCards, Section, nameCheck, useEditor } from "../fields";
 
@@ -86,52 +87,64 @@ export function PermissionsStep() {
       </Section>
       <Section title="Per-tool policy" desc="webhook = ask your approval endpoint before each call. MCP tools can be matched as mcp:<server> or by their tool name.">
         <div className="field wide table-wrap">
-          <table className="policy-table">
-            <thead>
-              <tr>
-                <th scope="col">Tool</th>
-                <th scope="col">Kind</th>
-                <th scope="col">Policy</th>
-                <th scope="col">
+          <Table size="sm" className="policy-table">
+            <TableHead>
+              <TableRow>
+                <TableHeader scope="col">Tool</TableHeader>
+                <TableHeader scope="col">Kind</TableHeader>
+                <TableHeader scope="col">Policy</TableHeader>
+                <TableHeader scope="col">
                   <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
+                </TableHeader>
+              </TableRow>
+            </TableHead>
+            <TableBody>
               {rows.map((r) => (
-                <tr key={r.name} className={r.active ? "" : "inactive"}>
-                  <td>
+                <TableRow key={r.name} className={r.active ? "" : "inactive"}>
+                  <TableCell>
                     <code>{r.name}</code>
                     {!r.active ? <span className="muted small"> not enabled</span> : null}
-                  </td>
-                  <td className="muted small">{r.kind}</td>
-                  <td>
-                    <select aria-label={`Policy for ${r.name}`} disabled={readOnly} value={pol[r.name] ?? ""} onChange={(e) => setPolicy(r.name, e.target.value)}>
-                      <option value="">default ({pm.defaultPolicy})</option>
-                      <option value="allow">allow</option>
-                      <option value="deny">deny</option>
-                      <option value="webhook">webhook</option>
-                    </select>
-                  </td>
-                  <td>
+                  </TableCell>
+                  <TableCell className="muted small">{r.kind}</TableCell>
+                  <TableCell>
+                    <Select
+                      id={`policy-${r.name}`}
+                      size="sm"
+                      hideLabel
+                      labelText={`Policy for ${r.name}`}
+                      disabled={readOnly}
+                      value={pol[r.name] ?? ""}
+                      onChange={(e) => setPolicy(r.name, e.target.value)}
+                    >
+                      <SelectItem value="" text={`default (${pm.defaultPolicy})`} />
+                      <SelectItem value="allow" text="allow" />
+                      <SelectItem value="deny" text="deny" />
+                      <SelectItem value="webhook" text="webhook" />
+                    </Select>
+                  </TableCell>
+                  <TableCell className="actions">
                     {r.custom && !readOnly ? (
-                      <button type="button" className="btn danger small" onClick={() => setPolicy(r.name, "")}>
+                      <Button kind="danger--tertiary" size="sm" onClick={() => setPolicy(r.name, "")}>
                         Remove
-                      </button>
+                      </Button>
                     ) : null}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
         {readOnly ? null : (
           <div className="field wide inline-add">
-            <input
-              type="text"
+            <TextInput
+              id="custom-policy-tool"
+              size="sm"
+              hideLabel
+              labelText="Tool name for a custom policy"
               className="mono"
+              autoComplete="off"
+              spellCheck={false}
               placeholder="mcp:github or a tool name"
-              aria-label="Tool name for a custom policy"
               value={custom}
               onChange={(e) => setCustom(e.target.value)}
               onKeyDown={(e) => {
@@ -141,9 +154,9 @@ export function PermissionsStep() {
                 }
               }}
             />
-            <button type="button" className="btn secondary small" onClick={addCustom}>
+            <Button kind="tertiary" size="sm" onClick={addCustom}>
               Add rule
-            </button>
+            </Button>
           </div>
         )}
       </Section>

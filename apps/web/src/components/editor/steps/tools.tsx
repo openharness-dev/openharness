@@ -1,4 +1,5 @@
 "use client";
+import { Checkbox } from "@carbon/react";
 import type { BuiltinTool, HTTPTool, MCPServer } from "@/lib/spec.generated";
 import { Field, ListEditor, Section, StepLink, nameCheck, useEditor } from "../fields";
 
@@ -12,26 +13,28 @@ function ToolRow({ bt }: { bt: BuiltinTool }) {
   return (
     <div className={`tool-row${on ? " on" : ""}`}>
       <div className="tool-row-main">
-        <input
-          type="checkbox"
+        <Checkbox
           id={id}
+          className="tool-check"
           checked={on}
           disabled={readOnly}
-          onChange={(e) =>
+          labelText={
+            <span className="tool-label">
+              <span className="tool-name mono">{bt.name}</span>
+              <span className={`risk risk-${bt.risk}`}>{bt.risk} risk</span>
+              <span className="tool-desc">{bt.description}</span>
+            </span>
+          }
+          onChange={(_, { checked }) =>
             update((d) => {
               const all = catalog.builtinTools.map((t) => t.name);
               const list = d.tools.builtins.filter((x) => x !== bt.name);
-              if (e.target.checked) list.push(bt.name);
+              if (checked) list.push(bt.name);
               // Keep catalog order; unknown names (from imports) go last.
               d.tools.builtins = all.filter((n) => list.includes(n)).concat(list.filter((n) => !all.includes(n)));
             })
           }
         />
-        <label htmlFor={id} className="tool-label">
-          <span className="tool-name mono">{bt.name}</span>
-          <span className={`risk risk-${bt.risk}`}>{bt.risk} risk</span>
-          <span className="tool-desc">{bt.description}</span>
-        </label>
         {on && policy !== "allow" ? (
           <span className="tool-policy">
             {policy} by <StepLink step="permissions">permissions</StepLink>

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { invitation, organization, user } from "@/db/schema";
 import { Topbar } from "@/components/topbar";
+import { LinkButton } from "@/components/carbon";
 import { ROLE_LABELS, isRole } from "@/lib/permissions";
 import { requireUser } from "@/lib/session";
 import { InviteActions } from "./invite-actions";
@@ -40,9 +40,9 @@ export default async function InvitePage({ params }: { params: Promise<{ id: str
           This invitation doesn&apos;t exist or was sent to a different email address. You&apos;re signed in as{" "}
           <strong>{me.email}</strong>.
         </p>
-        <Link className="btn block" href="/dashboard">
+        <LinkButton className="block" href="/dashboard">
           Go to your overview
-        </Link>
+        </LinkButton>
       </>
     );
   } else if (inv.status !== "pending" || inv.expiresAt < new Date()) {
@@ -50,9 +50,9 @@ export default async function InvitePage({ params }: { params: Promise<{ id: str
       <>
         <h1>This invitation has expired</h1>
         <p>Ask {inv.inviterName || "the person who invited you"} to send a new one.</p>
-        <Link className="btn block" href="/dashboard">
+        <LinkButton className="block" href="/dashboard">
           Go to your overview
-        </Link>
+        </LinkButton>
       </>
     );
   } else {

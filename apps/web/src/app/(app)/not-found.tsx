@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LinkButton } from "@/components/carbon";
 
 /** A missing harness, deployment or page, inside the app shell. */
 export default function AppNotFound() {
@@ -12,12 +12,10 @@ export default function AppNotFound() {
           switcher, or head back.
         </p>
         <div className="btn-row">
-          <Link className="btn" href="/dashboard">
-            Go to overview
-          </Link>
-          <Link className="btn secondary" href="/harnesses">
+          <LinkButton href="/dashboard">Go to overview</LinkButton>
+          <LinkButton kind="tertiary" href="/harnesses">
             Harnesses
-          </Link>
+          </LinkButton>
         </div>
       </div>
     </main>

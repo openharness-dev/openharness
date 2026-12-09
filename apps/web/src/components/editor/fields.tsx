@@ -4,7 +4,21 @@
 // editor context, which clones the spec, applies the change, then autosaves
 // and revalidates.
 import { createContext, useContext, useEffect, useId, useState, type ReactNode } from "react";
-import { copyText } from "@/components/form";
+import {
+  Button,
+  Checkbox,
+  CodeSnippet,
+  InlineNotification,
+  NumberInput,
+  RadioTile,
+  Select,
+  SelectItem,
+  Slider,
+  TextArea,
+  TextInput,
+  TileGroup,
+  Toggle,
+} from "@carbon/react";
 import type { BuiltinTool, Component, Spec } from "@/lib/spec.generated";
 import { getPath, isPlainObject, setPath } from "./spec-path";
 
@@ -101,51 +115,45 @@ export function Field(p: FieldProps) {
   const check = (v: unknown) => setErr(p.validate ? p.validate(v as never) : "");
   const wide = p.wide ?? (type === "textarea" || type === "json" || type === "lines");
   const cls = ["field", wide && "wide", p.dim && "dim"].filter(Boolean).join(" ");
-  const describedBy = [p.help && `${id}-help`, err && `${id}-err`].filter(Boolean).join(" ") || undefined;
-  const common = {
-    id,
-    disabled: readOnly,
-    "data-path": p.path,
-    "aria-describedby": describedBy,
-    "aria-invalid": err ? true : undefined,
-    placeholder: p.placeholder,
-    className: p.mono ? "mono" : undefined,
-  };
-
-  const help = p.help ? (
-    <p className="help" id={`${id}-help`}>
-      {p.help}
-    </p>
-  ) : null;
-  const footer = (
+  const dimNote = p.dim && p.dimNote ? <p className="dim-note">{p.dimNote}</p> : null;
+  const labelText = (
     <>
-      {help}
-      {p.dim && p.dimNote ? <p className="dim-note">{p.dimNote}</p> : null}
-      {err ? (
-        <p className="field-error" id={`${id}-err`}>
-          {err}
-        </p>
-      ) : null}
+      {p.label}
+      {p.optionalTag ? <span className="optional-tag">optional</span> : null}
     </>
   );
+  // What every Carbon control here shares: the label, the help (Carbon's
+  // helper text), the error (invalid/invalidText) and read-only mode.
+  const shared: Shared = {
+    id,
+    "data-path": p.path,
+    disabled: readOnly,
+    labelText,
+    helperText: p.help,
+    invalid: Boolean(err),
+    invalidText: err,
+    placeholder: p.placeholder,
+  };
 
   if (type === "toggle") {
     return (
       <div className={`${cls} toggle-field`}>
-        <label className="switch">
-          <input
-            type="checkbox"
-            role="switch"
-            id={id}
-            data-path={p.path}
-            disabled={readOnly}
-            checked={Boolean(value)}
-            onChange={(e) => commit(e.target.checked)}
-          />
-          <span className="switch-track" aria-hidden="true" />
-          <span className="switch-label">{p.label}</span>
-        </label>
-        {footer}
+        <Toggle
+          id={id}
+          data-path={p.path}
+          labelText={p.label}
+          hideLabel
+          disabled={readOnly}
+          toggled={Boolean(value)}
+          onToggle={(on) => commit(on)}
+          aria-describedby={p.help ? `${id}-help` : undefined}
+        />
+        {p.help ? (
+          <p className="help" id={`${id}-help`}>
+            {p.help}
+          </p>
+        ) : null}
+        {dimNote}
       </div>
     );
   }
@@ -155,9 +163,10 @@ export function Field(p: FieldProps) {
     case "text":
     case "url":
       control = (
-        <input
-          {...common}
+        <TextInput
+          {...shared}
           type={type}
+          className={p.mono ? "mono" : undefined}
           autoComplete="off"
           spellCheck={false}
           value={(value as string) ?? ""}
@@ -171,8 +180,9 @@ export function Field(p: FieldProps) {
       break;
     case "textarea":
       control = (
-        <textarea
-          {...common}
+        <TextArea
+          {...shared}
+          className={p.mono ? "mono" : undefined}
           rows={p.rows ?? 4}
           spellCheck={!p.mono}
           value={(value as string) ?? ""}
@@ -184,20 +194,18 @@ export function Field(p: FieldProps) {
       );
       break;
     case "number":
-      control = <NumberInput common={common} p={p} value={value as number | null} commit={commit} setErr={setErr} />;
+      control = <NumberField shared={shared} p={p} value={value as number | null} commit={commit} setErr={setErr} />;
       break;
     case "select": {
       const list = opts(p.options ?? []);
       const cur = value == null ? "" : String(value);
       if (!list.some((o) => o.value === cur)) list.push({ value: cur, label: cur === "" ? "(none)" : `${cur} (custom)` });
       control = (
-        <select {...common} value={cur} onChange={(e) => commit(p.omitEmpty && e.target.value === "" ? undefined : e.target.value)}>
+        <Select {...shared} value={cur} onChange={(e) => commit(p.omitEmpty && e.target.value === "" ? undefined : e.target.value)}>
           {list.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
+            <SelectItem key={o.value} value={o.value} text={o.label} />
           ))}
-        </select>
+        </Select>
       );
       break;
     }
@@ -205,58 +213,60 @@ export function Field(p: FieldProps) {
     case "lines":
     case "args":
     case "json":
-      control = <TextShape type={type} common={common} p={p} value={value} commit={commit} setErr={setErr} />;
+      control = <TextShape type={type} shared={shared} p={p} value={value} commit={commit} setErr={setErr} />;
       break;
     case "slider":
       control = (
-        <div className="slider-row">
-          <input
-            {...common}
-            type="range"
+        <>
+          <Slider
+            id={id}
+            labelText={labelText}
+            disabled={readOnly}
             min={p.min ?? 0}
             max={p.max ?? 1}
             step={p.step ?? 0.05}
             value={Number(value ?? 0)}
-            onChange={(e) => commit(parseFloat(e.target.value))}
+            onChange={({ value: v }) => commit(v)}
+            aria-describedby={p.help ? `${id}-help` : undefined}
           />
-          <output htmlFor={id} className="slider-value mono">
-            {String(value ?? "")}
-          </output>
-        </div>
+          {p.help ? (
+            <p className="help" id={`${id}-help`}>
+              {p.help}
+            </p>
+          ) : null}
+        </>
       );
       break;
   }
 
   return (
     <div className={cls}>
-      <label htmlFor={id} className="label">
-        {p.label}
-        {p.optionalTag ? <span className="optional-tag">optional</span> : null}
-      </label>
-      {p.suffix ? (
-        <div className="input-suffix">
-          {control}
-          <span className="suffix">{p.suffix}</span>
-        </div>
-      ) : (
-        control
-      )}
-      {footer}
+      {control}
+      {dimNote}
     </div>
   );
 }
 
-type Common = Record<string, unknown>;
+type Shared = {
+  id: string;
+  "data-path": string;
+  disabled: boolean;
+  labelText: ReactNode;
+  helperText?: ReactNode;
+  invalid: boolean;
+  invalidText: string;
+  placeholder?: string;
+};
 
 /** Numbers keep their own text while typing ("1.", "", "-"). */
-function NumberInput({
-  common,
+function NumberField({
+  shared,
   p,
   value,
   commit,
   setErr,
 }: {
-  common: Common;
+  shared: Shared;
   p: FieldProps;
   value: number | null;
   commit: (v: unknown) => void;
@@ -269,31 +279,41 @@ function NumberInput({
     setSeen(value);
     if (Number(text) !== value) setText(value == null ? "" : String(value));
   }
+  const apply = (typed: string) => {
+    const raw = typed.trim();
+    setText(typed);
+    if (raw === "") {
+      setErr("");
+      setSeen(p.optional ? null : 0);
+      commit(p.optional ? null : 0);
+      return;
+    }
+    const n = p.float ? parseFloat(raw) : parseInt(raw, 10);
+    if (Number.isNaN(n)) return setErr("Enter a number");
+    if (p.min != null && n < p.min) setErr(`Minimum is ${p.min}`);
+    else if (p.max != null && n > p.max) setErr(`Maximum is ${p.max}`);
+    else setErr(p.validate ? p.validate(n as never) : "");
+    setSeen(n);
+    commit(n);
+  };
+  const { labelText, ...rest } = shared;
   return (
-    <input
-      {...common}
+    <NumberInput
+      {...rest}
+      label={labelText}
       type="number"
+      allowEmpty
+      className={p.mono ? "mono" : undefined}
       inputMode={p.float ? "decimal" : "numeric"}
       min={p.min}
       max={p.max}
-      step={p.step ?? (p.float ? "any" : 1)}
+      step={p.step ?? 1}
       value={text}
-      onChange={(e) => {
-        const raw = e.target.value.trim();
-        setText(e.target.value);
-        if (raw === "") {
-          setErr("");
-          setSeen(p.optional ? null : 0);
-          commit(p.optional ? null : 0);
-          return;
-        }
-        const n = p.float ? parseFloat(raw) : parseInt(raw, 10);
-        if (Number.isNaN(n)) return setErr("Enter a number");
-        if (p.min != null && n < p.min) setErr(`Minimum is ${p.min}`);
-        else if (p.max != null && n > p.max) setErr(`Maximum is ${p.max}`);
-        else setErr(p.validate ? p.validate(n as never) : "");
-        setSeen(n);
-        commit(n);
+      decorator={p.suffix ? <span className="field-suffix">{p.suffix}</span> : undefined}
+      onChange={(e, state) => {
+        // Typing gives the input's own text; the steppers give a number.
+        const target = e.target;
+        apply(target instanceof HTMLInputElement ? target.value : String(state.value));
       }}
     />
   );
@@ -302,14 +322,14 @@ function NumberInput({
 /** Text that parses into a list or JSON; keeps the raw text while typing. */
 function TextShape({
   type,
-  common,
+  shared,
   p,
   value,
   commit,
   setErr,
 }: {
   type: "csv" | "lines" | "args" | "json";
-  common: Common;
+  shared: Shared;
   p: FieldProps;
   value: unknown;
   commit: (v: unknown) => void;
@@ -358,11 +378,21 @@ function TextShape({
     commit(r.v);
   };
   if (type === "csv") {
-    return <input {...common} type="text" autoComplete="off" spellCheck={false} value={text} onChange={(e) => onChange(e.target.value)} />;
+    return (
+      <TextInput
+        {...shared}
+        type="text"
+        className={p.mono ? "mono" : undefined}
+        autoComplete="off"
+        spellCheck={false}
+        value={text}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    );
   }
   return (
-    <textarea
-      {...common}
+    <TextArea
+      {...shared}
       className="mono"
       rows={p.rows ?? (type === "args" ? 2 : type === "lines" ? 3 : 4)}
       spellCheck={false}
@@ -372,38 +402,56 @@ function TextShape({
   );
 }
 
-export function RadioCards({
-  path,
+export type TileOption = { value: string; title: string; desc: string; tag?: boolean };
+
+/** Carbon radio tiles with a title, an optional value tag and a description. */
+export function RadioTiles({
+  name,
   label,
   help,
+  value,
+  disabled,
+  onChange,
   options,
 }: {
-  path: string;
+  name: string;
   label: string;
   help?: string;
-  options: { value: string; title: string; desc: string; tag?: boolean }[];
+  value: string;
+  disabled?: boolean;
+  onChange: (v: string) => void;
+  options: TileOption[];
 }) {
-  const name = useId();
-  const { readOnly } = useEditor();
-  const [value, set] = useBound<string>(path);
   return (
-    <fieldset className="field wide radio-cards">
-      <legend className="label">{label}</legend>
+    <TileGroup
+      className="cds--tile-group field wide radio-cards"
+      legend={label}
+      name={name}
+      valueSelected={value}
+      disabled={disabled}
+      onChange={(v) => onChange(String(v))}
+    >
       {help ? <p className="help">{help}</p> : null}
       <div className={`rcards${options.length > 3 ? " rcards-4" : ""}`}>
         {options.map((o) => (
-          <label key={o.value} className={`rcard${value === o.value ? " selected" : ""}`}>
-            <input type="radio" name={name} value={o.value} checked={value === o.value} disabled={readOnly} onChange={() => set(o.value)} />
+          <RadioTile key={o.value} id={`${name}-${o.value}`} value={o.value} disabled={disabled} className="rcard">
             <span className="rcard-head">
               <span className="rcard-title">{o.title}</span>
               {o.tag ? <code className="rcard-tag">{o.value}</code> : null}
             </span>
             <span className="rcard-desc">{o.desc}</span>
-          </label>
+          </RadioTile>
         ))}
       </div>
-    </fieldset>
+    </TileGroup>
   );
+}
+
+export function RadioCards({ path, label, help, options }: { path: string; label: string; help?: string; options: TileOption[] }) {
+  const name = useId();
+  const { readOnly } = useEditor();
+  const [value, set] = useBound<string>(path);
+  return <RadioTiles name={name} label={label} help={help} value={value} disabled={readOnly} onChange={(v) => set(v)} options={options} />;
 }
 
 export function CheckGroup({
@@ -419,6 +467,7 @@ export function CheckGroup({
   options: (string | Option)[];
   emptyText?: string;
 }) {
+  const gid = useId();
   const { readOnly } = useEditor();
   const [value, set] = useBound<string[]>(path);
   const cur = new Set(value ?? []);
@@ -432,19 +481,19 @@ export function CheckGroup({
       ) : (
         <div className="checks">
           {list.map((o) => (
-            <label key={o.value} className="check">
-              <input
-                type="checkbox"
-                disabled={readOnly}
-                checked={cur.has(o.value)}
-                onChange={(e) => {
-                  const next = (value ?? []).filter((v) => v !== o.value);
-                  if (e.target.checked) next.push(o.value);
-                  set(next);
-                }}
-              />
-              <span className="mono">{o.label}</span>
-            </label>
+            <Checkbox
+              key={o.value}
+              id={`${gid}-${o.value}`}
+              className="check"
+              labelText={<span className="mono">{o.label}</span>}
+              disabled={readOnly}
+              checked={cur.has(o.value)}
+              onChange={(_, { checked }) => {
+                const next = (value ?? []).filter((v) => v !== o.value);
+                if (checked) next.push(o.value);
+                set(next);
+              }}
+            />
           ))}
         </div>
       )}
@@ -480,32 +529,29 @@ export function StepLink({ step, children }: { step: string; children: ReactNode
 export const NAME_RE = /^[a-zA-Z0-9_-]{1,64}$/;
 export const nameCheck = (v: string) => (NAME_RE.test(v ?? "") ? "" : "Use letters, digits, - or _");
 
+const CALLOUT_KIND = { info: "info", warn: "warning", danger: "error" } as const;
+
 export function Callout({ kind, children }: { kind: "info" | "warn" | "danger"; children: ReactNode }) {
   return (
-    <div className={`callout callout-${kind}`} role={kind === "danger" ? "alert" : undefined}>
-      {children}
-    </div>
+    <InlineNotification
+      kind={CALLOUT_KIND[kind]}
+      lowContrast
+      hideCloseButton
+      role={kind === "danger" ? "alert" : "status"}
+      className={`oh-notification callout callout-${kind}`}
+    >
+      <div className="callout-body">{children}</div>
+    </InlineNotification>
   );
 }
 
 export function CodeBlock({ text, lang }: { text: string; lang?: string }) {
-  const [copied, setCopied] = useState<"idle" | "ok" | "failed">("idle");
   return (
     <div className="code-wrap">
       {lang ? <span className="code-lang">{lang}</span> : null}
-      <button
-        type="button"
-        className="btn secondary small code-copy"
-        onClick={async () => {
-          setCopied((await copyText(text)) ? "ok" : "failed");
-          setTimeout(() => setCopied("idle"), 2000);
-        }}
-      >
-        {copied === "ok" ? "Copied" : copied === "failed" ? "Copy failed" : "Copy"}
-      </button>
-      <pre className="code">
-        <code>{text}</code>
-      </pre>
+      <CodeSnippet type="multi" feedback="Copied" copyButtonDescription="Copy" maxCollapsedNumberOfRows={60} aria-label={lang ? `${lang} code` : "Code"}>
+        {text}
+      </CodeSnippet>
     </div>
   );
 }
@@ -614,19 +660,23 @@ export function ListEditor<T>({
                 <div className="list-item-actions">
                   {reorder ? (
                     <>
-                      <button type="button" className="btn secondary small" aria-label={`Move ${noun} ${i + 1} up`} disabled={i === 0}
-                        onClick={() => move(i, i - 1)}>
+                      <Button kind="tertiary" size="sm" aria-label={`Move ${noun} ${i + 1} up`} disabled={i === 0} onClick={() => move(i, i - 1)}>
                         ↑
-                      </button>
-                      <button type="button" className="btn secondary small" aria-label={`Move ${noun} ${i + 1} down`} disabled={i === list.length - 1}
-                        onClick={() => move(i, i + 1)}>
+                      </Button>
+                      <Button
+                        kind="tertiary"
+                        size="sm"
+                        aria-label={`Move ${noun} ${i + 1} down`}
+                        disabled={i === list.length - 1}
+                        onClick={() => move(i, i + 1)}
+                      >
                         ↓
-                      </button>
+                      </Button>
                     </>
                   ) : null}
-                  <button type="button" className="btn danger small" aria-label={`Remove ${noun} ${i + 1}`} onClick={() => remove(i)}>
+                  <Button kind="danger--tertiary" size="sm" aria-label={`Remove ${noun} ${i + 1}`} onClick={() => remove(i)}>
                     Remove
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>
@@ -639,16 +689,16 @@ export function ListEditor<T>({
           <span>
             Removed {removed.label || noun}.
           </span>
-          <button type="button" className="btn secondary small" onClick={undo}>
+          <Button kind="tertiary" size="sm" onClick={undo}>
             Undo
-          </button>
+          </Button>
         </div>
       ) : null}
       {readOnly ? null : (
         <div className="list-add">
-          <button type="button" className="btn secondary small" onClick={() => mutate((a) => void a.push(newItem()))}>
+          <Button kind="tertiary" size="sm" onClick={() => mutate((a) => void a.push(newItem()))}>
             + {addLabel}
-          </button>
+          </Button>
           {extraActions}
         </div>
       )}

@@ -2,6 +2,7 @@
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
+import { Button, Select, SelectItem } from "@carbon/react";
 import { authClient } from "@/lib/auth-client";
 import { Brand } from "@/components/brand";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -134,9 +135,11 @@ export function Sidebar({
       </div>
 
       <div className="sidebar-body" id="sidebar-body">
-        <label className="org-switch">
-          <span className="sidebar-label">Organization</span>
-          <select
+        <div className="org-switch">
+          <Select
+            id="org-switch"
+            size="sm"
+            labelText={<span className="sidebar-label">Organization</span>}
             value={activeOrgId}
             disabled={pending}
             onChange={(e) => {
@@ -150,18 +153,16 @@ export function Sidebar({
             }}
           >
             {orgs.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.name}
-              </option>
+              <SelectItem key={o.id} value={o.id} text={o.name} />
             ))}
-          </select>
+          </Select>
           {pending ? <small className="sidebar-note" role="status">Switching…</small> : null}
           {switchError ? (
             <small className="sidebar-note bad" role="alert">
               {switchError}
             </small>
           ) : null}
-        </label>
+        </div>
 
         <nav className="sidebar-nav" aria-label="Main">
           {groups.map((g) => (
@@ -191,9 +192,9 @@ export function Sidebar({
             </span>
           </Link>
           <div className="sidebar-actions">
-            <button
-              type="button"
-              className="btn secondary small"
+            <Button
+              kind="tertiary"
+              size="sm"
               disabled={signingOut}
               onClick={async () => {
                 setSigningOut(true);
@@ -206,7 +207,7 @@ export function Sidebar({
               }}
             >
               {signingOut ? "Signing out…" : "Sign out"}
-            </button>
+            </Button>
             <ThemeToggle />
           </div>
           <button

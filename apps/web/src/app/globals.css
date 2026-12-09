@@ -1,5 +1,3 @@
-@import "tailwindcss";
-
 /* OpenHarness monochrome industrial theme, ported from the original builder
    (web/styles.css): grey panel on a hairline grid, black ink, square corners
    with bold corner brackets. Dark mode inverts it. */
@@ -66,12 +64,6 @@
   color-scheme: dark;
 }
 
-@theme inline {
-  --color-background: var(--bg);
-  --color-foreground: var(--text);
-  --font-sans: var(--font);
-  --font-mono: var(--mono);
-}
 
 body {
   margin: 0;
@@ -165,23 +157,9 @@ input[type="text"], input[type="email"], input[type="password"], input[type="sea
   background: var(--bg); border: 1px solid var(--border-strong); border-radius: 0;
   padding: 0.6rem 0.7rem; width: 100%; box-sizing: border-box;
 }
-input:focus-visible, select:focus-visible, .btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 input.code { font-family: var(--mono); letter-spacing: 0.3em; font-size: 1.2rem; text-align: center; }
 .check { display: flex; gap: 0.5rem; align-items: center; font-size: 0.88rem; }
 
-.btn {
-  font: inherit; font-weight: 600; font-size: 0.9rem; letter-spacing: 0.02em;
-  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
-  padding: 0.62rem 1.05rem; border: 1px solid var(--accent); border-radius: 0; cursor: pointer;
-  background: var(--accent); color: var(--on-accent); text-decoration: none; white-space: nowrap;
-}
-.btn:hover { background: color-mix(in srgb, var(--accent) 85%, var(--bg)); }
-.btn:disabled { opacity: 0.55; cursor: progress; }
-.btn.secondary { background: transparent; color: var(--text); border-color: var(--border-strong); }
-.btn.secondary:hover { border-color: var(--text); background: var(--surface-2); }
-.btn.danger { background: transparent; color: var(--bad); border-color: currentColor; }
-.btn.small { padding: 0.35rem 0.65rem; font-size: 0.8rem; }
-.btn.block { width: 100%; }
 .btn-row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
 .linklike { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
 
@@ -198,10 +176,6 @@ input.code { font-family: var(--mono); letter-spacing: 0.3em; font-size: 1.2rem;
 .table thead th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
 .table td.actions { text-align: right; white-space: nowrap; }
 .table select { width: auto; padding: 0.3rem 0.4rem; font-size: 0.85rem; }
-.pill { font-size: 0.72rem; font-weight: 600; padding: 0.12rem 0.45rem; border: 1px solid currentColor; text-transform: uppercase; letter-spacing: 0.03em; white-space: nowrap; }
-.pill.ok { color: var(--ok); }
-.pill.bad { color: var(--bad); }
-.pill.muted { color: var(--muted); }
 .codes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.3rem 1rem; font-family: var(--mono); font-size: 0.9rem; padding: 0.8rem 1rem; background: var(--bg); border: 1px dashed var(--border-strong); }
 .qr { width: 180px; height: 180px; background: #fff; padding: 8px; border: 1px solid var(--border); }
 .empty { color: var(--muted); font-size: 0.9rem; padding: 0.6rem 0; }
@@ -452,15 +426,12 @@ a.stat:hover { border-color: var(--border-strong); background-color: var(--surfa
 .confirm-body p { margin: 0 0 0.5rem; }
 .confirm-dialog .field { margin-bottom: 1rem; }
 .confirm-actions { justify-content: flex-end; }
-.btn.danger-solid { background: var(--bad); border-color: var(--bad); color: #fff; }
-.btn.danger-solid:hover { background: color-mix(in srgb, var(--bad) 85%, #000); }
 
 /* ---------------------------------------------------------------- long values */
 
 .mono, code { overflow-wrap: anywhere; }
 pre code, pre.mono { overflow-wrap: normal; }
 .page-title { overflow-wrap: anywhere; }
-.btn { max-width: 100%; }
 .rows li > div { min-width: 0; overflow-wrap: anywhere; }
 .row-status { font-size: 0.8rem; color: var(--text-2); align-self: center; }
 .row-status.bad { color: var(--bad); }
@@ -475,3 +446,152 @@ pre code, pre.mono { overflow-wrap: normal; }
 .sidebar-note.bad { color: var(--bad); }
 .sidebar[data-compact] .sidebar-note { display: none; }
 .role-help { margin: 0; }
+
+/* ================================================================ Carbon
+   Carbon components (@carbon/react) reshaped to the OpenHarness look: the
+   theme tokens in src/styles/carbon.scss set the colours; these rules keep
+   the existing shapes (outlined fields, compact centred buttons, square
+   outlined tags, light table headers) and the Inter type. */
+
+html, body { font-family: var(--font); }
+[class*="cds--"] { font-family: var(--font); letter-spacing: normal; }
+.cds--snippet, .cds--snippet *, .cds--snippet pre, code, kbd, .mono,
+.cds--text-input.mono, .cds--text-area.mono { font-family: var(--mono); }
+button, input, select, textarea { font: inherit; color: inherit; }
+ul, ol { padding-left: 1.25rem; }
+p { margin: 0 0 0.75rem; }
+h1, h2, h3, h4 { margin: 0; }
+strong, b { font-weight: 650; }
+
+/* Fields: outlined, on the page grey, bold labels. */
+.cds--label { font-size: 0.8rem; font-weight: 600; letter-spacing: normal; color: var(--text); margin-bottom: 0.35rem; }
+.cds--form__helper-text { font-size: 0.78rem; color: var(--muted); letter-spacing: normal; }
+.cds--text-input, .cds--password-input, .cds--select-input, .cds--text-area, .cds--number input[type="number"], .cds--date-picker__input {
+  background-color: var(--bg); border: 1px solid var(--border-strong); border-radius: 0;
+  font-size: 0.95rem; letter-spacing: normal; color: var(--text);
+}
+.cds--text-input, .cds--password-input, .cds--select-input { block-size: 2.6rem; }
+.cds--text-input:hover, .cds--select-input:hover, .cds--text-area:hover { background-color: var(--bg); border-color: var(--text); }
+.cds--text-input:focus, .cds--select-input:focus, .cds--text-area:focus, .cds--number input[type="number"]:focus { outline: 2px solid var(--text); outline-offset: 2px; }
+.cds--text-input[data-invalid], .cds--text-area[data-invalid], .cds--text-input__field-wrapper[data-invalid] .cds--text-input { outline: none; border-color: var(--bad); }
+.cds--form-requirement { font-size: 0.78rem; color: var(--bad); }
+.cds--text-input-wrapper, .cds--select, .cds--form-item { inline-size: 100%; }
+.cds--form-item { flex: 1 1 14rem; }
+.cds--select-input__wrapper { inline-size: 100%; }
+.cds--text-input.code { font-family: var(--mono); letter-spacing: 0.3em; font-size: 1.2rem; text-align: center; }
+
+/* Buttons: compact, centred, square, 600 weight (the app's .btn). */
+.cds--btn {
+  min-block-size: 0; max-inline-size: none; inline-size: auto; padding: 0.62rem 1.05rem;
+  justify-content: center; align-items: center; text-align: center; font-size: 0.9rem; font-weight: 600; letter-spacing: 0.02em;
+  line-height: 1.3; border-width: 1px; border-radius: 0; white-space: nowrap; gap: 0.5rem;
+}
+.cds--btn.cds--btn--sm { padding: 0.35rem 0.65rem; font-size: 0.8rem; }
+.cds--btn.cds--btn--lg { padding: 0.8rem 1.3rem; }
+.cds--btn .cds--btn__icon { position: static; margin: 0; }
+.cds--btn--primary { border-color: var(--accent); }
+.cds--btn--tertiary { background: transparent; color: var(--text); border-color: var(--border-strong); }
+.cds--btn--tertiary:hover { background: var(--surface-2); color: var(--text); border-color: var(--text); }
+.cds--btn--tertiary:focus { background: transparent; color: var(--text); }
+.cds--btn--ghost { color: var(--text); padding-inline: 0.65rem; }
+.cds--btn--danger--tertiary { background: transparent; color: var(--bad); border-color: currentColor; }
+.cds--btn--danger--tertiary:hover { background: color-mix(in srgb, var(--bad) 10%, transparent); color: var(--bad); border-color: currentColor; }
+.cds--btn:focus { box-shadow: none; outline: 2px solid var(--text); outline-offset: 2px; }
+.cds--btn:disabled, .cds--btn.cds--btn--disabled { opacity: 0.55; }
+.cds--btn--full-width, .cds--btn.block { inline-size: 100%; max-inline-size: none; }
+
+/* Tags: square, outlined, uppercase (the app's .pill). */
+.cds--tag {
+  border-radius: 0; min-block-size: 0; margin: 0; padding: 0.12rem 0.45rem; background: transparent;
+  border: 1px solid currentColor; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase;
+}
+.cds--tag.cds--tag--gray, .cds--tag.cds--tag--cool-gray, .cds--tag.cds--tag--warm-gray { color: var(--muted); background: transparent; border: 1px solid currentColor; }
+.cds--tag.cds--tag--high-contrast { color: var(--ok); background: transparent; border: 1px solid currentColor; }
+.cds--tag.cds--tag--red { color: var(--bad); background: transparent; border: 1px solid currentColor; }
+
+/* Inline notifications: square, bordered, full width (the app's .alert). */
+.cds--inline-notification.oh-notification { max-inline-size: none; inline-size: 100%; min-block-size: 0; margin: 0; border: 1px solid var(--border-strong); }
+.cds--inline-notification--error.oh-notification { border-color: var(--bad); }
+.cds--inline-notification--success.oh-notification { border-color: var(--text); }
+.cds--inline-notification__details { margin-inline: 0.8rem; }
+.cds--inline-notification__text-wrapper { padding: 0.6rem 0; font-size: 0.88rem; }
+.cds--inline-notification__subtitle, .cds--inline-notification__text-wrapper > * { font-size: 0.88rem; letter-spacing: normal; }
+.cds--inline-notification--error .cds--inline-notification__subtitle { color: var(--text); }
+
+/* Data tables: transparent rows, small uppercase headers (the app's .table). */
+.cds--data-table { background: transparent; font-size: 0.9rem; }
+.cds--data-table thead tr th, .cds--data-table th { background: transparent; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border); }
+.cds--data-table tbody tr, .cds--data-table tbody tr td, .cds--data-table tbody tr th { background: transparent; }
+.cds--data-table td, .cds--data-table tbody th { border-top: 0; border-bottom: 1px solid var(--border); color: var(--text); padding-block: 0.7rem; }
+.cds--data-table tbody tr:last-child td, .cds--data-table tbody tr:last-child th { border-bottom: 0; }
+.cds--data-table tbody tr:hover td, .cds--data-table tbody tr:hover th { background: var(--surface-2); color: var(--text); }
+.cds--data-table td.actions { text-align: right; white-space: nowrap; }
+.cds--data-table-container { background: transparent; padding: 0; min-inline-size: 0; }
+
+/* Modal: the panel look with square corners. */
+.cds--modal-container { background: var(--surface); border: 1px solid var(--border-strong); }
+.cds--modal-header__heading { font-size: 1.05rem; font-weight: 650; }
+.cds--modal-content { color: var(--text-2); font-size: 0.9rem; }
+.cds--modal-content .cds--form-item { margin-top: 1rem; }
+.cds--modal-footer .cds--btn { padding: 1rem; justify-content: flex-start; font-size: 0.9rem; }
+
+/* Tiles keep the corner brackets when they're also .card. */
+.cds--tile.card { min-block-size: 0; padding: 0; }
+.cds--tile.card.section { padding: 1.4rem 1.5rem; }
+
+/* Misc */
+.cds--progress-bar__track { background: var(--bg); border: 1px solid var(--border); block-size: 4px; }
+.cds--progress-bar__bar { background: var(--text); }
+.cds--skeleton__text, .cds--skeleton__placeholder { background: var(--border); }
+.cds--breadcrumb { font-size: 0.85rem; }
+.cds--breadcrumb-item .cds--link { color: var(--muted); text-decoration: none; font-size: 0.85rem; }
+.cds--breadcrumb-item .cds--link:hover { color: var(--text); text-decoration: underline; }
+.cds--link { color: var(--text); text-decoration: underline; text-underline-offset: 3px; font-size: inherit; }
+.cds--checkbox-label-text, .cds--radio-button__label-text, .cds--toggle__label-text { font-size: 0.88rem; color: var(--text); }
+.cds--toggle__switch { border-radius: 0; }
+.cds--toggle__switch::before { border-radius: 0; }
+.cds--accordion__heading { font-weight: 650; }
+.cds--snippet { background: var(--bg); border: 1px solid var(--border); max-inline-size: none; inline-size: 100%; }
+.cds--snippet--multi .cds--snippet-container pre { font-size: 0.8rem; line-height: 1.6; }
+.cds--inline-loading { min-block-size: 0; }
+.sidebar .org-switch .cds--select-input { font-weight: 600; font-size: 0.88rem; }
+.sidebar .org-switch .cds--label { margin: 0; padding: 0; }
+.sidebar-actions .cds--btn { flex: 1; }
+.sidebar[data-compact] .sidebar-actions .cds--btn, .sidebar[data-compact] .org-switch { display: none; }
+/* Status tags in headings and table cells; compact selects in table rows. */
+h2 .cds--tag { vertical-align: middle; margin-inline-start: 0.35rem; }
+.cds--data-table td .cds--tag { margin-inline-start: 0.25rem; }
+.cds--data-table td .cds--form-item { flex: none; }
+.cds--data-table td .cds--select-input { block-size: 2rem; min-inline-size: 9rem; }
+.cds--skeleton__placeholder.sk-gap-sm { margin-bottom: 0.35rem; }
+.cds--skeleton__placeholder.sk-gap { margin-bottom: 0.6rem; }
+.cds--skeleton__placeholder.sk-gap-lg { margin-bottom: 1.4rem; }
+/* Dashboard setup bar (Carbon ProgressBar) */
+.setup-bar { margin: 0.7rem 0 1rem; }
+.setup-bar .cds--progress-bar__label { margin: 0; }
+/* Copyable commands (CodeSnippet) */
+.verify-snippet { margin: 0.5rem 0; }
+ol.steps .cds--snippet { margin: 0.5rem 0; }
+.new-key .cds--snippet { margin: 0; }
+/* Provider picker: TileGroup puts the tiles in an inner div */
+.provider-tiles { border: 0; padding: 0; margin: 0.9rem 0 1.2rem; min-inline-size: 0; }
+.provider-tiles > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
+.provider-tiles .cds--tile.provider-option { min-block-size: 0; display: block; padding: 0.75rem 2.2rem 0.75rem 0.9rem; }
+.provider-tiles .cds--tile-content { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
+.provider-tiles .cds--tile__checkmark { inset-block-start: 50%; transform: translateY(-50%); inset-inline-end: 0.7rem; }
+.provider-tiles .cds--tile__checkmark svg { fill: var(--text); }
+.provider-tiles .cds--tile-input:focus + .cds--tile { outline: 2px solid var(--text); outline-offset: 2px; }
+@media (max-width: 520px) { .provider-tiles > div { grid-template-columns: minmax(0, 1fr); } }
+/* Selects and checkboxes inside inline forms and table rows */
+.inline-form .cds--form-item { flex: 0 1 auto; }
+.build-form .cds--form-item { flex: 1 1 10rem; }
+.build-form .cds--checkbox-wrapper { flex: 0 0 auto; }
+.cds--data-table td.actions .cds--select { inline-size: auto; }
+h1 .cds--tag { vertical-align: middle; }
+/* Checkboxes, toggles and sliders keep their natural width. */
+.cds--form-item.cds--checkbox-wrapper { flex: 0 0 auto; inline-size: auto; }
+.cds--toggle__text { font-size: 0.88rem; font-weight: 600; color: var(--text); }
+.cds--slider { flex: 1; min-inline-size: 0; max-inline-size: none; }
+.cds--slider-text-input { background: var(--bg); border: 1px solid var(--border-strong); border-radius: 0; }
+/* Code snippets stay monospace (Carbon sets IBM Plex Mono on inner parts). */
+.cds--snippet .cds--snippet-container, .cds--snippet .cds--snippet-container *, .cds--snippet code, .cds--snippet pre { font-family: var(--mono) !important; font-size: 0.82rem; }

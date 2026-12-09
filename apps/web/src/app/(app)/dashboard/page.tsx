@@ -10,6 +10,9 @@ import { ENVIRONMENTS, type HarnessSummary } from "@/lib/harness-types";
 import { ROLE_LABELS } from "@/lib/permissions";
 import { can, requireOrg } from "@/lib/session";
 import { LocalTime } from "@/components/local-time";
+import { Alert } from "@/components/form";
+import { LinkButton } from "@/components/carbon";
+import { ProgressBar, StatusTag } from "@/components/carbon";
 
 export const metadata: Metadata = { title: "Overview" };
 
@@ -63,14 +66,12 @@ export default async function Dashboard() {
         </div>
         <div className="btn-row">
           {canConnect ? (
-            <Link className="btn secondary" href="/cloud-accounts">
+            <LinkButton kind="tertiary" href="/cloud-accounts">
               Connect cloud account
-            </Link>
+            </LinkButton>
           ) : null}
           {canWrite ? (
-            <Link className="btn" href="/harnesses">
-              New harness
-            </Link>
+            <LinkButton href="/harnesses">New harness</LinkButton>
           ) : null}
         </div>
       </header>
@@ -101,9 +102,14 @@ export default async function Dashboard() {
               {doneCount}/{steps.length}
             </span>
           </div>
-          <div className="setup-progress" role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={doneCount}>
-            <span style={{ width: `${(doneCount / steps.length) * 100}%` }} />
-          </div>
+          <ProgressBar
+            className="setup-bar"
+            label="From spec to live endpoint"
+            hideLabel
+            size="small"
+            value={doneCount}
+            max={steps.length}
+          />
           <ol className="checklist">
             {steps.map((s) => (
               <li key={s.label} data-done={s.done || undefined}>
@@ -131,7 +137,7 @@ export default async function Dashboard() {
             </Link>
           </div>
           {!harnesses ? (
-            <p className="alert error">Couldn&apos;t load harnesses.</p>
+            <Alert>Couldn&apos;t load harnesses.</Alert>
           ) : harnesses.length === 0 ? (
             <p className="empty">No harnesses yet. {canWrite ? "Your first agent starts here." : ""}</p>
           ) : (
@@ -152,9 +158,9 @@ export default async function Dashboard() {
                     <span className="env-badges">
                       {h.latestVersion ? <span className="mono small">v{h.latestVersion}</span> : <span className="muted small">draft</span>}
                       {ENVIRONMENTS.filter((e) => h.environments[e]).map((e) => (
-                        <span key={e} className="pill muted">
+                        <StatusTag key={e} tone="muted">
                           {e}
-                        </span>
+                        </StatusTag>
                       ))}
                     </span>
                   </li>
@@ -171,7 +177,7 @@ export default async function Dashboard() {
             </Link>
           </div>
           {!deployments ? (
-            <p className="alert error">Couldn&apos;t load deployments.</p>
+            <Alert>Couldn&apos;t load deployments.</Alert>
           ) : deployments.length === 0 ? (
             <p className="empty">
               Nothing deployed yet.{" "}
@@ -192,7 +198,7 @@ export default async function Dashboard() {
                         {d.environment} v{d.version} · {d.connectionName} · {d.region}
                       </div>
                     </div>
-                    <span className={`pill ${statusPill[d.status]}`}>{d.status}</span>
+                    <StatusTag tone={statusPill[d.status]}>{d.status}</StatusTag>
                   </li>
                 ))}
             </ul>
@@ -207,7 +213,7 @@ export default async function Dashboard() {
             </Link>
           </div>
           {!connections ? (
-            <p className="alert error">Couldn&apos;t load cloud accounts.</p>
+            <Alert>Couldn&apos;t load cloud accounts.</Alert>
           ) : connections.length === 0 ? (
             <p className="empty">
               No cloud accounts yet. {canConnect ? "Connect an AWS account; no keys are shared." : "Ask an owner or admin to connect one."}
@@ -222,9 +228,7 @@ export default async function Dashboard() {
                       AWS {c.accountId} · {c.defaultRegion}
                     </div>
                   </div>
-                  <span className={`pill ${c.status === "verified" ? "ok" : c.status === "failed" ? "bad" : "muted"}`}>
-                    {c.status}
-                  </span>
+                  <StatusTag tone={c.status === "verified" ? "ok" : c.status === "failed" ? "bad" : "muted"}>{c.status}</StatusTag>
                 </li>
               ))}
             </ul>
@@ -240,7 +244,7 @@ export default async function Dashboard() {
               </Link>
             </div>
             {!events ? (
-              <p className="alert error">Couldn&apos;t load activity.</p>
+              <Alert>Couldn&apos;t load activity.</Alert>
             ) : events.length === 0 ? (
               <p className="empty">Nothing yet.</p>
             ) : (

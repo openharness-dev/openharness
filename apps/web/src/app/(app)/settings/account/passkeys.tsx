@@ -1,5 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
+import { Button, Table, TableBody, TableCell, TableRow } from "@carbon/react";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import { Alert, Field, useAction, useConfirm } from "@/components/form";
 import { LocalTime } from "@/components/local-time";
@@ -19,48 +20,51 @@ export function PasskeysSection({ passkeys }: { passkeys: Passkey[] }) {
       <Alert kind="ok">{done}</Alert>
       {passkeys.length ? (
         <div className="table-card">
-        <table className="table">
-          <tbody>
-            {passkeys.map((p) => (
-              <tr key={p.id}>
-                <td>{p.name}</td>
-                <td className="muted">{p.createdAt ? (
-                    <>
-                      Added <LocalTime iso={p.createdAt} dateOnly />
-                    </>
-                  ) : null}</td>
-                <td className="actions">
-                  <button
-                    type="button"
-                    className="btn danger small"
-                    disabled={pending}
-                    onClick={async () => {
-                      const ok = await confirm({
-                        title: `Remove "${p.name}"?`,
-                        body: (
-                          <p>
-                            You won&apos;t be able to sign in with it any more.
-                            {passkeys.length === 1 ? " It's your only passkey, so make sure you can still sign in another way." : ""}
-                          </p>
-                        ),
-                        confirmLabel: "Remove passkey",
-                        danger: true,
-                      });
-                      if (!ok) return;
-                      run(async () => {
-                        const { error } = await authClient.passkey.deletePasskey({ id: p.id });
-                        if (error) return errorMessage(error);
-                        router.refresh();
-                      }, "Passkey removed.");
-                    }}
-                  >
-                    Remove
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          <Table>
+            <TableBody>
+              {passkeys.map((p) => (
+                <TableRow key={p.id}>
+                  <TableCell>{p.name}</TableCell>
+                  <TableCell className="muted">
+                    {p.createdAt ? (
+                      <>
+                        Added <LocalTime iso={p.createdAt} dateOnly />
+                      </>
+                    ) : null}
+                  </TableCell>
+                  <TableCell className="actions">
+                    <Button
+                      type="button"
+                      kind="danger--tertiary"
+                      size="sm"
+                      disabled={pending}
+                      onClick={async () => {
+                        const ok = await confirm({
+                          title: `Remove "${p.name}"?`,
+                          body: (
+                            <p>
+                              You won&apos;t be able to sign in with it any more.
+                              {passkeys.length === 1 ? " It's your only passkey, so make sure you can still sign in another way." : ""}
+                            </p>
+                          ),
+                          confirmLabel: "Remove passkey",
+                          danger: true,
+                        });
+                        if (!ok) return;
+                        run(async () => {
+                          const { error } = await authClient.passkey.deletePasskey({ id: p.id });
+                          if (error) return errorMessage(error);
+                          router.refresh();
+                        }, "Passkey removed.");
+                      }}
+                    >
+                      Remove
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </div>
       ) : null}
       <form
@@ -78,9 +82,9 @@ export function PasskeysSection({ passkeys }: { passkeys: Passkey[] }) {
         }}
       >
         <Field label="Name" name="name" placeholder="e.g. MacBook Touch ID" maxLength={60} />
-        <button className="btn secondary" disabled={pending}>
+        <Button type="submit" kind="tertiary" disabled={pending}>
           {pending ? "Waiting for your device…" : "Add a passkey"}
-        </button>
+        </Button>
       </form>
     </section>
   );

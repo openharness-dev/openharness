@@ -1,5 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
+import { Button, Table, TableBody, TableCell, TableRow, Tag } from "@carbon/react";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import { Alert, useAction, useConfirm } from "@/components/form";
 import { LocalTime } from "@/components/local-time";
@@ -24,45 +25,51 @@ export function SessionsSection({ sessions, currentToken }: { sessions: Session[
       <Alert>{error}</Alert>
       <Alert kind="ok">{done}</Alert>
       <div className="table-card">
-      <table className="table">
-        <tbody>
-          {sessions.map((s) => (
-            <tr key={s.token}>
-              <td>
-                {device(s.userAgent)} {s.token === currentToken ? <span className="pill ok">This device</span> : null}
-              </td>
-              <td className="muted mono">{s.ipAddress}</td>
-              <td className="muted">
-                Since <LocalTime iso={s.createdAt} />
-              </td>
-              <td className="actions">
-                {s.token !== currentToken ? (
-                  <button
-                    type="button"
-                    className="btn secondary small"
-                    disabled={pending}
-                    onClick={() =>
-                      run(async () => {
-                        const { error } = await authClient.revokeSession({ token: s.token });
-                        if (error) return errorMessage(error);
-                        router.refresh();
-                      }, `${device(s.userAgent)} was signed out.`)
-                    }
-                  >
-                    Sign out
-                  </button>
-                ) : null}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+        <Table>
+          <TableBody>
+            {sessions.map((s) => (
+              <TableRow key={s.token}>
+                <TableCell>
+                  {device(s.userAgent)}{" "}
+                  {s.token === currentToken ? (
+                    <Tag type="high-contrast" size="sm">
+                      This device
+                    </Tag>
+                  ) : null}
+                </TableCell>
+                <TableCell className="muted mono">{s.ipAddress}</TableCell>
+                <TableCell className="muted">
+                  Since <LocalTime iso={s.createdAt} />
+                </TableCell>
+                <TableCell className="actions">
+                  {s.token !== currentToken ? (
+                    <Button
+                      type="button"
+                      kind="tertiary"
+                      size="sm"
+                      disabled={pending}
+                      onClick={() =>
+                        run(async () => {
+                          const { error } = await authClient.revokeSession({ token: s.token });
+                          if (error) return errorMessage(error);
+                          router.refresh();
+                        }, `${device(s.userAgent)} was signed out.`)
+                      }
+                    >
+                      Sign out
+                    </Button>
+                  ) : null}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       </div>
       {others.length ? (
         <div className="btn-row mt">
-          <button
+          <Button
             type="button"
-            className="btn danger"
+            kind="danger--tertiary"
             disabled={pending}
             onClick={async () => {
               const ok = await confirm({
@@ -80,7 +87,7 @@ export function SessionsSection({ sessions, currentToken }: { sessions: Session[
             }}
           >
             Sign out everywhere else
-          </button>
+          </Button>
         </div>
       ) : null}
     </section>

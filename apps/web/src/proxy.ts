@@ -91,6 +91,10 @@ export async function proxy(request: NextRequest) {
     // Dev only: the Next.js dev overlay injects inline styles, and a nonce in
     // the list would make browsers ignore 'unsafe-inline'.
     isDev ? "style-src 'self' 'unsafe-inline'" : `style-src 'self' 'nonce-${nonce}'`,
+    // style="" attributes only (Carbon components and the skeletons size
+    // things inline). They can't run script; <style> and <script> elements
+    // still need the nonce.
+    "style-src-attr 'unsafe-inline'",
     `img-src 'self' blob: data: ${ga}`,
     "font-src 'self'",
     `connect-src 'self' ${ga}`,

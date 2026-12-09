@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { Button, Checkbox } from "@carbon/react";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import type { PublicAuthConfig } from "@/env";
 import { Alert, Field, NAVIGATING, useAction } from "@/components/form";
@@ -46,19 +47,18 @@ export function SignInForm({
         <Alert>{error ?? initialError}</Alert>
         <Field label="Email" name="email" type="email" autoComplete="username webauthn" required />
         <Field label="Password" name="password" type="password" autoComplete="current-password" required />
-        <label className="check">
-          <input type="checkbox" name="remember" defaultChecked /> Keep me signed in on this device
-        </label>
+        <Checkbox id="remember" name="remember" labelText="Keep me signed in on this device" defaultChecked />
         <Turnstile siteKey={config.turnstileSiteKey} nonce={nonce} onToken={setCaptcha} resetKey={error} />
-        <button className="btn block" disabled={pending || (Boolean(config.turnstileSiteKey) && !captcha)}>
+        <Button type="submit" className="block" disabled={pending || (Boolean(config.turnstileSiteKey) && !captcha)}>
           {pending ? "Signing in…" : "Sign in"}
-        </button>
+        </Button>
       </form>
       <div className="divider">or</div>
       <div className="form">
-        <button
+        <Button
           type="button"
-          className="btn secondary block"
+          kind="tertiary"
+          className="block"
           disabled={pending}
           onClick={() =>
             run(async () => {
@@ -70,7 +70,7 @@ export function SignInForm({
           }
         >
           Sign in with a passkey
-        </button>
+        </Button>
         <SocialButtons config={config} next={next} />
       </div>
       <p className="auth-alt">

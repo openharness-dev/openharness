@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "@carbon/react";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import { Alert, NAVIGATING, useAction } from "@/components/form";
 import { switchOrg } from "../../(app)/actions";
@@ -8,9 +9,9 @@ export function InviteActions({ id }: { id: string }) {
   return (
     <div className="form">
       <Alert>{error}</Alert>
-      <button
+      <Button
         type="button"
-        className="btn block"
+        className="block"
         disabled={pending}
         onClick={() =>
           run(async () => {
@@ -24,10 +25,11 @@ export function InviteActions({ id }: { id: string }) {
         }
       >
         {pending ? "Joining…" : "Accept and join"}
-      </button>
-      <button
+      </Button>
+      <Button
         type="button"
-        className="btn secondary block"
+        kind="tertiary"
+        className="block"
         disabled={pending}
         onClick={() =>
           run(async () => {
@@ -39,7 +41,7 @@ export function InviteActions({ id }: { id: string }) {
         }
       >
         Decline
-      </button>
+      </Button>
     </div>
   );
 }

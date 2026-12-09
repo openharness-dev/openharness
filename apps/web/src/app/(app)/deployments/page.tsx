@@ -4,6 +4,8 @@ import { api } from "@/lib/api";
 import { statusPill, type Deployment } from "@/lib/deploy-types";
 import { requireOrg } from "@/lib/session";
 import { LocalTime } from "@/components/local-time";
+import { Alert } from "@/components/form";
+import { StatusTag, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/carbon";
 
 export const metadata: Metadata = { title: "Deployments" };
 
@@ -19,7 +21,7 @@ export default async function DeploymentsPage() {
         Ship one from any harness page once you&apos;ve <Link href="/cloud-accounts">connected a cloud account</Link>.
       </p>
       {!res.ok ? (
-        <p className="alert error">Couldn&apos;t load deployments: {res.message}</p>
+        <Alert>Couldn&apos;t load deployments: {res.message}</Alert>
       ) : res.data.deployments.length === 0 ? (
         <div className="card section">
           <h2>Nothing deployed yet</h2>
@@ -29,39 +31,39 @@ export default async function DeploymentsPage() {
         </div>
       ) : (
         <div className="card table-card section">
-          <table className="table">
-            <thead>
-              <tr>
-                <th scope="col">Harness</th>
-                <th scope="col">Status</th>
-                <th scope="col">Where</th>
-                <th scope="col">Last heartbeat</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableHeader>Harness</TableHeader>
+                <TableHeader>Status</TableHeader>
+                <TableHeader>Where</TableHeader>
+                <TableHeader>Last heartbeat</TableHeader>
+              </TableRow>
+            </TableHead>
+            <TableBody>
               {res.data.deployments.map((d) => (
-                <tr key={d.id}>
-                  <td>
+                <TableRow key={d.id}>
+                  <TableCell>
                     <Link href={`/deployments/${d.id}`} className="strong-link">
                       {d.harnessName}
                     </Link>{" "}
-                    <span className="pill muted">
+                    <StatusTag tone="muted">
                       {d.environment} v{d.version}
-                    </span>
+                    </StatusTag>
                     <div className="muted small mono">{d.slug}</div>
-                  </td>
-                  <td>
-                    <span className={`pill ${statusPill[d.status]}`}>{d.status}</span>
+                  </TableCell>
+                  <TableCell>
+                    <StatusTag tone={statusPill[d.status]}>{d.status}</StatusTag>
                     {d.statusMessage ? <div className="muted small">{d.statusMessage}</div> : null}
-                  </td>
-                  <td className="muted small">
+                  </TableCell>
+                  <TableCell className="muted small">
                     {d.connectionName} · {d.region} · {d.instanceType}
-                  </td>
-                  <td className="muted">{d.lastHeartbeatAt ? <LocalTime iso={d.lastHeartbeatAt} /> : "never"}</td>
-                </tr>
+                  </TableCell>
+                  <TableCell className="muted">{d.lastHeartbeatAt ? <LocalTime iso={d.lastHeartbeatAt} /> : "never"}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
     </main>

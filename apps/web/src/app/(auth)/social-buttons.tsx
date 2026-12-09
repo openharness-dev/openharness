@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "@carbon/react";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import { Alert, NAVIGATING, useAction } from "@/components/form";
 import type { PublicAuthConfig } from "@/env";
@@ -14,10 +15,11 @@ export function SocialButtons({ config, next }: { config: PublicAuthConfig; next
     <>
       <Alert>{error}</Alert>
       {providers.map((p) => (
-        <button
+        <Button
           key={p.id}
           type="button"
-          className="btn secondary block"
+          kind="tertiary"
+          className="block"
           disabled={pending}
           onClick={() =>
             run(async () => {
@@ -33,7 +35,7 @@ export function SocialButtons({ config, next }: { config: PublicAuthConfig; next
           }
         >
           {pending ? "Redirecting…" : p.label}
-        </button>
+        </Button>
       ))}
     </>
   );

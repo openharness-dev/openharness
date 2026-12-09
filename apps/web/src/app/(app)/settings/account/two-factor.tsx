@@ -2,8 +2,9 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import QRCode from "qrcode";
+import { Button, CodeSnippet, Tag } from "@carbon/react";
 import { authClient, errorMessage } from "@/lib/auth-client";
-import { Alert, Field, copyText, useAction, useConfirm } from "@/components/form";
+import { Alert, Field, useAction, useConfirm } from "@/components/form";
 
 type Setup = { qr: string; secret: string; backupCodes: string[] };
 
@@ -27,7 +28,10 @@ export function TwoFactorSection({ enabled, hasPassword }: { enabled: boolean; h
     <section className="card section">
       {dialog}
       <h2>
-        Two-factor authentication <span className={`pill ${enabled ? "ok" : "muted"}`}>{enabled ? "On" : "Off"}</span>
+        Two-factor authentication{" "}
+        <Tag type={enabled ? "high-contrast" : "gray"} size="sm">
+          {enabled ? "On" : "Off"}
+        </Tag>
       </h2>
       <p>A code from an authenticator app (1Password, Google Authenticator, Authy) on every password sign-in.</p>
       <Alert>{error}</Alert>
@@ -52,9 +56,9 @@ export function TwoFactorSection({ enabled, hasPassword }: { enabled: boolean; h
           }}
         >
           <Field label="Confirm your password" name="password" type="password" required autoComplete="current-password" />
-          <button className="btn" disabled={pending}>
+          <Button type="submit" disabled={pending}>
             {pending ? "Setting up…" : "Set up two-factor"}
-          </button>
+          </Button>
         </form>
       ) : null}
 
@@ -76,16 +80,18 @@ export function TwoFactorSection({ enabled, hasPassword }: { enabled: boolean; h
           <p>1. Scan this with your authenticator app, or enter the key by hand.</p>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="qr" src={setup.qr} alt="QR code for your authenticator app" />
-          <code className="mono">{setup.secret}</code>
+          <CodeSnippet type="single" feedback="Copied">
+            {setup.secret}
+          </CodeSnippet>
           <p>2. Enter the 6-digit code it shows.</p>
           <div className="form-row">
             <Field label="Code" name="code" inputMode="numeric" autoComplete="one-time-code" required className="code" autoFocus />
-            <button className="btn" disabled={pending}>
+            <Button type="submit" disabled={pending}>
               {pending ? "Checking…" : "Turn on"}
-            </button>
-            <button type="button" className="btn secondary" onClick={() => setSetup(undefined)}>
+            </Button>
+            <Button type="button" kind="tertiary" onClick={() => setSetup(undefined)}>
               Cancel
-            </button>
+            </Button>
           </div>
         </form>
       ) : null}
@@ -122,12 +128,12 @@ export function TwoFactorSection({ enabled, hasPassword }: { enabled: boolean; h
           }}
         >
           <Field label="Confirm your password" name="password" type="password" required autoComplete="current-password" />
-          <button className="btn secondary" name="action" value="codes" disabled={pending}>
+          <Button type="submit" kind="tertiary" name="action" value="codes" disabled={pending}>
             New backup codes
-          </button>
-          <button className="btn danger" name="action" value="disable" disabled={pending}>
+          </Button>
+          <Button type="submit" kind="danger--tertiary" name="action" value="disable" disabled={pending}>
             Turn off
-          </button>
+          </Button>
         </form>
       ) : null}
     </section>
@@ -135,25 +141,18 @@ export function TwoFactorSection({ enabled, hasPassword }: { enabled: boolean; h
 }
 
 function BackupCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
-  const [copy, setCopy] = useState<"idle" | "ok" | "failed">("idle");
   return (
     <div className="form mb">
       <Alert kind="info">
         Save these backup codes somewhere safe. Each works once if you lose your device. They won&apos;t be shown again.
       </Alert>
-      <div className="codes">
-        {codes.map((c) => (
-          <span key={c}>{c}</span>
-        ))}
-      </div>
+      <CodeSnippet type="multi" feedback="Copied" maxCollapsedNumberOfRows={20}>
+        {codes.join("\n")}
+      </CodeSnippet>
       <div className="btn-row">
-        <button type="button" className="btn secondary small" onClick={async () => setCopy((await copyText(codes.join("\n"))) ? "ok" : "failed")}>
-          {copy === "ok" ? "Copied" : "Copy"}
-        </button>
-        {copy === "failed" ? <span className="row-status bad">Couldn&apos;t copy; select the codes and copy them by hand.</span> : null}
-        <button type="button" className="btn small" onClick={onDone}>
+        <Button type="button" size="sm" onClick={onDone}>
           I&apos;ve saved them
-        </button>
+        </Button>
       </div>
     </div>
   );

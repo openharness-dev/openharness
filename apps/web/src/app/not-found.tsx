@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LinkButton } from "@/components/carbon";
 import { Topbar } from "@/components/topbar";
 
 export default function NotFound() {
@@ -9,9 +9,9 @@ export default function NotFound() {
         <div className="card auth-card">
           <h1>Nothing here</h1>
           <p>This address doesn&apos;t lead anywhere. It may have moved, or the link was mistyped.</p>
-          <Link className="btn block" href="/dashboard">
+          <LinkButton className="block" href="/dashboard">
             Go to OpenHarness
-          </Link>
+          </LinkButton>
         </div>
       </main>
     </>
