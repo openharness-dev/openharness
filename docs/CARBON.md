@@ -13,7 +13,7 @@ custom CSS.
 - **Shell:** `src/app/(app)/sidebar.tsx` is Carbon's UI shell without a
   header: one full-height `SideNav` with the OpenHarness mark and name, the
   organization switcher (`SideNavMenu`), the sections, then the theme
-  switch, the account menu and `SideNavFooter` (collapse to a rail), and
+  switch, the account menu and a collapse switch (to a rail that never opens on hover), and
   `Content` beside it. Public pages use `PublicHeader` (`components/topbar.tsx`).
 - **CSS:** `src/app/globals.css` is nearly empty on purpose. Don't add
   styles for things Carbon has a component or token for. The few app-only
