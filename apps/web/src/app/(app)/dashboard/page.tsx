@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { count, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { member } from "@/db/schema";
@@ -11,22 +10,9 @@ import { ROLE_LABELS } from "@/lib/permissions";
 import { can, requireOrg } from "@/lib/session";
 import { LocalTime } from "@/components/local-time";
 import { Alert } from "@/components/form";
-import {
-  Column,
-  Grid,
-  LinkButton,
-  Page,
-  PageHeader,
-  Panel,
-  ProgressBar,
-  Stack,
-  StatusTag,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableRow,
-} from "@/components/carbon";
+import { LinkButton, Page, PageHeader, Panel, StatusTag, TableFrame, TextLink } from "@/components/page";
+import { Progress } from "@/components/ui/progress";
+import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { SetupChecklist } from "./setup-checklist";
 import { StatTile } from "./stat-tile";
 
@@ -87,7 +73,7 @@ export default async function Dashboard() {
           canConnect || canWrite ? (
             <>
               {canConnect ? (
-                <LinkButton kind="tertiary" href="/cloud-accounts">
+                <LinkButton variant="outline" href="/cloud-accounts">
                   Connect cloud account
                 </LinkButton>
               ) : null}
@@ -97,58 +83,44 @@ export default async function Dashboard() {
         }
       />
 
-      <section aria-label="At a glance">
-        <Grid narrow>
-          <Column lg={4} md={4} sm={4}>
-            <StatTile href="/harnesses" label="Harnesses" value={harnesses?.length} note={`${inProduction} in production`} />
-          </Column>
-          <Column lg={4} md={4} sm={4}>
-            <StatTile
-              href="/deployments"
-              label="Live deployments"
-              value={deployments ? live : undefined}
-              note={failing ? `${failing} failing` : `${deployments?.length ?? 0} in total`}
-              bad={failing > 0}
-            />
-          </Column>
-          <Column lg={4} md={4} sm={4}>
-            <StatTile
-              href="/cloud-accounts"
-              label="Cloud accounts"
-              value={connections?.length}
-              note={
-                connections && connections.length > verified
-                  ? `${connections.length - verified} not verified`
-                  : "AWS · Google Cloud · Azure"
-              }
-            />
-          </Column>
-          <Column lg={4} md={4} sm={4}>
-            <StatTile href="/settings/org" label="Members" value={members} note={canInvite ? "Invite your team" : org.name} />
-          </Column>
-        </Grid>
+      <section aria-label="At a glance" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatTile href="/harnesses" label="Harnesses" value={harnesses?.length} note={`${inProduction} in production`} />
+        <StatTile
+          href="/deployments"
+          label="Live deployments"
+          value={deployments ? live : undefined}
+          note={failing ? `${failing} failing` : `${deployments?.length ?? 0} in total`}
+          bad={failing > 0}
+        />
+        <StatTile
+          href="/cloud-accounts"
+          label="Cloud accounts"
+          value={connections?.length}
+          note={
+            connections && connections.length > verified
+              ? `${connections.length - verified} not verified`
+              : "AWS · Google Cloud · Azure"
+          }
+        />
+        <StatTile href="/settings/org" label="Members" value={members} note={canInvite ? "Invite your team" : org.name} />
       </section>
 
       {doneCount < steps.length ? (
         <Panel title="From spec to live endpoint">
-          <ProgressBar
-            label="From spec to live endpoint"
-            hideLabel
-            size="small"
-            value={doneCount}
-            max={steps.length}
-            helperText={`${doneCount}/${steps.length}`}
-          />
+          <div className="flex flex-col gap-2">
+            <Progress value={(doneCount / steps.length) * 100} aria-label="From spec to live endpoint" />
+            <p className="text-xs text-muted-foreground">{`${doneCount}/${steps.length}`}</p>
+          </div>
           <SetupChecklist steps={steps} />
         </Panel>
       ) : null}
 
-      <Grid narrow>
-        <Column lg={8} md={4} sm={4}>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="flex flex-col gap-6">
           <Panel
             title="Recent harnesses"
             actions={
-              <LinkButton kind="ghost" size="sm" href="/harnesses">
+              <LinkButton variant="ghost" size="sm" href="/harnesses">
                 All harnesses
               </LinkButton>
             }
@@ -156,9 +128,9 @@ export default async function Dashboard() {
             {!harnesses ? (
               <Alert>Couldn&apos;t load harnesses.</Alert>
             ) : harnesses.length === 0 ? (
-              <p className="cds--type-body-long-01">No harnesses yet. {canWrite ? "Your first agent starts here." : ""}</p>
+              <p>No harnesses yet. {canWrite ? "Your first agent starts here." : ""}</p>
             ) : (
-              <TableContainer>
+              <TableFrame>
                 <Table aria-label="Recent harnesses">
                   <TableBody>
                     {[...harnesses]
@@ -167,92 +139,37 @@ export default async function Dashboard() {
                       .map((h) => (
                         <TableRow key={h.id}>
                           <TableCell>
-                            <Link href={`/harnesses/${h.id}`} className="cds--link">
-                              {h.name}
-                            </Link>
-                            <div className="cds--type-label-01">
+                            <TextLink href={`/harnesses/${h.id}`}>{h.name}</TextLink>
+                            <div className="text-xs text-muted-foreground">
                               <LocalTime iso={h.updatedAt} />
                             </div>
                           </TableCell>
                           <TableCell>
-                            <Stack orientation="horizontal" gap={3}>
+                            <div className="flex flex-wrap items-center gap-2">
                               {h.latestVersion ? (
-                                <span className="cds--type-code-01">v{h.latestVersion}</span>
+                                <span className="font-mono text-xs">v{h.latestVersion}</span>
                               ) : (
-                                <span className="cds--type-label-01">draft</span>
+                                <span className="text-xs text-muted-foreground">draft</span>
                               )}
                               {ENVIRONMENTS.filter((e) => h.environments[e]).map((e) => (
                                 <StatusTag key={e} tone="muted">
                                   {e}
                                 </StatusTag>
                               ))}
-                            </Stack>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            )}
-          </Panel>
-        </Column>
-
-        <Column lg={8} md={4} sm={4}>
-          <Panel
-            title="Deployments"
-            actions={
-              <LinkButton kind="ghost" size="sm" href="/deployments">
-                All deployments
-              </LinkButton>
-            }
-          >
-            {!deployments ? (
-              <Alert>Couldn&apos;t load deployments.</Alert>
-            ) : deployments.length === 0 ? (
-              <p className="cds--type-body-long-01">
-                Nothing deployed yet.{" "}
-                {verified ? (
-                  "Deploy from a harness page."
-                ) : (
-                  <Link href="/cloud-accounts" className="cds--link">
-                    Connect a cloud account first.
-                  </Link>
-                )}
-              </p>
-            ) : (
-              <TableContainer>
-                <Table aria-label="Deployments">
-                  <TableBody>
-                    {[...deployments]
-                      .sort(byNewest((d) => d.lastHeartbeatAt))
-                      .slice(0, 5)
-                      .map((d) => (
-                        <TableRow key={d.id}>
-                          <TableCell>
-                            <Link href={`/deployments/${d.id}`} className="cds--link">
-                              {d.harnessName}
-                            </Link>
-                            <div className="cds--type-label-01">
-                              {d.environment} v{d.version} · {d.connectionName} · {d.region}
                             </div>
                           </TableCell>
-                          <TableCell>
-                            <StatusTag tone={statusPill[d.status]}>{d.status}</StatusTag>
-                          </TableCell>
                         </TableRow>
                       ))}
                   </TableBody>
                 </Table>
-              </TableContainer>
+              </TableFrame>
             )}
           </Panel>
-        </Column>
 
-        <Column lg={8} md={4} sm={4}>
           <Panel
             title="Cloud accounts"
             actions={
-              <LinkButton kind="ghost" size="sm" href="/cloud-accounts">
+              <LinkButton variant="ghost" size="sm" href="/cloud-accounts">
                 Manage
               </LinkButton>
             }
@@ -260,19 +177,19 @@ export default async function Dashboard() {
             {!connections ? (
               <Alert>Couldn&apos;t load cloud accounts.</Alert>
             ) : connections.length === 0 ? (
-              <p className="cds--type-body-long-01">
+              <p>
                 No cloud accounts yet.{" "}
                 {canConnect ? "Connect an AWS account; no keys are shared." : "Ask an owner or admin to connect one."}
               </p>
             ) : (
-              <TableContainer>
+              <TableFrame>
                 <Table aria-label="Cloud accounts">
                   <TableBody>
                     {connections.slice(0, 5).map((c) => (
                       <TableRow key={c.id}>
                         <TableCell>
                           <strong>{c.name}</strong>
-                          <div className="cds--type-code-01">
+                          <div className="font-mono text-xs text-muted-foreground">
                             AWS {c.accountId} · {c.defaultRegion}
                           </div>
                         </TableCell>
@@ -283,17 +200,58 @@ export default async function Dashboard() {
                     ))}
                   </TableBody>
                 </Table>
-              </TableContainer>
+              </TableFrame>
             )}
           </Panel>
-        </Column>
+        </div>
 
-        {canAudit ? (
-          <Column lg={8} md={4} sm={4}>
+        <div className="flex flex-col gap-6">
+          <Panel
+            title="Deployments"
+            actions={
+              <LinkButton variant="ghost" size="sm" href="/deployments">
+                All deployments
+              </LinkButton>
+            }
+          >
+            {!deployments ? (
+              <Alert>Couldn&apos;t load deployments.</Alert>
+            ) : deployments.length === 0 ? (
+              <p>
+                Nothing deployed yet.{" "}
+                {verified ? "Deploy from a harness page." : <TextLink href="/cloud-accounts">Connect a cloud account first.</TextLink>}
+              </p>
+            ) : (
+              <TableFrame>
+                <Table aria-label="Deployments">
+                  <TableBody>
+                    {[...deployments]
+                      .sort(byNewest((d) => d.lastHeartbeatAt))
+                      .slice(0, 5)
+                      .map((d) => (
+                        <TableRow key={d.id}>
+                          <TableCell>
+                            <TextLink href={`/deployments/${d.id}`}>{d.harnessName}</TextLink>
+                            <div className="text-xs text-muted-foreground">
+                              {d.environment} v{d.version} · {d.connectionName} · {d.region}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <StatusTag tone={statusPill[d.status]}>{d.status}</StatusTag>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                  </TableBody>
+                </Table>
+              </TableFrame>
+            )}
+          </Panel>
+
+          {canAudit ? (
             <Panel
               title="Recent activity"
               actions={
-                <LinkButton kind="ghost" size="sm" href="/settings/org/audit">
+                <LinkButton variant="ghost" size="sm" href="/settings/org/audit">
                   Audit log
                 </LinkButton>
               }
@@ -301,16 +259,16 @@ export default async function Dashboard() {
               {!events ? (
                 <Alert>Couldn&apos;t load activity.</Alert>
               ) : events.length === 0 ? (
-                <p className="cds--type-body-long-01">Nothing yet.</p>
+                <p>Nothing yet.</p>
               ) : (
-                <TableContainer>
+                <TableFrame>
                   <Table aria-label="Recent activity">
                     <TableBody>
                       {events.map((e) => (
                         <TableRow key={e.id}>
                           <TableCell>
                             {describeAudit(e)}
-                            <div className="cds--type-label-01">
+                            <div className="text-xs text-muted-foreground">
                               {e.actorName ?? "Deleted user"} · <LocalTime iso={new Date(e.at).toISOString()} />
                             </div>
                           </TableCell>
@@ -318,12 +276,12 @@ export default async function Dashboard() {
                       ))}
                     </TableBody>
                   </Table>
-                </TableContainer>
+                </TableFrame>
               )}
             </Panel>
-          </Column>
-        ) : null}
-      </Grid>
+          ) : null}
+        </div>
+      </div>
     </Page>
   );
 }

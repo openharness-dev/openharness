@@ -4,7 +4,6 @@ import { db } from "@/db";
 import { invitation, member, user } from "@/db/schema";
 import { assignableRoles, isRole } from "@/lib/permissions";
 import { can, requireOrg } from "@/lib/session";
-import { Stack } from "@/components/carbon";
 import { GeneralSection, LeaveSection, NewOrgSection } from "./general";
 import { InviteSection, MembersSection } from "./members";
 
@@ -27,7 +26,7 @@ export default async function OrgPage() {
   ]);
 
   return (
-    <Stack gap={7}>
+    <div className="flex flex-col gap-6">
       <MembersSection
         orgId={org.id}
         meId={me.id}
@@ -46,6 +45,6 @@ export default async function OrgPage() {
       {can(role, { organization: ["update"] }) ? <GeneralSection orgId={org.id} name={org.name} /> : null}
       <NewOrgSection />
       <LeaveSection orgId={org.id} orgName={org.name} />
-    </Stack>
+    </div>
   );
 }

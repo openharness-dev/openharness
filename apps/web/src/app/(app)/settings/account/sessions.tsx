@@ -1,7 +1,9 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { Button, Table, TableBody, TableCell, TableContainer, TableRow, Tag } from "@carbon/react";
-import { Panel } from "@/components/carbon";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
+import { Panel, TableFrame } from "@/components/page";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import { Alert, useAction, useConfirm } from "@/components/form";
 import { LocalTime } from "@/components/local-time";
@@ -24,30 +26,26 @@ export function SessionsSection({ sessions, currentToken }: { sessions: Session[
       {dialog}
       <Alert>{error}</Alert>
       <Alert kind="ok">{done}</Alert>
-      <TableContainer>
+      <TableFrame>
         <Table>
           <TableBody>
             {sessions.map((s) => (
               <TableRow key={s.token}>
                 <TableCell>
                   {device(s.userAgent)}{" "}
-                  {s.token === currentToken ? (
-                    <Tag type="high-contrast" size="sm">
-                      This device
-                    </Tag>
-                  ) : null}
+                  {s.token === currentToken ? <Badge>This device</Badge> : null}
                 </TableCell>
                 <TableCell>
-                  <span className="cds--type-code-01">{s.ipAddress}</span>
+                  <span className="font-mono text-xs">{s.ipAddress}</span>
                 </TableCell>
                 <TableCell>
                   Since <LocalTime iso={s.createdAt} />
                 </TableCell>
-                <TableCell>
+                <TableCell className="text-right">
                   {s.token !== currentToken ? (
                     <Button
                       type="button"
-                      kind="tertiary"
+                      variant="outline"
                       size="sm"
                       disabled={pending}
                       onClick={() =>
@@ -66,12 +64,12 @@ export function SessionsSection({ sessions, currentToken }: { sessions: Session[
             ))}
           </TableBody>
         </Table>
-      </TableContainer>
+      </TableFrame>
       {others.length ? (
         <div>
           <Button
             type="button"
-            kind="danger--tertiary"
+            variant="outline"
             disabled={pending}
             onClick={async () => {
               const ok = await confirm({

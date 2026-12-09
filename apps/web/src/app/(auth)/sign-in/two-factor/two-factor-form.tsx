@@ -1,8 +1,9 @@
 "use client";
-import NextLink from "next/link";
 import { useState } from "react";
-import { Button, Checkbox, Link, Stack } from "@carbon/react";
-import { FullWidth } from "../../full-width";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { TextLink } from "@/components/page";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import { Alert, Field, NAVIGATING, useAction } from "@/components/form";
 
@@ -27,7 +28,7 @@ export function TwoFactorForm() {
           });
         }}
       >
-        <Stack gap={6}>
+        <div className="flex flex-col gap-6">
           <Alert>{error}</Alert>
           {backup ? (
             <Field key="backup" label="Backup code" name="code" autoComplete="one-time-code" required />
@@ -43,26 +44,23 @@ export function TwoFactorForm() {
               autoFocus
             />
           )}
-          <Checkbox id="trust" name="trust" labelText="Trust this device for 30 days" />
-          <FullWidth>
-            <Button type="submit" disabled={pending}>
-              {pending ? "Checking…" : "Verify"}
-            </Button>
-          </FullWidth>
-        </Stack>
-      </form>
-      <Stack gap={3}>
-        <div>
-          <Button type="button" kind="ghost" size="sm" onClick={() => setBackup(!backup)}>
-            {backup ? "Use your authenticator app" : "Lost your device? Use a backup code"}
+          <div className="flex items-center gap-2">
+            <Checkbox id="trust" name="trust" />
+            <Label htmlFor="trust">Trust this device for 30 days</Label>
+          </div>
+          <Button type="submit" className="w-full" disabled={pending}>
+            {pending ? "Checking…" : "Verify"}
           </Button>
         </div>
-        <p className="cds--type-body-long-01">
-          <Link as={NextLink} href="/sign-in" inline>
-            Back to sign in
-          </Link>
+      </form>
+      <div className="flex flex-col items-start gap-2">
+        <Button type="button" variant="ghost" size="sm" onClick={() => setBackup(!backup)}>
+          {backup ? "Use your authenticator app" : "Lost your device? Use a backup code"}
+        </Button>
+        <p>
+          <TextLink href="/sign-in">Back to sign in</TextLink>
         </p>
-      </Stack>
+      </div>
     </>
   );
 }

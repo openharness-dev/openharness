@@ -1,25 +1,10 @@
 "use client";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import {
-  Button,
-  Column,
-  Grid,
-  ListItem,
-  Select,
-  SelectItem,
-  Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableHeader,
-  TableRow,
-  UnorderedList,
-} from "@carbon/react";
-import { Panel } from "@/components/carbon";
+import { Button } from "@/components/ui/button";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { LinkButton, Panel, TableFrame } from "@/components/page";
 import { Alert, Field, useAction, useConfirm } from "@/components/form";
 import { LocalTime } from "@/components/local-time";
 import { ENVIRONMENTS, type EnvName } from "@/lib/harness-types";
@@ -49,14 +34,14 @@ export function SaveVersionForm({ id }: { id: string }) {
         }, "Version saved.");
       }}
     >
-      <Stack gap={5}>
+      <div className="flex flex-col gap-4">
         <Alert>{error}</Alert>
         {problems?.length ? (
-          <UnorderedList ref={problemsRef} tabIndex={-1}>
+          <ul ref={problemsRef} tabIndex={-1} className="list-disc space-y-1 pl-5">
             {problems.slice(0, 12).map((p) => (
-              <ListItem key={p}>{p}</ListItem>
+              <li key={p}>{p}</li>
             ))}
-          </UnorderedList>
+          </ul>
         ) : null}
         <Alert kind="ok">{done}</Alert>
         <Field label="Version message" name="message" maxLength={500} placeholder="What changed?" />
@@ -65,7 +50,7 @@ export function SaveVersionForm({ id }: { id: string }) {
             {pending ? "Saving…" : "Save as a version"}
           </Button>
         </div>
-      </Stack>
+      </div>
     </form>
   );
 }
@@ -75,19 +60,19 @@ export function VersionActions({ id, version, previous, canWrite }: { id: string
   const { pending, error, done, run } = useAction();
   const { confirm, dialog } = useConfirm();
   return (
-    <Stack orientation="horizontal" gap={3}>
+    <div className="flex flex-wrap items-center gap-2">
       {dialog}
       {previous ? (
-        <Button as={Link} kind="tertiary" size="sm" href={`/harnesses/${id}/compare?from=${previous}&to=${version}`}>
+        <LinkButton variant="outline" size="sm" href={`/harnesses/${id}/compare?from=${previous}&to=${version}`}>
           Diff
-        </Button>
+        </LinkButton>
       ) : null}
-      <Button kind="tertiary" size="sm" href={`/api/app/harnesses/${id}/versions/${version}/spec`}>
-        Spec
+      <Button asChild variant="outline" size="sm">
+        <a href={`/api/app/harnesses/${id}/versions/${version}/spec`}>Spec</a>
       </Button>
       {canWrite ? (
         <Button
-          kind="tertiary"
+          variant="outline"
           size="sm"
           disabled={pending}
           onClick={async () => {
@@ -108,15 +93,15 @@ export function VersionActions({ id, version, previous, canWrite }: { id: string
         </Button>
       ) : null}
       {error ? (
-        <span className="cds--type-helper-text-01" role="alert">
+        <span className="text-xs font-medium text-foreground" role="alert">
           {error}
         </span>
       ) : done ? (
-        <span className="cds--type-helper-text-01" role="status">
+        <span className="text-xs text-muted-foreground" role="status">
           {done}
         </span>
       ) : null}
-    </Stack>
+    </div>
   );
 }
 
@@ -142,16 +127,16 @@ export function EnvironmentsPanel({
     <Panel title="Environments" description="Each environment points at one version; deploying an environment runs its version.">
       <Alert>{error}</Alert>
       <Alert kind="ok">{done}</Alert>
-      <TableContainer>
-        <Table aria-label="Environments" size="md">
-          <TableHead>
+      <TableFrame>
+        <Table aria-label="Environments">
+          <TableHeader>
             <TableRow>
-              <TableHeader>Environment</TableHeader>
-              <TableHeader>Version</TableHeader>
-              <TableHeader>Updated</TableHeader>
-              <TableHeader>Point at</TableHeader>
+              <TableHead>Environment</TableHead>
+              <TableHead>Version</TableHead>
+              <TableHead>Updated</TableHead>
+              <TableHead>Point at</TableHead>
             </TableRow>
-          </TableHead>
+          </TableHeader>
           <TableBody>
             {ENVIRONMENTS.map((env) => {
               const e = byName[env];
@@ -159,10 +144,10 @@ export function EnvironmentsPanel({
               return (
                 <TableRow key={env}>
                   <TableCell>
-                    <strong>{env}</strong>
+                    <strong className="font-semibold">{env}</strong>
                   </TableCell>
                   <TableCell>
-                    {e ? <span className="cds--type-code-01">v{e.version}</span> : <span className="cds--type-label-01">not set</span>}
+                    {e ? <span className="font-mono text-xs">v{e.version}</span> : <span className="text-xs text-muted-foreground">not set</span>}
                   </TableCell>
                   <TableCell>
                     {e ? (
@@ -185,26 +170,27 @@ export function EnvironmentsPanel({
                           }, `${env} now points at v${version}.`);
                         }}
                       >
-                        <Stack orientation="horizontal" gap={3}>
-                          <Select
+                        <div className="flex flex-wrap items-center gap-2">
+                          <NativeSelect
                             id={`${id}-env-${env}`}
                             name="version"
                             size="sm"
-                            hideLabel
-                            labelText={`Version for ${env}`}
+                            aria-label={`Version for ${env}`}
                             defaultValue={e?.version ?? versions[0]}
                           >
                             {versions.map((n) => (
-                              <SelectItem key={n} value={n} text={`v${n}`} />
+                              <NativeSelectOption key={n} value={n}>
+                                {`v${n}`}
+                              </NativeSelectOption>
                             ))}
-                          </Select>
-                          <Button type="submit" kind="tertiary" size="sm" disabled={pending}>
+                          </NativeSelect>
+                          <Button type="submit" variant="outline" size="sm" disabled={pending}>
                             {pending ? "Promoting…" : "Promote"}
                           </Button>
-                        </Stack>
+                        </div>
                       </form>
                     ) : env === "production" && canWrite && !canProd ? (
-                      <span className="cds--type-helper-text-01">Owners and admins promote to production</span>
+                      <span className="text-xs text-muted-foreground">Owners and admins promote to production</span>
                     ) : null}
                   </TableCell>
                 </TableRow>
@@ -212,7 +198,7 @@ export function EnvironmentsPanel({
             })}
           </TableBody>
         </Table>
-      </TableContainer>
+      </TableFrame>
     </Panel>
   );
 }
@@ -233,23 +219,19 @@ export function DetailsForm({ id, name, description }: { id: string; name: strin
           }, "Saved.");
         }}
       >
-        <Stack gap={5}>
+        <div className="flex flex-col gap-4">
           <Alert>{error}</Alert>
           <Alert kind="ok">{done}</Alert>
-          <Grid narrow>
-            <Column lg={6} md={4} sm={4}>
-              <Field label="Name" name="name" defaultValue={name} required maxLength={64} />
-            </Column>
-            <Column lg={10} md={4} sm={4}>
-              <Field label="Description" name="description" defaultValue={description} maxLength={280} />
-            </Column>
-          </Grid>
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-[3fr_5fr]">
+            <Field label="Name" name="name" defaultValue={name} required maxLength={64} />
+            <Field label="Description" name="description" defaultValue={description} maxLength={280} />
+          </div>
           <div>
-            <Button type="submit" kind="tertiary" disabled={pending}>
+            <Button type="submit" variant="outline" disabled={pending}>
               {pending ? "Saving…" : "Save"}
             </Button>
           </div>
-        </Stack>
+        </div>
       </form>
     </Panel>
   );
@@ -268,7 +250,7 @@ export function DangerZone({ id, name }: { id: string; name: string }) {
       <Alert>{error}</Alert>
       <div>
         <Button
-          kind="danger--tertiary"
+          variant="outline"
           disabled={pending}
           onClick={async () => {
             const ok = await confirm({

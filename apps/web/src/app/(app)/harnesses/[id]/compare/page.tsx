@@ -6,20 +6,12 @@ import { api } from "@/lib/api";
 import { diffLines, stableJson } from "@/lib/diff";
 import { SECTIONS, type HarnessDetail, type Version } from "@/lib/harness-types";
 import { requireOrg } from "@/lib/session";
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  Button,
-  CodeSnippet,
-  Column,
-  Grid,
-  Page,
-  PageHeader,
-  Panel,
-  Select,
-  SelectItem,
-  Stack,
-} from "@/components/carbon";
+import { CodeBlock } from "@/components/code-block";
+import { Page, PageHeader, Panel } from "@/components/page";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 
 export const metadata: Metadata = { title: "Compare versions" };
 
@@ -78,43 +70,56 @@ export default async function ComparePage({
       <PageHeader
         breadcrumb={
           <Breadcrumb>
-            <BreadcrumbItem>
-              <Link href="/harnesses">Harnesses</Link>
-            </BreadcrumbItem>
-            <BreadcrumbItem>
-              <Link href={`/harnesses/${id}`}>{h.name}</Link>
-            </BreadcrumbItem>
+            <BreadcrumbList>
+              <BreadcrumbItem>
+                <BreadcrumbLink asChild>
+                  <Link href="/harnesses">Harnesses</Link>
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
+                <BreadcrumbLink asChild>
+                  <Link href={`/harnesses/${id}`}>{h.name}</Link>
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+            </BreadcrumbList>
           </Breadcrumb>
         }
         title={`${label(from)} → ${label(to)}`}
       />
       <Form action={`/harnesses/${id}/compare`}>
-        <Stack gap={5}>
-          <Grid narrow>
-            <Column lg={4} md={4} sm={4}>
-              <Select id="compare-from" labelText="From" name="from" defaultValue={String(from)}>
+        <div className="flex flex-col gap-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="compare-from">From</Label>
+              <NativeSelect id="compare-from" name="from" className="w-full" defaultValue={String(from)}>
                 {options.map((o) => (
-                  <SelectItem key={String(o)} value={String(o)} text={label(o)} />
+                  <NativeSelectOption key={String(o)} value={String(o)}>
+                    {label(o)}
+                  </NativeSelectOption>
                 ))}
-              </Select>
-            </Column>
-            <Column lg={4} md={4} sm={4}>
-              <Select id="compare-to" labelText="To" name="to" defaultValue={String(to)}>
+              </NativeSelect>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="compare-to">To</Label>
+              <NativeSelect id="compare-to" name="to" className="w-full" defaultValue={String(to)}>
                 {options.map((o) => (
-                  <SelectItem key={String(o)} value={String(o)} text={label(o)} />
+                  <NativeSelectOption key={String(o)} value={String(o)}>
+                    {label(o)}
+                  </NativeSelectOption>
                 ))}
-              </Select>
-            </Column>
-          </Grid>
+              </NativeSelect>
+            </div>
+          </div>
           <div>
-            <Button type="submit" kind="tertiary">
+            <Button type="submit" variant="outline">
               Compare
             </Button>
           </div>
-        </Stack>
+        </div>
       </Form>
 
-      <p className="cds--type-body-long-02">
+      <p className="text-base">
         {changed.length === 0
           ? "No differences."
           : `${changed.length} of ${sections.length} sections changed: ${changed.map((s) => s.label).join(", ")}.`}
@@ -122,9 +127,9 @@ export default async function ComparePage({
 
       {changed.map((s) => (
         <Panel key={s.key} title={s.label}>
-          <CodeSnippet type="multi" feedback="Copied" maxCollapsedNumberOfRows={40}>
+          <CodeBlock className="max-h-[40rem] overflow-y-auto">
             {s.lines.map((l) => `${l.kind === "add" ? "+ " : l.kind === "del" ? "- " : "  "}${l.text}`).join("\n")}
-          </CodeSnippet>
+          </CodeBlock>
         </Panel>
       ))}
     </Page>

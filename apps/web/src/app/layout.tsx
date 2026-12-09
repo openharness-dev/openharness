@@ -3,14 +3,12 @@ import { cookies, headers } from "next/headers";
 import Script from "next/script";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import { env } from "@/env";
-import "@/styles/carbon.scss";
 import "./globals.css";
 
-// IBM Plex, Carbon's typefaces, downloaded at build time and served from our
-// own domain. next/font declares them under their real names, which is what
-// Carbon's styles ask for.
-const plexSans = IBM_Plex_Sans({ subsets: ["latin"], weight: ["300", "400", "600"], display: "swap" });
-const plexMono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "600"], display: "swap", variable: "--font-plex-mono" });
+// IBM Plex (the same type as openharness.tech), downloaded at build time and
+// served from our own domain; Tailwind's font-sans and font-mono use them.
+const plexSans = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], display: "swap", variable: "--font-plex-sans" });
+const plexMono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500", "600"], display: "swap", variable: "--font-plex-mono" });
 
 const title = "OpenHarness: build your own AI agent";
 const description =
@@ -62,7 +60,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const saved = (await cookies()).get("oh-theme")?.value;
   const theme = saved === "light" || saved === "dark" ? saved : undefined;
   return (
-    <html lang="en" data-theme={theme} className={`${plexSans.className} ${plexMono.variable}`}>
+    <html lang="en" data-theme={theme} className={`${plexSans.variable} ${plexMono.variable}`}>
       <body>
         {children}
         {gaId && (

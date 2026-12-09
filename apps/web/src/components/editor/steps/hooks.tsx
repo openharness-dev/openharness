@@ -1,6 +1,5 @@
 "use client";
 import type { HookSpec } from "@/lib/spec.generated";
-import { StructuredListBody, StructuredListCell, StructuredListRow, StructuredListWrapper } from "@carbon/react";
 import { CodeBlock, Field, ListEditor, Section, Wide, useEditor } from "../fields";
 
 export const HOOK_EVENT_INFO: Record<string, string> = {
@@ -32,18 +31,16 @@ export function HooksStep() {
           <CodeBlock text={RESPONSE} lang="response" />
         </Wide>
         <Wide>
-          <StructuredListWrapper isCondensed aria-label="Hook events">
-            <StructuredListBody>
-              {events.map((e) => (
-                <StructuredListRow key={e}>
-                  <StructuredListCell noWrap>
-                    <code>{e}</code>
-                  </StructuredListCell>
-                  <StructuredListCell>{HOOK_EVENT_INFO[e] ?? ""}</StructuredListCell>
-                </StructuredListRow>
-              ))}
-            </StructuredListBody>
-          </StructuredListWrapper>
+          <dl aria-label="Hook events" className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 border-t pt-4 text-sm">
+            {events.map((e) => (
+              <div key={e} className="contents">
+                <dt className="whitespace-nowrap">
+                  <code className="font-mono text-xs">{e}</code>
+                </dt>
+                <dd className="text-muted-foreground">{HOOK_EVENT_INFO[e] ?? ""}</dd>
+              </div>
+            ))}
+          </dl>
         </Wide>
       </Section>
       <Section title="Hooks">

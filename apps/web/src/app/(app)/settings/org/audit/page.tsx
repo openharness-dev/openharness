@@ -2,18 +2,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { api } from "@/lib/api";
 import { can, requireOrg } from "@/lib/session";
-import {
-  LinkButton,
-  Panel,
-  Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/carbon";
+import { LinkButton, Panel, TableFrame } from "@/components/page";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { LocalTime } from "@/components/local-time";
 import { Alert } from "@/components/form";
 import { AUDIT_ACTIONS as ACTIONS, type AuditEvent } from "@/lib/audit-labels";
@@ -39,55 +29,57 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   }
   const { events, next } = res.data;
   return (
-    <Stack gap={5}>
+    <div className="flex flex-col gap-4">
       {events.length === 0 ? (
         <Panel title="Audit log" description={DESCRIPTION}>
-          <p className="cds--type-body-long-01">Nothing yet.</p>
+          <p>Nothing yet.</p>
         </Panel>
       ) : (
-        <TableContainer title="Audit log" description={DESCRIPTION}>
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableHeader scope="col">When</TableHeader>
-                <TableHeader scope="col">Who</TableHeader>
-                <TableHeader scope="col">What</TableHeader>
-                <TableHeader scope="col">IP</TableHeader>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {events.map((e) => (
-                <TableRow key={e.id}>
-                  <TableCell>
-                    <LocalTime iso={new Date(e.at).toISOString()} />
-                  </TableCell>
-                  <TableCell>{e.actorName ?? "Deleted user"}</TableCell>
-                  <TableCell>
-                    {ACTIONS[e.action] ?? e.action} {e.summary ?? ""}
-                  </TableCell>
-                  <TableCell>
-                    <span className="cds--type-code-01">{e.ip ?? ""}</span>
-                  </TableCell>
+        <Panel title="Audit log" description={DESCRIPTION}>
+          <TableFrame>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope="col">When</TableHead>
+                  <TableHead scope="col">Who</TableHead>
+                  <TableHead scope="col">What</TableHead>
+                  <TableHead scope="col">IP</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+              </TableHeader>
+              <TableBody>
+                {events.map((e) => (
+                  <TableRow key={e.id}>
+                    <TableCell>
+                      <LocalTime iso={new Date(e.at).toISOString()} />
+                    </TableCell>
+                    <TableCell>{e.actorName ?? "Deleted user"}</TableCell>
+                    <TableCell className="whitespace-normal">
+                      {ACTIONS[e.action] ?? e.action} {e.summary ?? ""}
+                    </TableCell>
+                    <TableCell>
+                      <span className="font-mono text-xs">{e.ip ?? ""}</span>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableFrame>
+        </Panel>
       )}
       {next || before ? (
-        <Stack orientation="horizontal" gap={3}>
+        <div className="flex flex-wrap items-center gap-2">
           {before ? (
-            <LinkButton kind="tertiary" href="/settings/org/audit">
+            <LinkButton variant="outline" href="/settings/org/audit">
               Newest
             </LinkButton>
           ) : null}
           {next ? (
-            <LinkButton kind="tertiary" href={`/settings/org/audit?before=${next}`}>
+            <LinkButton variant="outline" href={`/settings/org/audit?before=${next}`}>
               Older
             </LinkButton>
           ) : null}
-        </Stack>
+        </div>
       ) : null}
-    </Stack>
+    </div>
   );
 }

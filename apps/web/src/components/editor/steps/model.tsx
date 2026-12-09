@@ -1,5 +1,6 @@
 "use client";
-import { Button, Stack } from "@carbon/react";
+import { TrashIcon } from "@phosphor-icons/react/ssr";
+import { Button } from "@/components/ui/button";
 import type { ModelRef } from "@/lib/spec.generated";
 import { Callout, Field, ListEditor, Section, Wide, useEditor } from "../fields";
 import { getPath } from "../spec-path";
@@ -17,13 +18,14 @@ function QuickFill({ path }: { path: string }) {
   if (readOnly) return null;
   return (
     <Wide>
-      <Stack gap={3} role="group" aria-label="Quick-fill provider">
-        <span className="cds--label">Quick fill</span>
-        <div>
+      <div role="group" aria-label="Quick-fill provider" className="flex flex-col gap-2">
+        <span className="text-xs leading-none">Quick fill</span>
+        <div className="flex flex-wrap gap-1">
           {PROVIDER_PRESETS.map((p) => (
             <Button
               key={p.id}
-              kind="ghost"
+              type="button"
+              variant="outline"
               size="sm"
               onClick={() =>
                 update((d) => {
@@ -35,7 +37,7 @@ function QuickFill({ path }: { path: string }) {
             </Button>
           ))}
         </div>
-      </Stack>
+      </div>
     </Wide>
   );
 }
@@ -80,19 +82,18 @@ function ModelRefFields({ path }: { path: string }) {
       {inlineKey ? (
         <Wide>
           <Callout kind="danger">
-            <Stack gap={3}>
-              <p>
-                <strong>This spec contains an inline API key.</strong> Saved harnesses are shared with your organization, so keys
-                belong in the binary&apos;s environment instead.
-              </p>
-              {readOnly ? null : (
-                <div>
-                  <Button kind="ghost" size="sm" onClick={() => update((d) => void delete (getPath(d, path) as ModelRef).apiKey)}>
-                    Remove it
-                  </Button>
-                </div>
-              )}
-            </Stack>
+            <p>
+              <strong>This spec contains an inline API key.</strong> Saved harnesses are shared with your organization, so keys
+              belong in the binary&apos;s environment instead.
+            </p>
+            {readOnly ? null : (
+              <div>
+                <Button type="button" variant="outline" size="sm" onClick={() => update((d) => void delete (getPath(d, path) as ModelRef).apiKey)}>
+                  <TrashIcon data-icon="inline-start" />
+                  Remove it
+                </Button>
+              </div>
+            )}
           </Callout>
         </Wide>
       ) : null}

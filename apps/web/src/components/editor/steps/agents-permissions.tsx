@@ -1,22 +1,15 @@
 "use client";
 // Sub-agents, Permissions & sandbox, Guardrails.
 import { useState } from "react";
-import {
-  Button,
-  Select,
-  SelectItem,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableHeader,
-  TableRow,
-  Tag,
-  TextInput,
-} from "@carbon/react";
+import { PlusIcon, TrashIcon } from "@phosphor-icons/react/ssr";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableFrame } from "@/components/page";
 import type { GuardRule, SubagentSpec } from "@/lib/spec.generated";
-import { Callout, CheckGroup, Field, Half, ListEditor, RadioCards, Section, Wide, nameCheck, useEditor } from "../fields";
+import { Callout, CheckGroup, Field, ListEditor, RadioCards, Section, Wide, nameCheck, useEditor } from "../fields";
 
 export function SubagentsStep() {
   const { spec, catalog } = useEditor();
@@ -100,52 +93,50 @@ export function PermissionsStep() {
       </Section>
       <Section title="Per-tool policy" desc="webhook = ask your approval endpoint before each call. MCP tools can be matched as mcp:<server> or by their tool name.">
         <Wide>
-          <TableContainer>
-            <Table size="sm">
-              <TableHead>
+          <TableFrame>
+            <Table>
+              <TableHeader>
                 <TableRow>
-                  <TableHeader scope="col">Tool</TableHeader>
-                  <TableHeader scope="col">Kind</TableHeader>
-                  <TableHeader scope="col">Policy</TableHeader>
-                  <TableHeader scope="col">
-                    <span className="cds--visually-hidden">Actions</span>
-                  </TableHeader>
+                  <TableHead scope="col">Tool</TableHead>
+                  <TableHead scope="col">Kind</TableHead>
+                  <TableHead scope="col">Policy</TableHead>
+                  <TableHead scope="col">
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
                 </TableRow>
-              </TableHead>
+              </TableHeader>
               <TableBody>
                 {rows.map((r) => (
                   <TableRow key={r.name}>
                     <TableCell>
-                      <code>{r.name}</code>
+                      <code className="font-mono text-xs">{r.name}</code>
                       {!r.active ? (
                         <>
                           {" "}
-                          <Tag as="span" size="sm" type="gray">
-                            not enabled
-                          </Tag>
+                          <Badge variant="secondary">not enabled</Badge>
                         </>
                       ) : null}
                     </TableCell>
-                    <TableCell>{r.kind}</TableCell>
+                    <TableCell className="text-muted-foreground">{r.kind}</TableCell>
                     <TableCell>
-                      <Select
+                      <NativeSelect
                         id={`policy-${r.name}`}
                         size="sm"
-                        hideLabel
-                        labelText={`Policy for ${r.name}`}
+                        aria-label={`Policy for ${r.name}`}
                         disabled={readOnly}
                         value={pol[r.name] ?? ""}
                         onChange={(e) => setPolicy(r.name, e.target.value)}
                       >
-                        <SelectItem value="" text={`default (${pm.defaultPolicy})`} />
-                        <SelectItem value="allow" text="allow" />
-                        <SelectItem value="deny" text="deny" />
-                        <SelectItem value="webhook" text="webhook" />
-                      </Select>
+                        <NativeSelectOption value="">{`default (${pm.defaultPolicy})`}</NativeSelectOption>
+                        <NativeSelectOption value="allow">allow</NativeSelectOption>
+                        <NativeSelectOption value="deny">deny</NativeSelectOption>
+                        <NativeSelectOption value="webhook">webhook</NativeSelectOption>
+                      </NativeSelect>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="text-right">
                       {r.custom && !readOnly ? (
-                        <Button kind="danger--tertiary" size="sm" onClick={() => setPolicy(r.name, "")}>
+                        <Button type="button" variant="outline" size="sm" onClick={() => setPolicy(r.name, "")}>
+                          <TrashIcon data-icon="inline-start" />
                           Remove
                         </Button>
                       ) : null}
@@ -154,16 +145,16 @@ export function PermissionsStep() {
                 ))}
               </TableBody>
             </Table>
-          </TableContainer>
+          </TableFrame>
         </Wide>
         {readOnly ? null : (
-          <>
-            <Half>
-              <TextInput
+          <Wide>
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
                 id="custom-policy-tool"
-                size="sm"
-                hideLabel
-                labelText="Tool name for a custom policy"
+                className="max-w-sm flex-1 font-mono"
+                aria-label="Tool name for a custom policy"
+                disabled={readOnly}
                 autoComplete="off"
                 spellCheck={false}
                 placeholder="mcp:github or a tool name"
@@ -176,13 +167,12 @@ export function PermissionsStep() {
                   }
                 }}
               />
-            </Half>
-            <Half>
-              <Button kind="tertiary" size="sm" onClick={addCustom}>
+              <Button type="button" variant="outline" onClick={addCustom}>
+                <PlusIcon data-icon="inline-start" />
                 Add rule
               </Button>
-            </Half>
-          </>
+            </div>
+          </Wide>
         )}
       </Section>
       <Section title="Approval & sandbox">

@@ -6,7 +6,7 @@ import { TwoFactorSection } from "./two-factor";
 import { PasskeysSection } from "./passkeys";
 import { SessionsSection } from "./sessions";
 import { ReauthNotice } from "./reauth";
-import { Page, PageHeader } from "@/components/carbon";
+import { Page, PageHeader } from "@/components/page";
 
 export const metadata: Metadata = { title: "Account" };
 

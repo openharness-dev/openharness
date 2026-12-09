@@ -6,21 +6,22 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ActionableNotification,
-  Breadcrumb,
-  BreadcrumbItem,
-  Button,
-  CodeSnippet,
-  InlineLoading,
-  InlineNotification,
-  ListItem,
-  ProgressIndicator,
-  ProgressStep,
-  Stack,
-  Tag,
-  Tile,
-  UnorderedList,
-} from "@carbon/react";
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  CheckCircleIcon,
+  CircleDashedIcon,
+  CircleHalfIcon,
+  InfoIcon,
+  WarningCircleIcon,
+  WarningIcon,
+} from "@phosphor-icons/react/ssr";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
+import { Busy, LinkButton } from "@/components/page";
+import { CodeBlock } from "@/components/code-block";
+import { cn } from "@/lib/utils";
 import { useConfirm } from "@/components/form";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Spec } from "@/lib/spec.generated";
@@ -295,172 +296,190 @@ export function HarnessEditor({
   return (
     <EditorContext.Provider value={ctx}>
       <ShipProvider>
-        <div className="editor">
+        <div className="flex flex-col gap-6 px-4 py-6 lg:px-6">
           {dialog}
-          <div className="editor-bar">
-            <Breadcrumb noTrailingSlash>
-              <BreadcrumbItem>
-                <Link href="/harnesses">Harnesses</Link>
-              </BreadcrumbItem>
-              <BreadcrumbItem>
-                <Link href={`/harnesses/${harness.id}`}>{harness.name}</Link>
-              </BreadcrumbItem>
-              <BreadcrumbItem isCurrentPage>Editor</BreadcrumbItem>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b pb-4">
+            <Breadcrumb>
+              <BreadcrumbList>
+                <BreadcrumbItem>
+                  <BreadcrumbLink asChild>
+                    <Link href="/harnesses">Harnesses</Link>
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                  <BreadcrumbLink asChild>
+                    <Link href={`/harnesses/${harness.id}`}>{harness.name}</Link>
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                  <BreadcrumbPage>Editor</BreadcrumbPage>
+                </BreadcrumbItem>
+              </BreadcrumbList>
             </Breadcrumb>
             {status === "saving" ? (
-              <InlineLoading status="active" description={statusText[status]} />
+              <Busy className="text-xs">{statusText[status]}</Busy>
             ) : (
-              <Tag size="sm" type={status === "conflict" || status === "error" ? "outline" : "gray"}>
-                {statusText[status]}
-              </Tag>
+              <Badge variant={status === "conflict" || status === "error" ? "outline" : "secondary"}>{statusText[status]}</Badge>
             )}
-            <Stack orientation="horizontal" gap={3}>
-              <Button kind="tertiary" size="sm" aria-pressed={showSpec} onClick={() => setShowSpec(!showSpec)}>
+            <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+              <Button type="button" variant="outline" size="sm" aria-pressed={showSpec} onClick={() => setShowSpec(!showSpec)}>
                 Spec JSON
               </Button>
-              <Button as={Link} kind="tertiary" size="sm" href={`/harnesses/${harness.id}`}>
+              <LinkButton variant="outline" size="sm" href={`/harnesses/${harness.id}`}>
                 Versions & environments
-              </Button>
-            </Stack>
+              </LinkButton>
+            </div>
           </div>
 
           {status === "conflict" ? (
-            <InlineNotification
-              kind="error"
-              lowContrast
-              hideCloseButton
-              role="alert"
-              subtitle={`${conflictBy} saved a newer draft while you were editing. Autosave is paused.`}
-            >
-              <Stack orientation="horizontal" gap={3}>
-                <Button size="sm" onClick={() => window.location.reload()}>
-                  Load their draft
-                </Button>
-                <Button
-                  kind="tertiary"
-                  size="sm"
-                  onClick={async () => {
-                    const ok = await confirm({
-                      title: "Overwrite their draft with yours?",
-                      body: <p>{conflictBy}&apos;s changes are lost unless they saved them as a version.</p>,
-                      confirmLabel: "Overwrite with mine",
-                      danger: true,
-                    });
-                    if (ok) void push(true);
-                  }}
-                >
-                  Overwrite with mine
-                </Button>
-              </Stack>
-            </InlineNotification>
+            <Alert role="alert" className="border-foreground text-sm">
+              <WarningIcon />
+              <AlertDescription className="flex flex-col gap-3 text-sm text-foreground">
+                <p>{`${conflictBy} saved a newer draft while you were editing. Autosave is paused.`}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="button" size="sm" onClick={() => window.location.reload()}>
+                    Load their draft
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={async () => {
+                      const ok = await confirm({
+                        title: "Overwrite their draft with yours?",
+                        body: <p>{conflictBy}&apos;s changes are lost unless they saved them as a version.</p>,
+                        confirmLabel: "Overwrite with mine",
+                        danger: true,
+                      });
+                      if (ok) void push(true);
+                    }}
+                  >
+                    Overwrite with mine
+                  </Button>
+                </div>
+              </AlertDescription>
+            </Alert>
           ) : status === "error" ? (
-            <ActionableNotification
-              inline
-              kind="error"
-              lowContrast
-              hideCloseButton
-              hasFocus={false}
-              role="alert"
-              subtitle={`Your changes are not saved: ${saveError}`}
-              actionButtonLabel="Retry"
-              onActionButtonClick={() => void push(false)}
-            />
+            <Alert role="alert" className="border-foreground text-sm">
+              <WarningIcon />
+              <AlertDescription className="flex flex-wrap items-center justify-between gap-3 text-sm text-foreground">
+                <p>{`Your changes are not saved: ${saveError}`}</p>
+                <Button type="button" variant="outline" size="sm" onClick={() => void push(false)}>
+                  Retry
+                </Button>
+              </AlertDescription>
+            </Alert>
           ) : status === "readonly" ? (
-            <InlineNotification kind="info" lowContrast hideCloseButton role="status" subtitle="Your role can view this harness but not change it." />
+            <Alert role="status" className="text-sm">
+              <InfoIcon />
+              <AlertDescription className="text-sm text-foreground">Your role can view this harness but not change it.</AlertDescription>
+            </Alert>
           ) : null}
 
-          <div className={`editor-layout${showSpec ? " editor-layout--spec" : ""}`}>
-            <nav className="editor-steps" aria-label="Harness components">
-              <Stack gap={5}>
-                <p className="cds--type-label-01">Components</p>
-                <StepList
-                  steps={steps.slice(0, catalog.components.length)}
-                  start={1}
-                  currentId={step.id}
-                  visited={visited}
-                  byStep={byStep}
-                  onSelect={goTo}
-                />
-                <p className="cds--type-label-01">Ship</p>
-                <StepList steps={SHIP_STEPS} start={catalog.components.length + 1} currentId={step.id} visited={visited} byStep={{}} onSelect={goTo} />
-                <p className="cds--type-helper-text-01" role="status">
+          <div
+            className={cn(
+              "grid grid-cols-1 items-start gap-8 lg:grid-cols-[14rem_minmax(0,1fr)]",
+              showSpec && "xl:grid-cols-[14rem_minmax(0,1fr)_24rem]",
+            )}
+          >
+            <nav
+              className="max-h-72 overflow-y-auto lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)]"
+              aria-label="Harness components"
+            >
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-1">
+                  <p className="px-2 font-mono text-xs tracking-wide text-muted-foreground uppercase">Components</p>
+                  <StepList
+                    steps={steps.slice(0, catalog.components.length)}
+                    start={1}
+                    currentId={step.id}
+                    visited={visited}
+                    byStep={byStep}
+                    onSelect={goTo}
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <p className="px-2 font-mono text-xs tracking-wide text-muted-foreground uppercase">Ship</p>
+                  <StepList steps={SHIP_STEPS} start={catalog.components.length + 1} currentId={step.id} visited={visited} byStep={{}} onSelect={goTo} />
+                </div>
+                <p className="px-2 text-xs text-muted-foreground" role="status">
                   {checkText}
                 </p>
-              </Stack>
+              </div>
             </nav>
 
-            <div className="editor-main" id="main">
-              <Stack gap={7}>
-                <Stack gap={5}>
-                  <Stack gap={3}>
-                    <p className="cds--type-label-01">
-                      Step {idx + 1} of {steps.length}
-                    </p>
-                    <h1 className="cds--type-productive-heading-05" id="ed-step-heading" tabIndex={-1}>
-                      {step.title}
-                    </h1>
-                    {step.summary ? <p className="cds--type-body-long-02">{step.summary}</p> : null}
-                  </Stack>
-                  {step.seam ? (
-                    <p className="cds--type-body-compact-01">
-                      <span className="cds--type-label-01">Equivalent in DeepSeek Harness</span> <code>{step.seam}</code>
-                    </p>
-                  ) : null}
-                  {step.why ? (
-                    <Tile>
-                      <Stack gap={3}>
-                        <p className="cds--type-heading-compact-01">Why it matters</p>
-                        <p className="cds--type-body-long-01">{step.why}</p>
-                      </Stack>
-                    </Tile>
-                  ) : null}
-                </Stack>
-
-                {stepErrors.length && step.id !== "build" ? (
-                  <Callout kind="danger">
-                    <strong>
-                      {stepErrors.length} problem{stepErrors.length === 1 ? "" : "s"} in this component
-                    </strong>
-                    <UnorderedList>
-                      {stepErrors.map((e) => (
-                        <ListItem key={e}>
-                          <code>{e}</code>
-                        </ListItem>
-                      ))}
-                    </UnorderedList>
-                  </Callout>
+            <div className="flex min-w-0 flex-col gap-8" id="main">
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-2">
+                  <p className="font-mono text-xs tracking-wide text-muted-foreground uppercase">
+                    Step {idx + 1} of {steps.length}
+                  </p>
+                  <h1 className="text-2xl font-semibold tracking-tight outline-none" id="ed-step-heading" tabIndex={-1}>
+                    {step.title}
+                  </h1>
+                  {step.summary ? <p className="text-base text-muted-foreground">{step.summary}</p> : null}
+                </div>
+                {step.seam ? (
+                  <p className="text-sm">
+                    <span className="text-xs text-muted-foreground">Equivalent in DeepSeek Harness</span>{" "}
+                    <code className="font-mono text-xs">{step.seam}</code>
+                  </p>
                 ) : null}
+                {step.why ? (
+                  <div className="flex flex-col gap-2 border bg-card p-4">
+                    <p className="text-sm font-medium">Why it matters</p>
+                    <p className="text-sm">{step.why}</p>
+                  </div>
+                ) : null}
+              </div>
 
-                <Stack gap={6}>{Body ? <Body /> : null}</Stack>
+              {stepErrors.length && step.id !== "build" ? (
+                <Callout kind="danger">
+                  <strong>
+                    {stepErrors.length} problem{stepErrors.length === 1 ? "" : "s"} in this component
+                  </strong>
+                  <ul className="list-disc space-y-1 pl-5">
+                    {stepErrors.map((e) => (
+                      <li key={e}>
+                        <code className="font-mono text-xs">{e}</code>
+                      </li>
+                    ))}
+                  </ul>
+                </Callout>
+              ) : null}
 
-                <Stack orientation="horizontal" gap={3}>
-                  {idx > 0 ? (
-                    <Button kind="tertiary" onClick={() => goTo(steps[idx - 1].id)}>
-                      ← {steps[idx - 1].title}
-                    </Button>
-                  ) : null}
-                  {idx < steps.length - 1 ? (
-                    <Button onClick={() => goTo(steps[idx + 1].id)}>
-                      Next: {steps[idx + 1].title} →
-                    </Button>
-                  ) : null}
-                </Stack>
-              </Stack>
+              <div className="flex flex-col gap-6">{Body ? <Body /> : null}</div>
+
+              <div className="flex flex-wrap items-center gap-2 border-t pt-6">
+                {idx > 0 ? (
+                  <Button type="button" variant="outline" onClick={() => goTo(steps[idx - 1].id)}>
+                    <ArrowLeftIcon data-icon="inline-start" />
+                    {steps[idx - 1].title}
+                  </Button>
+                ) : null}
+                {idx < steps.length - 1 ? (
+                  <Button type="button" className="ml-auto" onClick={() => goTo(steps[idx + 1].id)}>
+                    Next: {steps[idx + 1].title}
+                    <ArrowRightIcon data-icon="inline-end" />
+                  </Button>
+                ) : null}
+              </div>
             </div>
 
             {showSpec ? (
-              <aside className="editor-spec" aria-label="Spec JSON">
-                <Tile>
-                  <Stack gap={5}>
-                    <Stack gap={2}>
-                      <h2 className="cds--type-productive-heading-03">Spec JSON</h2>
-                      <p className="cds--type-helper-text-01">live · read-only</p>
-                    </Stack>
-                    <CodeSnippet type="multi" feedback="Copied" copyButtonDescription="Copy" maxCollapsedNumberOfRows={0} aria-label="Spec JSON">
-                      {JSON.stringify(spec, null, 2)}
-                    </CodeSnippet>
-                  </Stack>
-                </Tile>
+              <aside
+                className="max-h-[40rem] min-w-0 overflow-y-auto border bg-card lg:col-start-2 xl:sticky xl:top-4 xl:col-start-auto xl:max-h-[calc(100dvh-2rem)]"
+                aria-label="Spec JSON"
+              >
+                <div className="flex flex-col gap-4 p-4">
+                  <div className="flex flex-col gap-1">
+                    <h2 className="text-sm font-semibold">Spec JSON</h2>
+                    <p className="text-xs text-muted-foreground">live · read-only</p>
+                  </div>
+                  <CodeBlock>{JSON.stringify(spec, null, 2)}</CodeBlock>
+                </div>
               </aside>
             ) : null}
           </div>
@@ -470,10 +489,16 @@ export function HarnessEditor({
   );
 }
 
-/** One group of steps as Carbon's vertical progress indicator. Steps are
- *  marked done when visited (not by position), so the indicator's own
- *  index-based marking is turned off (currentIndex -1) and each step says
- *  whether it is current, visited or has problems. */
+const STEP_ICON = {
+  invalid: WarningCircleIcon,
+  current: CircleHalfIcon,
+  complete: CheckCircleIcon,
+  incomplete: CircleDashedIcon,
+} as const;
+
+/** One group of steps: an ordered list of buttons, each with an icon for
+ *  its state. Steps are marked done when visited (not by position); a step
+ *  with problems shows a warning and how many. */
 function StepList({
   steps,
   start,
@@ -490,24 +515,38 @@ function StepList({
   onSelect: (id: string) => void;
 }) {
   return (
-    <ProgressIndicator vertical currentIndex={-1} onChange={(i) => onSelect(steps[i].id)}>
+    <ol start={start} className="flex flex-col">
       {steps.map((s, i) => {
         const n = start + i;
         const current = s.id === currentId;
         const errors = byStep[s.id]?.length ?? 0;
+        const state = errors > 0 ? "invalid" : current ? "current" : visited.has(s.id) ? "complete" : "incomplete";
+        const Icon = STEP_ICON[state];
         return (
-          <ProgressStep
-            key={s.id}
-            label={s.title}
-            secondaryLabel={errors ? `${errors} problem${errors === 1 ? "" : "s"}` : undefined}
-            current={current}
-            complete={visited.has(s.id) && !current}
-            invalid={errors > 0}
-            aria-current={current ? "step" : undefined}
-            aria-label={`Step ${n}: ${s.title}${errors ? `, ${errors} problem${errors === 1 ? "" : "s"}` : ""}`}
-          />
+          <li key={s.id}>
+            <button
+              type="button"
+              onClick={() => onSelect(s.id)}
+              aria-current={current ? "step" : undefined}
+              aria-label={`Step ${n}: ${s.title}${errors ? `, ${errors} problem${errors === 1 ? "" : "s"}` : ""}`}
+              className={cn(
+                "flex w-full items-start gap-2 border-l-2 border-transparent px-2 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring",
+                current ? "border-foreground bg-muted font-medium" : state === "incomplete" && "text-muted-foreground",
+              )}
+            >
+              <Icon className="mt-0.5 size-4 shrink-0" weight={errors ? "fill" : "regular"} aria-hidden="true" />
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate">{s.title}</span>
+                {errors ? (
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {errors} problem{errors === 1 ? "" : "s"}
+                  </span>
+                ) : null}
+              </span>
+            </button>
+          </li>
         );
       })}
-    </ProgressIndicator>
+    </ol>
   );
 }

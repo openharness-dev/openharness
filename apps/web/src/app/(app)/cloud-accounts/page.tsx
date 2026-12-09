@@ -3,7 +3,7 @@ import { api } from "@/lib/api";
 import type { Connection } from "@/lib/deploy-types";
 import { can, requireOrg } from "@/lib/session";
 import { Alert } from "@/components/form";
-import { Page, PageHeader, Panel } from "@/components/carbon";
+import { Page, PageHeader, Panel } from "@/components/page";
 import { ConnectionCard, NewConnectionForm } from "./connections";
 
 export const metadata: Metadata = { title: "Cloud accounts" };

@@ -1,11 +1,11 @@
-import { Content, LinkButton, Page, PageHeader } from "@/components/carbon";
+import { LinkButton, Page, PageHeader } from "@/components/page";
 import { Topbar } from "@/components/topbar";
 
 export default function NotFound() {
   return (
     <>
       <Topbar />
-      <Content>
+      <main id="main">
         <Page narrow>
           <PageHeader
             title="Nothing here"
@@ -13,7 +13,7 @@ export default function NotFound() {
             actions={<LinkButton href="/dashboard">Go to OpenHarness</LinkButton>}
           />
         </Page>
-      </Content>
+      </main>
     </>
   );
 }

@@ -1,87 +1,192 @@
-/* The app uses IBM's Carbon design system as it ships (src/styles/carbon.scss):
-   Carbon's White and Gray 100 themes in black and white, IBM Plex, Carbon's
-   components, UI shell, grid and spacing. Layout comes from Carbon's Grid,
-   Stack, Tile and Layer components, not from CSS here.
+/* The app's look: shadcn/ui components (src/components/ui, Lyra style) on
+   Tailwind, in black and white with square corners. Colours are the tokens
+   below; components use them through Tailwind (bg-background, text-muted-
+   foreground, border-border ...). Keep custom CSS here to what Tailwind
+   classes can't say. */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-   Only what Carbon has no component for lives below, built from Carbon's
-   tokens (var(--cds-*)) and spacing scale so it looks native. Keep it small. */
-
-/* A horizontal Stack inside a vertical one is stretched to the full width,
-   and its columns then share the spare space, scattering buttons across the
-   row. Pack them at the start, as a row of actions should be. */
-.cds--stack-horizontal { justify-content: start; }
-
-/* Set the side nav apart from the page: Carbon's first layer colour and a
-   subtle rule on its edge (Carbon tokens, so both themes follow). */
-.cds--side-nav__navigation {
-  background-color: var(--cds-layer-01);
-  border-inline-end: 1px solid var(--cds-border-subtle-01);
+/* Dark when chosen (data-theme="dark", from the oh-theme cookie), or by the
+   system setting unless light was chosen. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
 }
 
-/* The public header: the mark beside the name. */
-.oh-brand { display: inline-flex; align-items: center; gap: var(--cds-spacing-03); font-weight: 600; }
-
-/* The app's side nav (no header): the brand at the top, the theme and
-   account items pushed to the bottom, and the email under the account
-   menu. Carbon tokens and spacing only. */
-.cds--side-nav--ux { inset-block-start: 0; block-size: 100dvh; }
-.cds--side-nav__items { display: flex; flex-direction: column; }
-.oh-nav-spacer { flex: 1 0 var(--cds-spacing-07); list-style: none; }
-.oh-nav-brand { list-style: none; }
-.oh-nav-brand a {
-  display: flex; align-items: center; gap: var(--cds-spacing-04); block-size: 3rem; padding-inline: var(--cds-spacing-05) 0;
-  color: var(--cds-text-primary); font-size: 1rem; font-weight: 600; text-decoration: none; white-space: nowrap; overflow: hidden;
-}
-.oh-nav-brand a:hover { background: var(--cds-layer-hover-01); }
-.oh-nav-brand svg { flex: none; }
-.cds--side-nav--rail:not(.cds--side-nav--expanded) .oh-nav-brand span { display: none; }
-.oh-nav-email { padding: var(--cds-spacing-02) var(--cds-spacing-05) var(--cds-spacing-03) 3rem; font-size: 0.75rem; color: var(--cds-text-secondary); list-style: none; overflow-wrap: anywhere; }
-.oh-nav-note { padding: var(--cds-spacing-04) var(--cds-spacing-05); font-size: 0.75rem; color: var(--cds-text-primary); list-style: none; }
-/* Small screens: the menu button that opens the side nav, top left. */
-.oh-nav-toggle { position: fixed; inset-block-start: var(--cds-spacing-03); inset-inline-start: var(--cds-spacing-03); z-index: 8001; background: var(--cds-layer-01); }
-@media (max-width: 1055px) {
-  .cds--content { padding-block-start: var(--cds-spacing-10); }
-  .oh-nav-brand a { padding-inline-start: 3.5rem; }
-}
-
-/* Carbon's grid inside the page and inside tiles. A nested Grid is a
-   subgrid that pulls itself out by the parent column's gutter (so tiles on
-   a narrow grid hang past the panels around them, and fields in a tile
-   start past its padding); a Grid that isn't nested keeps the grid's outer
-   margin. Here both start and end flush with the content around them. */
-.oh-page,
-.cds--tile {
-  --cds-grid-mode-start: 0rem;
-  --cds-grid-mode-end: 1rem;
-}
-.cds--tile .cds--css-grid {
-  inline-size: auto;
-  max-inline-size: none;
-  padding-inline: 0;
-  margin-inline: calc(var(--cds-grid-gutter-start) * -1) calc(var(--cds-grid-gutter-end) * -1);
-}
-
-/* Buttons in a set are as wide as their label (Carbon caps them at a
-   quarter of the row, which wraps longer labels onto two lines). */
-.cds--btn-set:not(.cds--btn-set--fluid) .cds--btn {
-  flex: 0 0 auto;
-  inline-size: auto;
-  max-inline-size: none;
+@theme inline {
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-heading: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  /* Square corners everywhere. */
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+  --radius-3xl: 0;
+  --radius-4xl: 0;
 }
 
-/* A panel's heading on the left, its actions on the right. */
-.oh-panel-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--cds-spacing-05);
+/* Light: white page, black ink, greys between. No hue anywhere, so
+   "destructive" is ink too (dangerous actions are named and confirmed). */
+:root {
+  color-scheme: light;
+  --radius: 0;
+  --background: #ffffff;
+  --foreground: #0a0a0a;
+  --card: #ffffff;
+  --card-foreground: #0a0a0a;
+  --popover: #ffffff;
+  --popover-foreground: #0a0a0a;
+  --primary: #0a0a0a;
+  --primary-foreground: #ffffff;
+  --secondary: #f4f4f4;
+  --secondary-foreground: #0a0a0a;
+  --muted: #f4f4f4;
+  --muted-foreground: #5c5c5c;
+  --accent: #ededed;
+  --accent-foreground: #0a0a0a;
+  --destructive: #0a0a0a;
+  --border: #e2e2e2;
+  --input: #d4d4d4;
+  --ring: #0a0a0a;
+  --chart-1: #0a0a0a;
+  --chart-2: #5c5c5c;
+  --chart-3: #8f8f8f;
+  --chart-4: #bdbdbd;
+  --chart-5: #e2e2e2;
+  --sidebar: #fafafa;
+  --sidebar-foreground: #0a0a0a;
+  --sidebar-primary: #0a0a0a;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #ededed;
+  --sidebar-accent-foreground: #0a0a0a;
+  --sidebar-border: #e2e2e2;
+  --sidebar-ring: #0a0a0a;
 }
-.oh-panel-head > :first-child { flex: 1 1 20rem; }
 
-/* Tab panels line up with the tabs and the page title above them. */
-.cds--tab-content { padding-inline: 0; }
+/* Dark: pitch black page, white ink. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #000000;
+  --foreground: #f5f5f5;
+  --card: #0a0a0a;
+  --card-foreground: #f5f5f5;
+  --popover: #0a0a0a;
+  --popover-foreground: #f5f5f5;
+  --primary: #f5f5f5;
+  --primary-foreground: #000000;
+  --secondary: #171717;
+  --secondary-foreground: #f5f5f5;
+  --muted: #171717;
+  --muted-foreground: #a3a3a3;
+  --accent: #1f1f1f;
+  --accent-foreground: #f5f5f5;
+  --destructive: #f5f5f5;
+  --border: #262626;
+  --input: #333333;
+  --ring: #f5f5f5;
+  --chart-1: #f5f5f5;
+  --chart-2: #a3a3a3;
+  --chart-3: #737373;
+  --chart-4: #404040;
+  --chart-5: #262626;
+  --sidebar: #0a0a0a;
+  --sidebar-foreground: #f5f5f5;
+  --sidebar-primary: #f5f5f5;
+  --sidebar-primary-foreground: #000000;
+  --sidebar-accent: #1f1f1f;
+  --sidebar-accent-foreground: #f5f5f5;
+  --sidebar-border: #262626;
+  --sidebar-ring: #f5f5f5;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --background: #000000;
+    --foreground: #f5f5f5;
+    --card: #0a0a0a;
+    --card-foreground: #f5f5f5;
+    --popover: #0a0a0a;
+    --popover-foreground: #f5f5f5;
+    --primary: #f5f5f5;
+    --primary-foreground: #000000;
+    --secondary: #171717;
+    --secondary-foreground: #f5f5f5;
+    --muted: #171717;
+    --muted-foreground: #a3a3a3;
+    --accent: #1f1f1f;
+    --accent-foreground: #f5f5f5;
+    --destructive: #f5f5f5;
+    --border: #262626;
+    --input: #333333;
+    --ring: #f5f5f5;
+    --chart-1: #f5f5f5;
+    --chart-2: #a3a3a3;
+    --chart-3: #737373;
+    --chart-4: #404040;
+    --chart-5: #262626;
+    --sidebar: #0a0a0a;
+    --sidebar-foreground: #f5f5f5;
+    --sidebar-primary: #f5f5f5;
+    --sidebar-primary-foreground: #000000;
+    --sidebar-accent: #1f1f1f;
+    --sidebar-accent-foreground: #f5f5f5;
+    --sidebar-border: #262626;
+    --sidebar-ring: #f5f5f5;
+}
+}
 
-/* Sign-in and the other public forms. */
-.oh-auth { padding-block: var(--cds-spacing-09); }
-.oh-auth .cds--tile { padding: var(--cds-spacing-07); }
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans antialiased;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}

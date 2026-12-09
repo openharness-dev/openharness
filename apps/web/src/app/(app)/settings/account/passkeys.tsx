@@ -1,7 +1,8 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { Button, Stack, Table, TableBody, TableCell, TableContainer, TableRow } from "@carbon/react";
-import { Panel } from "@/components/carbon";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
+import { Panel, TableFrame } from "@/components/page";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import { Alert, Field, useAction, useConfirm } from "@/components/form";
 import { LocalTime } from "@/components/local-time";
@@ -18,7 +19,7 @@ export function PasskeysSection({ passkeys }: { passkeys: Passkey[] }) {
       <Alert>{error}</Alert>
       <Alert kind="ok">{done}</Alert>
       {passkeys.length ? (
-        <TableContainer>
+        <TableFrame>
           <Table>
             <TableBody>
               {passkeys.map((p) => (
@@ -31,10 +32,10 @@ export function PasskeysSection({ passkeys }: { passkeys: Passkey[] }) {
                       </>
                     ) : null}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="text-right">
                     <Button
                       type="button"
-                      kind="danger--tertiary"
+                      variant="outline"
                       size="sm"
                       disabled={pending}
                       onClick={async () => {
@@ -64,7 +65,7 @@ export function PasskeysSection({ passkeys }: { passkeys: Passkey[] }) {
               ))}
             </TableBody>
           </Table>
-        </TableContainer>
+        </TableFrame>
       ) : null}
       <form
         onSubmit={(e) => {
@@ -79,14 +80,14 @@ export function PasskeysSection({ passkeys }: { passkeys: Passkey[] }) {
           }, "Passkey added.");
         }}
       >
-        <Stack gap={5}>
+        <div className="flex flex-col gap-4">
           <Field label="Name" name="name" placeholder="e.g. MacBook Touch ID" maxLength={60} />
           <div>
-            <Button type="submit" kind="tertiary" disabled={pending}>
+            <Button type="submit" variant="outline" disabled={pending}>
               {pending ? "Waiting for your device…" : "Add a passkey"}
             </Button>
           </div>
-        </Stack>
+        </div>
       </form>
     </Panel>
   );

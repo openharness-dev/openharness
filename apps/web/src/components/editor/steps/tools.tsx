@@ -1,5 +1,7 @@
 "use client";
-import { Checkbox, Grid, Stack, Tag } from "@carbon/react";
+import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import type { BuiltinTool, HTTPTool, MCPServer } from "@/lib/spec.generated";
 import { Field, Help, ListEditor, Section, StepLink, Wide, nameCheck, useEditor } from "../fields";
 
@@ -11,53 +13,58 @@ function ToolRow({ bt }: { bt: BuiltinTool }) {
   const policy = spec.permissions.toolPolicies?.[bt.name] || spec.permissions.defaultPolicy;
   const id = `tool-${bt.name}`;
   return (
-    <Stack gap={3}>
-      <Checkbox
-        id={id}
-        checked={on}
-        disabled={readOnly}
-        labelText={
-          <>
-            <code>{bt.name}</code>{" "}
-            <Tag as="span" size="sm" type={bt.risk === "high" ? "outline" : "gray"}>
-              {bt.risk} risk
-            </Tag>
-          </>
-        }
-        helperText={bt.description}
-        onChange={(_, { checked }) =>
-          update((d) => {
-            const all = catalog.builtinTools.map((t) => t.name);
-            const list = d.tools.builtins.filter((x) => x !== bt.name);
-            if (checked) list.push(bt.name);
-            // Keep catalog order; unknown names (from imports) go last.
-            d.tools.builtins = all.filter((n) => list.includes(n)).concat(list.filter((n) => !all.includes(n)));
-          })
-        }
-      />
+    <div className="flex flex-col gap-2">
+      <div className="flex items-start gap-2">
+        <Checkbox
+          id={id}
+          className="mt-0.5"
+          checked={on}
+          disabled={readOnly}
+          aria-describedby={`${id}-help`}
+          onCheckedChange={(c) =>
+            update((d) => {
+              const checked = c === true;
+              const all = catalog.builtinTools.map((t) => t.name);
+              const list = d.tools.builtins.filter((x) => x !== bt.name);
+              if (checked) list.push(bt.name);
+              // Keep catalog order; unknown names (from imports) go last.
+              d.tools.builtins = all.filter((n) => list.includes(n)).concat(list.filter((n) => !all.includes(n)));
+            })
+          }
+        />
+        <div className="flex min-w-0 flex-col gap-1">
+          <Label htmlFor={id} className="flex-wrap">
+            <code className="font-mono text-sm">{bt.name}</code>
+            <Badge variant={bt.risk === "high" ? "outline" : "secondary"}>{bt.risk} risk</Badge>
+          </Label>
+          <Help id={`${id}-help`}>{bt.description}</Help>
+        </div>
+      </div>
       {on && policy !== "allow" ? (
-        <Help>
-          {policy} by <StepLink step="permissions">permissions</StepLink>
-        </Help>
+        <div className="pl-6">
+          <Help>
+            {policy} by <StepLink step="permissions">permissions</StepLink>
+          </Help>
+        </div>
       ) : null}
       {on && bt.name === "shell" ? (
-        <Grid narrow withRowGap>
+        <div className="grid gap-4 border-l pl-6 md:grid-cols-2">
           <Field path="tools.shell.allowedCommands" label="Allowed commands" type="csv" mono help="First word of the command must be in this list. Empty = any command (only if permissions allow shell)." />
           <Field path="tools.shell.timeoutSec" label="Shell timeout" type="number" suffix="sec" min={0} />
-        </Grid>
+        </div>
       ) : null}
       {on && bt.name === "http_fetch" ? (
-        <Grid narrow withRowGap>
+        <div className="grid gap-4 border-l pl-6 md:grid-cols-2">
           <Field path="tools.fetch.allowedDomains" label="Allowed domains" type="csv" mono placeholder="en.wikipedia.org, docs.python.org" help="Empty = any domain. Subdomains of listed domains are allowed." />
           <Field path="tools.fetch.maxBytes" label="Max response size" type="number" suffix="bytes" min={0} />
-        </Grid>
+        </div>
       ) : null}
       {on && bt.name === "write_file" ? (
-        <Grid narrow withRowGap>
+        <div className="grid gap-4 border-l pl-6 md:grid-cols-2">
           <Field path="tools.files.readOnly" label="Workspace is read-only" type="toggle" help="When on, write_file refuses every write even though it is enabled." />
-        </Grid>
+        </div>
       ) : null}
-    </Stack>
+    </div>
   );
 }
 
@@ -69,11 +76,11 @@ export function ToolsStep() {
     <>
       <Section title="Built-in tools" desc="Shipped inside the runtime. Risky tools are confined to the workspace root set in Permissions.">
         <Wide>
-          <Stack gap={6}>
+          <div className="flex flex-col gap-5">
             {catalog.builtinTools.map((bt) => (
               <ToolRow key={bt.name} bt={bt} />
             ))}
-          </Stack>
+          </div>
         </Wide>
         {!has("write_file") && (has("read_file") || has("list_dir")) ? (
           <Field path="tools.files.readOnly" label="Workspace is read-only" type="toggle" help="Applies to file tools. Only matters once write_file is enabled." />

@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
 import { Topbar } from "@/components/topbar";
-import { AuthColumn, Content } from "@/components/carbon";
+import { AuthColumn } from "@/components/page";
 
 export const metadata: Metadata = { robots: { index: false } };
 
-/** One form, centred in a tile under the fixed header. */
+/** One form, centred in a card under the header. */
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
       <Topbar />
-      <Content>
+      <main id="main">
         <AuthColumn>{children}</AuthColumn>
-      </Content>
+      </main>
     </>
   );
 }

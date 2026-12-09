@@ -7,24 +7,10 @@ import { can, requireOrg } from "@/lib/session";
 import { LocalTime } from "@/components/local-time";
 import type { Connection, Deployment } from "@/lib/deploy-types";
 import { Alert } from "@/components/form";
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  Button,
-  LinkButton,
-  Page,
-  PageHeader,
-  Panel,
-  Stack,
-  StatusTag,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/carbon";
+import { LinkButton, Page, PageHeader, Panel, StatusTag, TableFrame } from "@/components/page";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList } from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { BuildsPanel } from "./builds";
 import { DeployPanel } from "./deploy";
 import { DangerZone, DetailsForm, EnvironmentsPanel, SaveVersionForm, VersionActions } from "./controls";
@@ -60,9 +46,13 @@ export default async function HarnessPage({ params }: { params: Promise<{ id: st
       <PageHeader
         breadcrumb={
           <Breadcrumb>
-            <BreadcrumbItem>
-              <Link href="/harnesses">Harnesses</Link>
-            </BreadcrumbItem>
+            <BreadcrumbList>
+              <BreadcrumbItem>
+                <BreadcrumbLink asChild>
+                  <Link href="/harnesses">Harnesses</Link>
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+            </BreadcrumbList>
           </Breadcrumb>
         }
         title={h.name}
@@ -70,11 +60,11 @@ export default async function HarnessPage({ params }: { params: Promise<{ id: st
         actions={
           <>
             <LinkButton href={`/harnesses/${h.id}/edit`}>{canWrite ? "Edit" : "View"}</LinkButton>
-            <Button kind="tertiary" href={`/api/app/harnesses/${h.id}/spec`}>
-              Download draft spec
+            <Button asChild variant="outline">
+              <a href={`/api/app/harnesses/${h.id}/spec`}>Download draft spec</a>
             </Button>
             {latest ? (
-              <LinkButton kind="tertiary" href={`/harnesses/${h.id}/compare?from=${latest.number}&to=draft`}>
+              <LinkButton variant="outline" href={`/harnesses/${h.id}/compare?from=${latest.number}&to=draft`}>
                 Changes since v{latest.number}
               </LinkButton>
             ) : null}
@@ -96,37 +86,37 @@ export default async function HarnessPage({ params }: { params: Promise<{ id: st
 
       <Panel title="Versions">
         {h.versions.length === 0 ? (
-          <p className="cds--type-body-long-01">No versions yet. Save one when the draft is ready.</p>
+          <p>No versions yet. Save one when the draft is ready.</p>
         ) : (
-          <TableContainer>
+          <TableFrame>
             <Table aria-label="Versions">
-              <TableHead>
+              <TableHeader>
                 <TableRow>
-                  <TableHeader>Version</TableHeader>
-                  <TableHeader>Message</TableHeader>
-                  <TableHeader>Saved</TableHeader>
-                  <TableHeader>
-                    <span className="cds--visually-hidden">Actions</span>
-                  </TableHeader>
+                  <TableHead>Version</TableHead>
+                  <TableHead>Message</TableHead>
+                  <TableHead>Saved</TableHead>
+                  <TableHead>
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
                 </TableRow>
-              </TableHead>
+              </TableHeader>
               <TableBody>
                 {h.versions.map((v) => (
                   <TableRow key={v.number}>
                     <TableCell>
-                      <Stack orientation="horizontal" gap={3}>
-                        <span className="cds--type-code-01">v{v.number}</span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-xs">v{v.number}</span>
                         {ENVIRONMENTS.filter((e) => h.environments[e] === v.number).map((e) => (
                           <StatusTag key={e} tone="muted">
                             {e}
                           </StatusTag>
                         ))}
-                      </Stack>
-                      <div className="cds--type-label-01" title={v.sha256}>
+                      </div>
+                      <div className="text-xs text-muted-foreground" title={v.sha256}>
                         {v.sha256.slice(0, 12)}
                       </div>
                     </TableCell>
-                    <TableCell>{v.message || <span className="cds--type-label-01">No message</span>}</TableCell>
+                    <TableCell>{v.message || <span className="text-xs text-muted-foreground">No message</span>}</TableCell>
                     <TableCell>
                       <LocalTime iso={v.createdAt} />
                       {v.createdBy ? ` · ${v.createdBy}` : ""}
@@ -138,7 +128,7 @@ export default async function HarnessPage({ params }: { params: Promise<{ id: st
                 ))}
               </TableBody>
             </Table>
-          </TableContainer>
+          </TableFrame>
         )}
       </Panel>
 

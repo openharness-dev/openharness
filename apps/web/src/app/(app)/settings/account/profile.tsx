@@ -1,8 +1,7 @@
 "use client";
-import NextLink from "next/link";
 import { useRouter } from "next/navigation";
-import { Button, Link, Stack } from "@carbon/react";
-import { Panel } from "@/components/carbon";
+import { Button } from "@/components/ui/button";
+import { Panel, TextLink } from "@/components/page";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import { Alert, Field, useAction } from "@/components/form";
 
@@ -22,14 +21,14 @@ export function ProfileSection({ name }: { name: string }) {
           }, "Saved.");
         }}
       >
-        <Stack gap={5}>
+        <div className="flex flex-col gap-4">
           <Field label="Name" name="name" defaultValue={name} required maxLength={80} autoComplete="name" />
           <div>
-            <Button type="submit" kind="tertiary" disabled={pending}>
+            <Button type="submit" variant="outline" disabled={pending}>
               {pending ? "Saving…" : "Save"}
             </Button>
           </div>
-        </Stack>
+        </div>
       </form>
       <Alert>{error}</Alert>
       <Alert kind="ok">{done}</Alert>
@@ -56,14 +55,14 @@ export function EmailSection({ email }: { email: string }) {
           }, `Check ${email} for a link to approve the change to ${newEmail}.`);
         }}
       >
-        <Stack gap={5}>
+        <div className="flex flex-col gap-4">
           <Field label="New email" name="email" type="email" required autoComplete="email" />
           <div>
-            <Button type="submit" kind="tertiary" disabled={pending}>
+            <Button type="submit" variant="outline" disabled={pending}>
               {pending ? "Sending…" : "Change email"}
             </Button>
           </div>
-        </Stack>
+        </div>
       </form>
       <Alert>{error}</Alert>
       <Alert kind="ok">{done}</Alert>
@@ -80,9 +79,7 @@ export function PasswordSection({ hasPassword }: { hasPassword: boolean }) {
         description={
           <>
             You sign in with GitHub or Google. To add a password as well, use{" "}
-            <Link as={NextLink} href="/forgot-password" inline>
-              reset password
-            </Link>{" "}
+            <TextLink href="/forgot-password">reset password</TextLink>{" "}
             with your email.
           </>
         }
@@ -107,17 +104,17 @@ export function PasswordSection({ hasPassword }: { hasPassword: boolean }) {
           }, "Password changed. Other devices were signed out.");
         }}
       >
-        <Stack gap={5}>
+        <div className="flex flex-col gap-4">
           <Alert>{error}</Alert>
           <Alert kind="ok">{done}</Alert>
           <Field label="Current password" name="current" type="password" required autoComplete="current-password" />
           <Field label="New password" name="new" type="password" required minLength={12} maxLength={128} autoComplete="new-password" />
           <div>
-            <Button type="submit" kind="tertiary" disabled={pending}>
+            <Button type="submit" variant="outline" disabled={pending}>
               {pending ? "Changing…" : "Change password"}
             </Button>
           </div>
-        </Stack>
+        </div>
       </form>
     </Panel>
   );
