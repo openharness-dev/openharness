@@ -1,7 +1,8 @@
 "use client";
-// The app's frame: Carbon's UI shell. A Gray 100 header (menu button,
-// product name, theme switch, account, sign out) over a side nav with every
-// section and the organization switcher. On large screens the side nav is
+// The app's frame: Carbon's UI shell. A Gray 100 header (menu button, the
+// OpenHarness mark and name with the current organization, the theme switch,
+// an organization switcher panel and an account panel) over a side nav with
+// every section. On large screens the side nav is
 // always there (or a rail of icons, collapsed by the menu button and beside
 // the editor); on small ones the menu button opens it over the page.
 import Link, { useLinkStatus } from "next/link";
@@ -14,17 +15,20 @@ import {
   HeaderGlobalBar,
   HeaderMenuButton,
   HeaderName,
+  HeaderPanel,
   InlineLoading,
-  Select,
-  SelectItem,
   SideNav,
   SideNavDivider,
   SideNavItems,
   SideNavLink,
   SkipToContent,
+  Switcher,
+  SwitcherDivider,
+  SwitcherItem,
   Theme,
 } from "@carbon/react";
-import { Asleep, Catalog, Cloud, Dashboard, Deploy, Layers, Light, Logout, UserAvatar, UserMultiple } from "@carbon/icons-react";
+import { Asleep, Catalog, Cloud, Dashboard, Deploy, Layers, Light, Switcher as SwitcherIcon, UserAvatar, UserMultiple } from "@carbon/icons-react";
+import { OpenHarnessMark } from "@/components/logo";
 import { authClient } from "@/lib/auth-client";
 import { switchOrg } from "./actions";
 
@@ -52,6 +56,7 @@ function useEffectiveTheme(saved?: "light" | "dark") {
 export function Sidebar({
   orgs,
   activeOrgId,
+  user,
   canAudit,
   savedCollapsed,
   savedTheme,
@@ -72,6 +77,10 @@ export function Sidebar({
   const [pending, start] = useTransition();
   const [switchError, setSwitchError] = useState<string>();
   const [signingOut, setSigningOut] = useState(false);
+  // One header panel open at a time: organizations or account.
+  const [panel, setPanel] = useState<"orgs" | "account" | null>(null);
+  const togglePanel = (p: "orgs" | "account") => setPanel((cur) => (cur === p ? null : p));
+  const activeOrg = orgs.find((o) => o.id === activeOrgId);
   // Small screens: the side nav opens over the page, only on the page it
   // was opened on (following a link closes it).
   const [openOn, setOpenOn] = useState<string | null>(null);
@@ -131,9 +140,14 @@ export function Sidebar({
             onClick={onMenu}
           />
           <HeaderName as={Link} href="/dashboard" prefix="">
-            OpenHarness
+            <span className="oh-brand">
+              <OpenHarnessMark />
+              OpenHarness
+            </span>
+            {activeOrg ? <span className="oh-brand-org">{activeOrg.name}</span> : null}
           </HeaderName>
           <HeaderGlobalBar>
+            {pending ? <InlineLoading className="oh-header-status" description="Switching…" /> : null}
             <HeaderGlobalAction
               aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
               tooltipAlignment="end"
@@ -142,30 +156,89 @@ export function Sidebar({
               {theme === "dark" ? <Light size={20} /> : <Asleep size={20} />}
             </HeaderGlobalAction>
             <HeaderGlobalAction
-              aria-label="Account"
+              aria-label="Organizations"
+              aria-expanded={panel === "orgs"}
               tooltipAlignment="end"
-              isActive={path.startsWith("/settings/account")}
-              onClick={() => router.push("/settings/account")}
+              isActive={panel === "orgs"}
+              onClick={() => togglePanel("orgs")}
+            >
+              <SwitcherIcon size={20} />
+            </HeaderGlobalAction>
+            <HeaderGlobalAction
+              aria-label="Account"
+              aria-expanded={panel === "account"}
+              tooltipAlignment="end"
+              isActive={panel === "account" || path.startsWith("/settings/account")}
+              onClick={() => togglePanel("account")}
             >
               <UserAvatar size={20} />
             </HeaderGlobalAction>
-            <HeaderGlobalAction
-              aria-label={signingOut ? "Signing out…" : "Sign out"}
-              tooltipAlignment="end"
-              onClick={async () => {
-                if (signingOut) return;
-                setSigningOut(true);
-                try {
-                  await authClient.signOut();
-                } finally {
-                  // Leave even if the request failed: the next page checks the session.
-                  window.location.assign("/");
-                }
-              }}
-            >
-              <Logout size={20} />
-            </HeaderGlobalAction>
           </HeaderGlobalBar>
+
+          <HeaderPanel expanded={panel === "orgs"} aria-label="Organizations" onHeaderPanelFocus={() => setPanel(null)}>
+            <Switcher aria-label="Organizations" expanded={panel === "orgs"}>
+              <li className="oh-panel-label">Organizations</li>
+              {orgs.map((o) => (
+                <SwitcherItem
+                  key={o.id}
+                  aria-label={o.name}
+                  isSelected={o.id === activeOrgId}
+                  onClick={() => {
+                    setPanel(null);
+                    if (o.id === activeOrgId) return;
+                    setSwitchError(undefined);
+                    start(async () => {
+                      const err = await switchOrg(o.id);
+                      if (err) setSwitchError(err);
+                      else router.refresh();
+                    });
+                  }}
+                >
+                  {o.name}
+                </SwitcherItem>
+              ))}
+              <SwitcherDivider />
+              <SwitcherItem aria-label="New organization" href="/settings/org" onClick={() => setPanel(null)}>
+                New organization
+              </SwitcherItem>
+            </Switcher>
+          </HeaderPanel>
+
+          <HeaderPanel expanded={panel === "account"} aria-label="Account" onHeaderPanelFocus={() => setPanel(null)}>
+            <Switcher aria-label="Account" expanded={panel === "account"}>
+              <li className="oh-panel-user">
+                <span className="cds--type-heading-compact-01">{user.name || "Account"}</span>
+                <span className="cds--type-label-01">{user.email}</span>
+              </li>
+              <SwitcherDivider />
+              <SwitcherItem
+                aria-label="Account settings"
+                href="/settings/account"
+                onClick={(e: React.MouseEvent) => {
+                  e.preventDefault();
+                  setPanel(null);
+                  router.push("/settings/account");
+                }}
+              >
+                Account settings
+              </SwitcherItem>
+              <SwitcherItem
+                aria-label={signingOut ? "Signing out…" : "Sign out"}
+                onClick={async () => {
+                  if (signingOut) return;
+                  setSigningOut(true);
+                  try {
+                    await authClient.signOut();
+                  } finally {
+                    // Leave even if the request failed: the next page checks the session.
+                    window.location.assign("/");
+                  }
+                }}
+              >
+                {signingOut ? "Signing out…" : "Sign out"}
+              </SwitcherItem>
+            </Switcher>
+          </HeaderPanel>
         </Header>
       </Theme>
 
@@ -177,33 +250,9 @@ export function Sidebar({
         onSideNavBlur={() => setOpenOn(null)}
       >
         <SideNavItems>
-          {expanded ? (
-            <li className="cds--side-nav__item">
-              <div style={{ padding: "1rem 1rem 0.5rem" }}>
-                <Select
-                  id="org-switch"
-                  size="sm"
-                  labelText="Organization"
-                  value={activeOrgId}
-                  disabled={pending}
-                  onChange={(e) => {
-                    const id = e.target.value;
-                    setSwitchError(undefined);
-                    start(async () => {
-                      const err = await switchOrg(id);
-                      if (err) setSwitchError(err);
-                      else router.refresh();
-                    });
-                  }}
-                  invalid={Boolean(switchError)}
-                  invalidText={switchError}
-                >
-                  {orgs.map((o) => (
-                    <SelectItem key={o.id} value={o.id} text={o.name} />
-                  ))}
-                </Select>
-                {pending ? <InlineLoading description="Switching…" /> : null}
-              </div>
+          {switchError ? (
+            <li className="oh-nav-note" role="alert">
+              {switchError}
             </li>
           ) : null}
           {groups.map((g, gi) => (

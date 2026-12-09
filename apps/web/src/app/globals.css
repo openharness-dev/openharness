@@ -17,3 +17,18 @@
   background-color: var(--cds-layer-01);
   border-inline-end: 1px solid var(--cds-border-subtle-01);
 }
+
+/* Header: the mark beside the name, then the current organization after a
+   rule, as Carbon's "[brand] [product area]" name pattern. */
+.oh-brand { display: inline-flex; align-items: center; gap: var(--cds-spacing-03); font-weight: 600; }
+.oh-brand-org {
+  margin-inline-start: var(--cds-spacing-04); padding-inline-start: var(--cds-spacing-04);
+  border-inline-start: 1px solid var(--cds-border-subtle-01); font-weight: 400; color: var(--cds-text-secondary);
+}
+.oh-header-status { inline-size: auto; padding-inline: var(--cds-spacing-05); color: var(--cds-text-secondary); }
+/* Header panels: a section label and the signed-in user, in Carbon type. */
+.oh-panel-label { padding: var(--cds-spacing-05) var(--cds-spacing-05) var(--cds-spacing-03); font-size: var(--cds-label-01-font-size, 0.75rem); color: var(--cds-text-secondary); list-style: none; }
+.oh-panel-user { display: grid; gap: var(--cds-spacing-02); padding: var(--cds-spacing-05); color: var(--cds-text-primary); list-style: none; }
+.oh-panel-user .cds--type-label-01 { color: var(--cds-text-secondary); }
+.oh-nav-note { padding: var(--cds-spacing-04) var(--cds-spacing-05); font-size: 0.75rem; color: var(--cds-text-primary); list-style: none; }
+@media (max-width: 671px) { .oh-brand-org { display: none; } }
