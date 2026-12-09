@@ -5,7 +5,6 @@ import {
   Button,
   CodeSnippet,
   InlineLoading,
-  Layer,
   Stack,
   Table,
   TableBody,
@@ -96,18 +95,16 @@ export function NewKey({ apiKey }: { apiKey: string }) {
     ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [apiKey]);
   return (
-    <Layer>
-      <Tile role="status" tabIndex={-1} ref={ref}>
-        <Stack gap={3}>
-          <p className="cds--type-body-long-01">
-            <strong>Copy this API key now.</strong> It won&apos;t be shown again; OpenHarness keeps only its hash.
-          </p>
-          <CodeSnippet type="single" feedback="Copied">
-            {apiKey}
-          </CodeSnippet>
-        </Stack>
-      </Tile>
-    </Layer>
+    <Tile role="status" tabIndex={-1} ref={ref}>
+      <Stack gap={3}>
+        <p className="cds--type-body-long-01">
+          <strong>Copy this API key now.</strong> It won&apos;t be shown again; OpenHarness keeps only its hash.
+        </p>
+        <CodeSnippet type="single" feedback="Copied">
+          {apiKey}
+        </CodeSnippet>
+      </Stack>
+    </Tile>
   );
 }
 

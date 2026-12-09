@@ -45,9 +45,55 @@ $oh-white: map.merge(
   )
 );
 
+// Dark is pitch black: Carbon's Gray 100 with every surface one step down
+// the gray scale (page #000000, layer 01 #161616, layer 02 #262626, ...).
 $oh-g100: map.merge(
   themes.$g100,
   (
+    background: #000000,
+    layer-01: #161616,
+    layer-02: #262626,
+    layer-03: #393939,
+    layer-hover-01: #222222,
+    layer-hover-02: #333333,
+    layer-hover-03: #474747,
+    layer-active-01: #393939,
+    layer-active-02: #525252,
+    layer-active-03: #6f6f6f,
+    layer-selected-01: #262626,
+    layer-selected-02: #393939,
+    layer-selected-03: #525252,
+    layer-selected-hover-01: #333333,
+    layer-selected-hover-02: #474747,
+    layer-selected-hover-03: #5e5e5e,
+    layer-accent-01: #262626,
+    layer-accent-02: #393939,
+    layer-accent-03: #525252,
+    layer-accent-hover-01: #333333,
+    layer-accent-hover-02: #474747,
+    layer-accent-hover-03: #636363,
+    layer-accent-active-01: #525252,
+    layer-accent-active-02: #6f6f6f,
+    layer-accent-active-03: #8d8d8d,
+    field-01: #161616,
+    field-02: #262626,
+    field-03: #393939,
+    field-hover-01: #222222,
+    field-hover-02: #333333,
+    field-hover-03: #474747,
+    border-subtle-00: #262626,
+    border-subtle-01: #393939,
+    border-subtle-02: #525252,
+    border-subtle-03: #525252,
+    border-subtle-selected-01: #525252,
+    border-subtle-selected-02: #6f6f6f,
+    border-subtle-selected-03: #6f6f6f,
+    border-tile-01: #393939,
+    border-tile-02: #525252,
+    border-tile-03: #6f6f6f,
+    skeleton-background: #1c1c1c,
+    skeleton-element: #262626,
+    overlay: rgba(0, 0, 0, 0.75),
     interactive: $ink-dark,
     focus: #ffffff,
     border-interactive: $ink-dark,
@@ -58,7 +104,7 @@ $oh-g100: map.merge(
     link-inverse: #161616,
     icon-interactive: $ink-dark,
     background-brand: $ink-dark,
-    highlight: #393939,
+    highlight: #262626,
     support-error: $ink-dark,
     support-success: $ink-dark,
     support-warning: $ink-dark,
@@ -153,18 +199,18 @@ $oh-g100: map.merge(
 }
 .cds--g100 {
   @include theme.theme($oh-g100);
-  @include oh-components(#f4f4f4, #e0e0e0, #c6c6c6, #262626, #333333, #393939, #f4f4f4);
+  @include oh-components(#f4f4f4, #e0e0e0, #c6c6c6, #161616, #222222, #262626, #f4f4f4);
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     @include theme.theme($oh-g100);
-    @include oh-components(#f4f4f4, #e0e0e0, #c6c6c6, #262626, #333333, #393939, #f4f4f4);
+    @include oh-components(#f4f4f4, #e0e0e0, #c6c6c6, #161616, #222222, #262626, #f4f4f4);
     color-scheme: dark;
   }
 }
 :root[data-theme='dark'] {
   @include theme.theme($oh-g100);
-  @include oh-components(#f4f4f4, #e0e0e0, #c6c6c6, #262626, #333333, #393939, #f4f4f4);
+  @include oh-components(#f4f4f4, #e0e0e0, #c6c6c6, #161616, #222222, #262626, #f4f4f4);
   color-scheme: dark;
 }

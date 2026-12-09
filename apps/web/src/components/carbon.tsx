@@ -9,7 +9,7 @@
 // Page, PageHeader and Panel give every page the same Carbon structure
 // (Grid, Stack, Tile, productive type) without any CSS of our own.
 import Link from "next/link";
-import { Button, ButtonSet, Column, Grid, Stack, Tag, Tile, type ButtonProps } from "@carbon/react";
+import { Button, ButtonSet, Column, Grid, Layer, Stack, Tag, Tile, type ButtonProps } from "@carbon/react";
 import type { ReactNode } from "react";
 
 export {
@@ -131,7 +131,9 @@ export function PageHeader({
 }
 
 /** A section of a page: a Carbon tile with a heading, an optional line of
- *  description and optional actions, then its content. */
+ *  description and optional actions, then its content. The content sits on
+ *  the next Carbon layer, so fields and tiles inside stand out from the
+ *  panel (don't wrap them in another Layer). */
 export function Panel({
   title,
   description,
@@ -157,7 +159,9 @@ export function Panel({
             ) : null}
           </Stack>
         ) : null}
-        {children}
+        <Layer>
+          <Stack gap={5}>{children}</Stack>
+        </Layer>
       </Stack>
     </Tile>
   );

@@ -6,7 +6,6 @@ import {
   CodeSnippet,
   Column,
   Grid,
-  Layer,
   ListItem,
   OrderedList,
   RadioTile,
@@ -157,36 +156,34 @@ export function NewConnectionForm() {
 
         <Column lg={8} md={4} sm={4}>
           <aside aria-label={`What a ${help.label} connection needs`}>
-            <Layer>
-              <Tile>
-                <Stack gap={5}>
-                  <p className="cds--type-productive-heading-03">
-                    What {help.label} needs{help.available ? "" : " (planned)"}
-                  </p>
-                  <Stack gap={3}>
-                    <h3 className="cds--type-productive-heading-01">Authentication</h3>
-                    <p className="cds--type-body-long-01">{help.auth}</p>
-                  </Stack>
-                  <Stack gap={3}>
-                    <h3 className="cds--type-productive-heading-01">You&apos;ll need</h3>
-                    <UnorderedList>
-                      {help.needs.map((n) => (
-                        <ListItem key={n}>{n}</ListItem>
-                      ))}
-                    </UnorderedList>
-                  </Stack>
-                  <Stack gap={3}>
-                    <h3 className="cds--type-productive-heading-01">The connection can</h3>
-                    <UnorderedList>
-                      {help.grants.map((g) => (
-                        <ListItem key={g}>{g}</ListItem>
-                      ))}
-                    </UnorderedList>
-                  </Stack>
-                  <p className="cds--type-helper-text-01">{help.never}</p>
+            <Tile>
+              <Stack gap={5}>
+                <p className="cds--type-productive-heading-03">
+                  What {help.label} needs{help.available ? "" : " (planned)"}
+                </p>
+                <Stack gap={3}>
+                  <h3 className="cds--type-productive-heading-01">Authentication</h3>
+                  <p className="cds--type-body-long-01">{help.auth}</p>
                 </Stack>
-              </Tile>
-            </Layer>
+                <Stack gap={3}>
+                  <h3 className="cds--type-productive-heading-01">You&apos;ll need</h3>
+                  <UnorderedList>
+                    {help.needs.map((n) => (
+                      <ListItem key={n}>{n}</ListItem>
+                    ))}
+                  </UnorderedList>
+                </Stack>
+                <Stack gap={3}>
+                  <h3 className="cds--type-productive-heading-01">The connection can</h3>
+                  <UnorderedList>
+                    {help.grants.map((g) => (
+                      <ListItem key={g}>{g}</ListItem>
+                    ))}
+                  </UnorderedList>
+                </Stack>
+                <p className="cds--type-helper-text-01">{help.never}</p>
+              </Stack>
+            </Tile>
           </aside>
         </Column>
       </Grid>

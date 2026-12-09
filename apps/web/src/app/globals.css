@@ -43,3 +43,11 @@
   .cds--content { padding-block-start: var(--cds-spacing-10); }
   .oh-nav-brand a { padding-inline-start: 3.5rem; }
 }
+
+/* Carbon's grid inside a tile: a nested Grid is a subgrid that pulls itself
+   out by the parent column's gutter, which here would put fields past the
+   tile's padding. Inside a tile, start at the padding and end at it. */
+.cds--tile {
+  --cds-grid-mode-start: 0rem;
+  --cds-grid-mode-end: 1rem;
+}
