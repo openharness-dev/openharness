@@ -40,6 +40,10 @@ export const emailTemplates = {
     subject: "Reset your OpenHarness password",
     text: `Choose a new password with this link:\n\n${url}\n\nThe link expires in 1 hour. Resetting your password signs you out everywhere.${footer}`,
   }),
+  existingAccount: (signInUrl: string, resetUrl: string) => ({
+    subject: "You already have an OpenHarness account",
+    text: `Someone tried to create an OpenHarness account with this email address, but you already have one.\n\nSign in:\n\n${signInUrl}\n\nForgot your password? Reset it here:\n\n${resetUrl}${footer}`,
+  }),
   changeEmail: (newEmail: string, url: string) => ({
     subject: "Confirm your new OpenHarness email",
     text: `Someone asked to change your OpenHarness email to ${newEmail}. Approve the change with this link:\n\n${url}${footer}`,
