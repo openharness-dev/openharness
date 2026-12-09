@@ -8,7 +8,7 @@ name: Images and deploy
 #
 # Setup (docs/DEPLOY.md, "Prebuilt images"), in each GitHub environment
 # ("staging", "production"):
-#   secret   COOLIFY_TOKEN     Coolify API token with deploy and write access
+#   secret   COOLIFY_TOKEN     Coolify API token with read, write and deploy access
 #   variable COOLIFY_URL       e.g. https://coolify.example.com
 #   variable COOLIFY_APP_UUID  the Coolify resource for that environment
 # Without them the images are still pushed and the deploy step is skipped.
@@ -128,7 +128,12 @@ jobs:
           [ -n "$id" ] && [ "$id" != null ] || { echo "::error::Coolify did not queue a deployment"; exit 1; }
           echo "Coolify deployment $id"
           for _ in $(seq 1 90); do
-            status=$(curl -sS -H "$auth" "$base/deployments/$id" | jq -r .status)
+            code=$(curl -sS -o /tmp/dep -w '%{http_code}' -H "$auth" "$base/deployments/$id")
+            if [ "$code" != 200 ]; then
+              echo "::error::Coolify answered HTTP $code when asked for the deployment's status. The token needs read access as well as write and deploy."
+              exit 1
+            fi
+            status=$(jq -r '.status // empty' /tmp/dep)
             case "$status" in
               finished) echo "Deployed sha-${GITHUB_SHA::12}"; exit 0;;
               failed|cancelled*) echo "::error::Coolify deployment $status (see its log in Coolify)"; exit 1;;
