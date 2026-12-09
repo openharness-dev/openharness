@@ -115,6 +115,7 @@ type DeployStore interface {
 	ListConnections(ctx context.Context, orgID string) ([]Connection, error)
 	GetConnection(ctx context.Context, orgID, id string) (Connection, error)
 	RecordConnectionCheck(ctx context.Context, orgID, id string, a Actor, roleArn string, checkErr error) (Connection, error)
+	UpdateConnection(ctx context.Context, orgID, id string, a Actor, name, region string) (Connection, error)
 	DeleteConnection(ctx context.Context, orgID, id string, a Actor) error
 
 	CreateDeployment(ctx context.Context, orgID string, a Actor, in DeploymentInput, runDomain string, jobs Jobs) (Deployment, string, error)
@@ -264,6 +265,43 @@ func (p pool) RecordConnectionCheck(ctx context.Context, orgID, id string, a Act
 		}
 		if err := audit(ctx, tx, orgID, a, "connection.verify", "connection:"+id, summary); err != nil {
 			return err
+		}
+		c, err = connectionByID(ctx, tx, id)
+		return err
+	})
+	return c, err
+}
+
+// UpdateConnection renames a connection or changes its default region. A
+// new region needs a fresh check (the check runs there), so the connection
+// goes back to pending; the role ARN is kept so it can be re-verified.
+func (p pool) UpdateConnection(ctx context.Context, orgID, id string, a Actor, name, region string) (Connection, error) {
+	var c Connection
+	err := p.inOrgTx(ctx, orgID, true, func(tx pgx.Tx) error {
+		old, err := connectionByID(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `update cloud_connections set name = $2, default_region = $3,
+			status = case when default_region = $3 then status else 'pending' end,
+			last_error = case when default_region = $3 then last_error else null end
+			where id = $1 and deleted_at is null`, id, name, region); err != nil {
+			if isUniqueViolation(err) {
+				return errNameTaken
+			}
+			return err
+		}
+		var changes []string
+		if old.Name != name {
+			changes = append(changes, fmt.Sprintf("renamed %q to %q", old.Name, name))
+		}
+		if old.DefaultRegion != region {
+			changes = append(changes, fmt.Sprintf("region %s to %s", old.DefaultRegion, region))
+		}
+		if len(changes) > 0 {
+			if err := audit(ctx, tx, orgID, a, "connection.update", "connection:"+id, strings.Join(changes, ", ")); err != nil {
+				return err
+			}
 		}
 		c, err = connectionByID(ctx, tx, id)
 		return err

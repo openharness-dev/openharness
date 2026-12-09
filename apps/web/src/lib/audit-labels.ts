@@ -23,6 +23,16 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   "version.create": "Saved version",
   "version.restore": "Restored",
   "environment.promote": "Promoted",
+  "build.create": "Built",
+  "connection.create": "Connected",
+  "connection.verify": "Checked a cloud connection:",
+  "connection.update": "Changed a cloud connection:",
+  "connection.delete": "Removed the cloud connection",
+  "deployment.create": "Deployed",
+  "deployment.retry": "Retried deployment",
+  "deployment.destroy": "Removed deployment",
+  "endpoint_key.create": "Created an API key",
+  "endpoint_key.revoke": "Revoked an API key",
 };
 
 export function describeAudit(e: Pick<AuditEvent, "action" | "summary">): string {

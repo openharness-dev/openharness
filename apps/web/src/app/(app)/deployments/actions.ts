@@ -42,6 +42,22 @@ export async function verifyConnection(connectionId: string, roleArn: string): P
   return { connection: res.data };
 }
 
+/** Rename a connection or change its default region (the API re-checks the
+ *  existing role in a new region straight away). */
+export async function updateConnection(
+  connectionId: string,
+  changes: { name?: string; defaultRegion?: string },
+): Promise<{ error?: string; connection?: Connection }> {
+  const res = await api<Connection>(`${await orgBase()}/connections/${id(connectionId)}`, {
+    method: "PATCH",
+    body: changes,
+    timeoutMs: 30_000,
+  });
+  if (!res.ok) return { error: res.message };
+  revalidatePath("/cloud-accounts");
+  return { connection: res.data };
+}
+
 export async function deleteConnection(connectionId: string): Promise<Result> {
   const res = await api(`${await orgBase()}/connections/${id(connectionId)}`, { method: "DELETE" });
   if (!res.ok) return { error: res.message };
