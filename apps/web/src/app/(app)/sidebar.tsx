@@ -63,11 +63,14 @@ export function Sidebar({
   activeOrgId,
   user,
   canAudit,
+  savedCollapsed,
 }: {
   orgs: { id: string; name: string }[];
   activeOrgId: string;
   user: { name: string; email: string };
   canAudit: boolean;
+  /** From the oh-sidebar cookie; undefined until the user chooses. */
+  savedCollapsed?: boolean;
 }) {
   const path = usePathname();
   const router = useRouter();
@@ -98,8 +101,17 @@ export function Sidebar({
   const isCurrent = (i: Item) =>
     path === i.href || (!i.exact && path.startsWith(`${i.href}/`)) ? ("page" as const) : undefined;
 
-  // Beside the full-width harness editor the sidebar shrinks to icons.
-  const compact = /^\/harnesses\/[^/]+\/edit/.test(path);
+  // Icons only when the user chose it; until then, only beside the
+  // full-width harness editor. The choice is kept in a cookie the layout
+  // reads, so the server renders the same width (no jump on load).
+  const [collapsed, setCollapsed] = useState(savedCollapsed);
+  const compact = collapsed ?? /^\/harnesses\/[^/]+\/edit/.test(path);
+  const toggleCompact = () => {
+    const next = !compact;
+    setCollapsed(next);
+    const secure = window.location.protocol === "https:" ? "; secure" : "";
+    document.cookie = `oh-sidebar=${next ? "collapsed" : "expanded"}; path=/; max-age=31536000; samesite=lax${secure}`;
+  };
 
   return (
     <aside className="sidebar" data-open={open || undefined} data-compact={compact || undefined}>
@@ -181,6 +193,20 @@ export function Sidebar({
             </button>
             <ThemeToggle />
           </div>
+          <button
+            type="button"
+            className="sidebar-collapse"
+            onClick={toggleCompact}
+            aria-pressed={compact}
+            title={compact ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            <svg viewBox="0 0 16 16" {...stroke} aria-hidden="true">
+              <rect x="1.5" y="2" width="13" height="12" />
+              <path d="M5.5 2v12" />
+              {compact ? <path d="M8.5 6l2 2-2 2" /> : <path d="M11 6l-2 2 2 2" />}
+            </svg>
+            <span>{compact ? "Expand" : "Collapse sidebar"}</span>
+          </button>
         </div>
       </div>
     </aside>
