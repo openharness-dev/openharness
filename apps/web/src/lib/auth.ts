@@ -1,6 +1,7 @@
 import "server-only";
 import { APIError, betterAuth, type BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { createEmailVerificationToken } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { captcha, haveIBeenPwned, jwt, organization, twoFactor } from "better-auth/plugins";
 import { passkey } from "@better-auth/passkey";
@@ -79,6 +80,21 @@ function createAuth() {
       resetPasswordTokenExpiresIn: 60 * 60,
       sendResetPassword: async ({ user, url }) => {
         await sendEmail({ to: user.email, ...emailTemplates.resetPassword(url) });
+      },
+      // Signing up with an address that already has an account shows the same
+      // "check your inbox" screen, so the form can't reveal who has an account.
+      // The owner gets the email instead: a fresh verification link if the
+      // account was never verified, otherwise a sign-in reminder.
+      onExistingUserSignUp: async ({ user }) => {
+        if (!user.emailVerified) {
+          // Signed with the auth context's secret, like the sign-up link.
+          const ctx = await auth().$context;
+          const token = await createEmailVerificationToken(ctx.secret, user.email, undefined, DAY, { userId: user.id });
+          const url = `${ctx.baseURL}/verify-email?token=${token}&callbackURL=${encodeURIComponent("/")}`;
+          await sendEmail({ to: user.email, ...emailTemplates.verifyEmail(url) });
+          return;
+        }
+        await sendEmail({ to: user.email, ...emailTemplates.existingAccount(`${site}/sign-in`, `${site}/forgot-password`) });
       },
     },
     emailVerification: {
