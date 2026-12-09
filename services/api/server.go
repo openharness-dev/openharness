@@ -76,6 +76,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/orgs/{orgId}/connections", d(s.createConnection))
 	mux.HandleFunc("GET /v1/orgs/{orgId}/connections/{connectionId}/template", d(s.connectionTemplate))
 	mux.HandleFunc("POST /v1/orgs/{orgId}/connections/{connectionId}/verify", d(s.verifyConnection))
+	mux.HandleFunc("PATCH /v1/orgs/{orgId}/connections/{connectionId}", d(s.updateConnection))
 	mux.HandleFunc("DELETE /v1/orgs/{orgId}/connections/{connectionId}", d(s.deleteConnection))
 	mux.HandleFunc("GET /v1/orgs/{orgId}/deployments", d(s.listDeployments))
 	mux.HandleFunc("GET /v1/orgs/{orgId}/harnesses/{id}/deployments", d(s.listDeployments))

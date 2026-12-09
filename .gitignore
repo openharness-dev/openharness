@@ -16,3 +16,5 @@ qa-data/
 # Cloudflare Worker (edge/preview)
 edge/*/node_modules/
 edge/*/.wrangler/
+
+/services/worker/worker

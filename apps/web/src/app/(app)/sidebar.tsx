@@ -9,7 +9,7 @@ import { switchOrg } from "./actions";
 
 type Item = { href: string; label: string; icon: ReactNode; exact?: boolean };
 
-const stroke = { fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "square" as const };
+const stroke = { fill: "none", stroke: "currentColor", strokeWidth: 1.2, strokeLinecap: "square" as const };
 const icons = {
   overview: (
     <svg viewBox="0 0 16 16" {...stroke} aria-hidden="true">
@@ -54,6 +54,11 @@ const icons = {
     <svg viewBox="0 0 16 16" {...stroke} aria-hidden="true">
       <circle cx="8" cy="5.5" r="3" />
       <path d="M2 14.5c.6-2.8 3-4.5 6-4.5s5.4 1.7 6 4.5" />
+    </svg>
+  ),
+  signOut: (
+    <svg viewBox="0 0 16 16" {...stroke} aria-hidden="true">
+      <path d="M6 2.5H2.5v11H6M10.5 5l3 3-3 3M13.5 8H6" />
     </svg>
   ),
 };
@@ -115,27 +120,32 @@ export function Sidebar({
     document.cookie = `oh-sidebar=${next ? "collapsed" : "expanded"}; path=/; max-age=31536000; samesite=lax${secure}`;
   };
 
+  // One menu button (Carbon's header menu): it collapses the side nav to a
+  // rail on desktop and opens it over the page on phones.
+  const onMenu = () => {
+    if (window.matchMedia("(max-width: 860px)").matches) setOpenOn(open ? null : path);
+    else toggleCompact();
+  };
+
   return (
-    <aside className="sidebar" data-open={open || undefined} data-compact={compact || undefined}>
-      <div className="sidebar-head">
-        <Brand />
+    <>
+      <header className="shell-header" aria-label="OpenHarness">
         <button
           type="button"
-          className="sidebar-toggle"
-          aria-expanded={open}
-          aria-controls="sidebar-body"
-          onClick={() => setOpenOn(open ? null : path)}
+          className="shell-action shell-menu"
+          onClick={onMenu}
+          aria-expanded={open || !compact}
+          aria-controls="side-nav"
+          title={compact ? "Expand navigation" : "Collapse navigation"}
         >
           <span className="sr-only">Menu</span>
-          <svg viewBox="0 0 16 16" {...stroke} aria-hidden="true">
-            {open ? <path d="M3 3l10 10M13 3 3 13" /> : <path d="M2 4h12M2 8h12M2 12h12" />}
+          <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            {open ? <path d="M15.7 5.3 14.7 4.3 10 9 5.3 4.3 4.3 5.3 9 10l-4.7 4.7 1 1L10 11l4.7 4.7 1-1L11 10z" /> : <path d="M2 4h16v1.5H2zM2 9.25h16v1.5H2zM2 14.5h16V16H2z" />}
           </svg>
         </button>
-      </div>
-
-      <div className="sidebar-body" id="sidebar-body">
-        <label className="org-switch">
-          <span className="sidebar-label">Organization</span>
+        <Brand />
+        <label className="shell-org">
+          <span className="sr-only">Organization</span>
           <select
             value={activeOrgId}
             disabled={pending}
@@ -155,46 +165,65 @@ export function Sidebar({
               </option>
             ))}
           </select>
-          {pending ? <small className="sidebar-note" role="status">Switching…</small> : null}
-          {switchError ? (
-            <small className="sidebar-note bad" role="alert">
-              {switchError}
-            </small>
-          ) : null}
         </label>
+        {pending ? (
+          <span className="shell-note" role="status">
+            Switching…
+          </span>
+        ) : null}
+        {switchError ? (
+          <span className="shell-note" role="alert">
+            {switchError}
+          </span>
+        ) : null}
+        <span className="shell-spacer" />
+        <ThemeToggle />
+        <Link
+          className="shell-action"
+          href="/settings/account"
+          aria-current={path.startsWith("/settings/account") ? "page" : undefined}
+          title={user.email}
+        >
+          <span className="sr-only">Account</span>
+          {icons.account}
+        </Link>
+      </header>
 
-        <nav className="sidebar-nav" aria-label="Main">
-          {groups.map((g) => (
-            <div className="sidebar-group" key={g.label || "top"}>
-              {g.label ? <p className="sidebar-label">{g.label}</p> : null}
-              {g.items.map((i) => (
-                <Link key={i.href} href={i.href} aria-current={isCurrent(i)} title={compact ? i.label : undefined}>
-                  {i.icon}
-                  <span>{i.label}</span>
-                  <Pending />
-                </Link>
-              ))}
-            </div>
-          ))}
-        </nav>
+      <aside className="sidebar" id="side-nav" data-open={open || undefined} data-compact={compact || undefined}>
+        <div className="sidebar-body">
+          <nav className="sidebar-nav" aria-label="Main">
+            {groups.map((g) => (
+              <div className="sidebar-group" key={g.label || "top"}>
+                {g.label ? <p className="sidebar-label">{g.label}</p> : null}
+                {g.items.map((i) => (
+                  <Link key={i.href} href={i.href} aria-current={isCurrent(i)} title={compact ? i.label : undefined}>
+                    {i.icon}
+                    <span>{i.label}</span>
+                    <Pending />
+                  </Link>
+                ))}
+              </div>
+            ))}
+          </nav>
 
-        <div className="sidebar-foot">
-          <Link
-            className="sidebar-user"
-            href="/settings/account"
-            aria-current={path.startsWith("/settings/account") ? "page" : undefined}
-          >
-            {icons.account}
-            <span>
-              <strong>{user.name || "Account"}</strong>
-              <small>{user.email}</small>
-            </span>
-          </Link>
-          <div className="sidebar-actions">
+          <div className="sidebar-foot">
+            <Link
+              className="sidebar-user"
+              href="/settings/account"
+              aria-current={path.startsWith("/settings/account") ? "page" : undefined}
+              title={compact ? "Account" : undefined}
+            >
+              {icons.account}
+              <span>
+                <strong>{user.name || "Account"}</strong>
+                <small>{user.email}</small>
+              </span>
+            </Link>
             <button
               type="button"
-              className="btn secondary small"
+              className="sidebar-signout"
               disabled={signingOut}
+              title={compact ? "Sign out" : undefined}
               onClick={async () => {
                 setSigningOut(true);
                 try {
@@ -205,27 +234,13 @@ export function Sidebar({
                 }
               }}
             >
-              {signingOut ? "Signing out…" : "Sign out"}
+              {icons.signOut}
+              <span>{signingOut ? "Signing out…" : "Sign out"}</span>
             </button>
-            <ThemeToggle />
           </div>
-          <button
-            type="button"
-            className="sidebar-collapse"
-            onClick={toggleCompact}
-            aria-pressed={compact}
-            title={compact ? "Expand sidebar" : "Collapse sidebar"}
-          >
-            <svg viewBox="0 0 16 16" {...stroke} aria-hidden="true">
-              <rect x="1.5" y="2" width="13" height="12" />
-              <path d="M5.5 2v12" />
-              {compact ? <path d="M8.5 6l2 2-2 2" /> : <path d="M11 6l-2 2 2 2" />}
-            </svg>
-            <span>{compact ? "Expand" : "Collapse sidebar"}</span>
-          </button>
         </div>
-      </div>
-    </aside>
+      </aside>
+    </>
   );
 }
 

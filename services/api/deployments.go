@@ -191,29 +191,96 @@ func (s *Server) verifyConnection(w http.ResponseWriter, r *http.Request) {
 		s.deployError(w, r, "get connection", err)
 		return
 	}
-	var checkErr error
-	if m[1] != c.AccountID {
-		checkErr = errors.New("that role is in account " + m[1] + ", not " + c.AccountID)
-	} else {
-		token, err := s.oidc.Mint(connectionSubject(orgID, c.ID), "sts.amazonaws.com", 5*time.Minute)
-		if err != nil {
-			s.internalError(w, r, "mint token", err)
-			return
-		}
-		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
-		defer cancel()
-		account, err := s.cloud.VerifyAWS(ctx, body.RoleArn, c.DefaultRegion, token)
-		switch {
-		case err != nil:
-			checkErr = err
-		case account != c.AccountID:
-			checkErr = errors.New("AWS reported account " + account + ", not " + c.AccountID)
-		}
+	checkErr, err := s.checkRole(r.Context(), orgID, c, body.RoleArn, m[1])
+	if err != nil {
+		s.internalError(w, r, "mint token", err)
+		return
 	}
 	c, err = s.deploys.RecordConnectionCheck(r.Context(), orgID, id, actor(r), body.RoleArn, checkErr)
 	if err != nil {
 		s.deployError(w, r, "record check", err)
 		return
+	}
+	writeJSON(w, http.StatusOK, c)
+}
+
+// checkRole assumes roleArn with a fresh token for this connection and makes
+// a read-only call in its default region. checkErr is the user-facing reason
+// it failed (nil when it worked); err is an internal failure.
+func (s *Server) checkRole(ctx context.Context, orgID string, c Connection, roleArn, roleAccount string) (checkErr, err error) {
+	if roleAccount != c.AccountID {
+		return errors.New("that role is in account " + roleAccount + ", not " + c.AccountID), nil
+	}
+	token, err := s.oidc.Mint(connectionSubject(orgID, c.ID), "sts.amazonaws.com", 5*time.Minute)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	account, err := s.cloud.VerifyAWS(ctx, roleArn, c.DefaultRegion, token)
+	switch {
+	case err != nil:
+		return err, nil
+	case account != c.AccountID:
+		return errors.New("AWS reported account " + account + ", not " + c.AccountID), nil
+	}
+	return nil, nil
+}
+
+// updateConnection renames a connection or changes its default region. The
+// role doesn't depend on the region, so after a region change the existing
+// role is checked again there straight away (no new stack needed).
+func (s *Server) updateConnection(w http.ResponseWriter, r *http.Request) {
+	orgID, id, ok := s.connectionAccess(w, r, ConnectionManage)
+	if !ok {
+		return
+	}
+	var body struct {
+		Name          *string `json:"name"`
+		DefaultRegion *string `json:"defaultRegion"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	c, err := s.deploys.GetConnection(r.Context(), orgID, id)
+	if err != nil {
+		s.deployError(w, r, "get connection", err)
+		return
+	}
+	name, region := c.Name, c.DefaultRegion
+	if body.Name != nil {
+		n, ok := cleanName(*body.Name)
+		if !ok {
+			writeError(w, http.StatusBadRequest, "bad_request", "name is required (at most 64 characters)")
+			return
+		}
+		name = n
+	}
+	if body.DefaultRegion != nil {
+		if !awsRegionRe.MatchString(*body.DefaultRegion) {
+			writeError(w, http.StatusBadRequest, "bad_request", "defaultRegion must be an AWS region such as us-east-1")
+			return
+		}
+		region = *body.DefaultRegion
+	}
+	regionChanged := region != c.DefaultRegion
+	c, err = s.deploys.UpdateConnection(r.Context(), orgID, id, actor(r), name, region)
+	if err != nil {
+		s.deployError(w, r, "update connection", err)
+		return
+	}
+	if regionChanged && c.RoleArn != nil {
+		if m := awsRoleArnRe.FindStringSubmatch(*c.RoleArn); m != nil {
+			checkErr, err := s.checkRole(r.Context(), orgID, c, *c.RoleArn, m[1])
+			if err != nil {
+				s.internalError(w, r, "mint token", err)
+				return
+			}
+			if c, err = s.deploys.RecordConnectionCheck(r.Context(), orgID, id, actor(r), *c.RoleArn, checkErr); err != nil {
+				s.deployError(w, r, "record check", err)
+				return
+			}
+		}
 	}
 	writeJSON(w, http.StatusOK, c)
 }

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Alert, Field, useAction, useConfirm } from "@/components/form";
 import { LocalTime } from "@/components/local-time";
 import { AWS_REGIONS, type Connection } from "@/lib/deploy-types";
-import { connectionTemplate, createConnection, deleteConnection, verifyConnection } from "../deployments/actions";
+import { connectionTemplate, createConnection, deleteConnection, updateConnection, verifyConnection } from "../deployments/actions";
 
 type Provider = "aws" | "gcp" | "azure";
 
@@ -174,6 +174,9 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
   const [stack, setStack] = useState<{ filename: string; stackName: string }>();
   const pill = c.status === "verified" ? "ok" : c.status === "failed" ? "bad" : "muted";
   const { confirm, dialog } = useConfirm();
+  const [editing, setEditing] = useState(false);
+  // A deny from an organization policy usually means the region isn't allowed.
+  const regionBlocked = c.status === "failed" && /service control policy|UnauthorizedOperation|OptInRequired/i.test(c.lastError ?? "");
 
   return (
     <section className="card section">
@@ -193,6 +196,48 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
       </p>
       {c.roleArn ? <p className="mono small">{c.roleArn}</p> : null}
       {c.status === "failed" && c.lastError ? <p className="alert error">{c.lastError}</p> : null}
+      {regionBlocked && canManage && !editing ? (
+        <p className="small">
+          AWS refused this region for the account (often an organization policy that allows only some regions).{" "}
+          <button type="button" className="linklike" onClick={() => setEditing(true)}>
+            Change the default region
+          </button>{" "}
+          to one it allows; the same role is checked there, no new stack needed.
+        </p>
+      ) : null}
+      {editing ? (
+        <form
+          className="form-row connection-edit"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            const name = String(f.get("name")).trim();
+            const defaultRegion = String(f.get("region"));
+            run(async () => {
+              const res = await updateConnection(c.id, { name, defaultRegion });
+              if (res.error) return res.error;
+              setEditing(false);
+              router.refresh();
+            }, "Saved.");
+          }}
+        >
+          <Field label="Name" name="name" required maxLength={64} defaultValue={c.name} />
+          <label className="field">
+            <span>Default region</span>
+            <select name="region" defaultValue={c.defaultRegion}>
+              {((AWS_REGIONS as readonly string[]).includes(c.defaultRegion) ? [...AWS_REGIONS] : [c.defaultRegion, ...AWS_REGIONS]).map((r) => (
+                <option key={r}>{r}</option>
+              ))}
+            </select>
+          </label>
+          <button className="btn" disabled={pending}>
+            {pending ? (c.roleArn ? "Saving and checking…" : "Saving…") : "Save"}
+          </button>
+          <button type="button" className="btn secondary" disabled={pending} onClick={() => setEditing(false)}>
+            Cancel
+          </button>
+        </form>
+      ) : null}
       <Alert>{error}</Alert>
       <Alert kind="ok">{done}</Alert>
 
@@ -258,6 +303,11 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
 
       {canManage ? (
         <div className="btn-row">
+          {!editing ? (
+            <button type="button" className="btn secondary small" disabled={pending} onClick={() => setEditing(true)}>
+              Edit
+            </button>
+          ) : null}
           {c.status === "verified" ? (
             <button
               type="button"
