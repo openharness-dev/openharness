@@ -15,7 +15,7 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <h1>Build your agent</h1>
-      <p>Shape every part of the harness, test it live, then ship it to your own cloud. Free to start.</p>
+      <p>Shape every part of the harness, test it live, then ship it to your own AWS, Google Cloud or Azure account. Free to start.</p>
       <SignUpForm config={publicAuthConfig()} next={target} nonce={nonce} />
     </>
   );

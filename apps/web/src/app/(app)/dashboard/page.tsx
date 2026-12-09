@@ -88,7 +88,7 @@ export default async function Dashboard() {
           href="/cloud-accounts"
           label="Cloud accounts"
           value={connections?.length}
-          note={connections && connections.length > verified ? `${connections.length - verified} not verified` : "AWS"}
+          note={connections && connections.length > verified ? `${connections.length - verified} not verified` : "AWS · Google Cloud · Azure"}
         />
         <Stat href="/settings/org" label="Members" value={members} note={canInvite ? "Invite your team" : org.name} />
       </section>

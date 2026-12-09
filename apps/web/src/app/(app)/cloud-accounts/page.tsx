@@ -15,8 +15,9 @@ export default async function ConnectionsPage() {
     <main className="page">
       <h1 className="page-title">Cloud accounts</h1>
       <p className="page-sub">
-        Your agents run in AWS accounts you own. Each connection is a role that trusts only short-lived OpenHarness
-        tokens (5 minutes, that connection only), so no AWS keys are ever shared or stored.
+        Your agents run in cloud accounts you own: AWS today, with Google Cloud and Azure coming soon. Each connection is
+        a role that trusts only short-lived OpenHarness tokens (5 minutes, that connection only), so no cloud keys are
+        ever shared or stored.
       </p>
       {canManage ? <NewConnectionForm /> : null}
       {!res.ok ? (
