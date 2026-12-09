@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { invitation, organization, user } from "@/db/schema";
 import { Topbar } from "@/components/topbar";
-import { Column, Content, Grid, LinkButton, PageHeader, Stack } from "@/components/carbon";
+import { AuthColumn, Content, LinkButton, PageHeader } from "@/components/carbon";
 import { FullWidth } from "../../(auth)/full-width";
 import { ROLE_LABELS, isRole } from "@/lib/permissions";
 import { requireUser } from "@/lib/session";
@@ -83,11 +83,7 @@ export default async function InvitePage({ params }: { params: Promise<{ id: str
     <>
       <Topbar />
       <Content>
-        <Grid>
-          <Column sm={4} md={4} lg={6} xlg={5}>
-            <Stack gap={7}>{body}</Stack>
-          </Column>
-        </Grid>
+        <AuthColumn>{body}</AuthColumn>
       </Content>
     </>
   );

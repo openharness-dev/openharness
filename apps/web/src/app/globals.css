@@ -44,10 +44,44 @@
   .oh-nav-brand a { padding-inline-start: 3.5rem; }
 }
 
-/* Carbon's grid inside a tile: a nested Grid is a subgrid that pulls itself
-   out by the parent column's gutter, which here would put fields past the
-   tile's padding. Inside a tile, start at the padding and end at it. */
+/* Carbon's grid inside the page and inside tiles. A nested Grid is a
+   subgrid that pulls itself out by the parent column's gutter (so tiles on
+   a narrow grid hang past the panels around them, and fields in a tile
+   start past its padding); a Grid that isn't nested keeps the grid's outer
+   margin. Here both start and end flush with the content around them. */
+.oh-page,
 .cds--tile {
   --cds-grid-mode-start: 0rem;
   --cds-grid-mode-end: 1rem;
 }
+.cds--tile .cds--css-grid {
+  inline-size: auto;
+  max-inline-size: none;
+  padding-inline: 0;
+  margin-inline: calc(var(--cds-grid-gutter-start) * -1) calc(var(--cds-grid-gutter-end) * -1);
+}
+
+/* Buttons in a set are as wide as their label (Carbon caps them at a
+   quarter of the row, which wraps longer labels onto two lines). */
+.cds--btn-set:not(.cds--btn-set--fluid) .cds--btn {
+  flex: 0 0 auto;
+  inline-size: auto;
+  max-inline-size: none;
+}
+
+/* A panel's heading on the left, its actions on the right. */
+.oh-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--cds-spacing-05);
+}
+.oh-panel-head > :first-child { flex: 1 1 20rem; }
+
+/* Tab panels line up with the tabs and the page title above them. */
+.cds--tab-content { padding-inline: 0; }
+
+/* Sign-in and the other public forms. */
+.oh-auth { padding-block: var(--cds-spacing-09); }
+.oh-auth .cds--tile { padding: var(--cds-spacing-07); }

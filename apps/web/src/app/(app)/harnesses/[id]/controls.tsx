@@ -14,6 +14,7 @@ import {
   TableBody,
   TableCell,
   TableContainer,
+  TableHead,
   TableHeader,
   TableRow,
   UnorderedList,
@@ -142,14 +143,24 @@ export function EnvironmentsPanel({
       <Alert>{error}</Alert>
       <Alert kind="ok">{done}</Alert>
       <TableContainer>
-        <Table aria-label="Environments">
+        <Table aria-label="Environments" size="md">
+          <TableHead>
+            <TableRow>
+              <TableHeader>Environment</TableHeader>
+              <TableHeader>Version</TableHeader>
+              <TableHeader>Updated</TableHeader>
+              <TableHeader>Point at</TableHeader>
+            </TableRow>
+          </TableHead>
           <TableBody>
             {ENVIRONMENTS.map((env) => {
               const e = byName[env];
               const allowed = env === "production" ? canProd : canWrite;
               return (
                 <TableRow key={env}>
-                  <TableHeader scope="row">{env}</TableHeader>
+                  <TableCell>
+                    <strong>{env}</strong>
+                  </TableCell>
                   <TableCell>
                     {e ? <span className="cds--type-code-01">v{e.version}</span> : <span className="cds--type-label-01">not set</span>}
                   </TableCell>
