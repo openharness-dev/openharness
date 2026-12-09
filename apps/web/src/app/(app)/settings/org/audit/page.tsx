@@ -58,11 +58,18 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
           </table>
         </div>
       )}
-      {next ? (
+      {next || before ? (
         <div className="btn-row mt">
-          <Link className="btn secondary" href={`/settings/org/audit?before=${next}`}>
-            Older
-          </Link>
+          {before ? (
+            <Link className="btn secondary" href="/settings/org/audit">
+              Newest
+            </Link>
+          ) : null}
+          {next ? (
+            <Link className="btn secondary" href={`/settings/org/audit?before=${next}`}>
+              Older
+            </Link>
+          ) : null}
         </div>
       ) : null}
     </div>

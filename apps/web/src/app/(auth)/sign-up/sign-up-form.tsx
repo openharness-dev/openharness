@@ -55,8 +55,8 @@ export function SignUpForm({ config, next, nonce }: { config: PublicAuthConfig; 
           maxLength={128}
           hint="At least 12 characters. Passwords found in known data breaches are refused."
         />
-        <Turnstile siteKey={config.turnstileSiteKey} nonce={nonce} onToken={setCaptcha} />
-        <button className="btn block" disabled={pending}>
+        <Turnstile siteKey={config.turnstileSiteKey} nonce={nonce} onToken={setCaptcha} resetKey={error} />
+        <button className="btn block" disabled={pending || (Boolean(config.turnstileSiteKey) && !captcha)}>
           {pending ? "Creating account…" : "Create account"}
         </button>
       </form>

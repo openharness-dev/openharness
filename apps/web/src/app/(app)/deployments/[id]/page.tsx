@@ -138,6 +138,7 @@ export default async function DeploymentPage({ params }: { params: Promise<{ id:
 
       <section className="card section">
         <h2>Events</h2>
+        {d.events.length === 0 ? <p className="empty">No events yet.</p> : null}
         <ul className="events">
           {d.events.map((e, i) => (
             <li key={i}>

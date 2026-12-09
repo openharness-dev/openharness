@@ -355,8 +355,10 @@ jobs:
           # tables, their RLS, and River's queue tables are in place).
           curl -fsS -b jar $B/deployments -o deployments.html
           grep -q "Nothing deployed yet" deployments.html || { echo "::error::deployments page did not load"; sed 's/<[^>]*>/ /g' deployments.html | tr -s ' ' | head -c 800; exit 1; }
-          curl -fsS -b jar $B/deployments/connections -o connections.html
-          grep -q "Connect an AWS account" connections.html || { echo "::error::connections page did not load"; sed 's/<[^>]*>/ /g' connections.html | tr -s ' ' | head -c 800; exit 1; }
+          curl -fsS -b jar $B/cloud-accounts -o connections.html
+          grep -q "Connect a cloud account" connections.html || { echo "::error::cloud accounts page did not load"; sed 's/<[^>]*>/ /g' connections.html | tr -s ' ' | head -c 800; exit 1; }
+          # The old address redirects to Cloud accounts.
+          curl -sS -b jar -o /dev/null -w '%{redirect_url}' $B/deployments/connections | grep -q "/cloud-accounts$" || { echo "::error::/deployments/connections does not redirect to /cloud-accounts"; exit 1; }
           # Signed in: the builder catalog and a test instance (preview
           # service, gVisor) work through web.
           curl -fsS -b jar $B/api/catalog | jq -e '.public == true'

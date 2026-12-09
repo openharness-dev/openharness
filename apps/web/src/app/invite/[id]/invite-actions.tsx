@@ -1,6 +1,6 @@
 "use client";
 import { authClient, errorMessage } from "@/lib/auth-client";
-import { Alert, useAction } from "@/components/form";
+import { Alert, NAVIGATING, useAction } from "@/components/form";
 import { switchOrg } from "../../(app)/actions";
 
 export function InviteActions({ id }: { id: string }) {
@@ -16,12 +16,14 @@ export function InviteActions({ id }: { id: string }) {
           run(async () => {
             const { data, error } = await authClient.organization.acceptInvitation({ invitationId: id });
             if (error || !data) return errorMessage(error);
-            await switchOrg(data.member.organizationId);
+            const err = await switchOrg(data.member.organizationId);
+            if (err) return `You joined, but we couldn't switch to the organization: ${err} Open it from the sidebar.`;
             window.location.assign("/dashboard");
+            return NAVIGATING;
           })
         }
       >
-        Accept and join
+        {pending ? "Joining…" : "Accept and join"}
       </button>
       <button
         type="button"
@@ -32,6 +34,7 @@ export function InviteActions({ id }: { id: string }) {
             const { error } = await authClient.organization.rejectInvitation({ invitationId: id });
             if (error) return errorMessage(error);
             window.location.assign("/dashboard");
+            return NAVIGATING;
           })
         }
       >

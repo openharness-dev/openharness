@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { authClient, errorMessage } from "@/lib/auth-client";
-import { Alert, Field, useAction } from "@/components/form";
+import { Alert, Field, NAVIGATING, useAction, useConfirm } from "@/components/form";
 import { switchOrg } from "../../actions";
 
 export function GeneralSection({ orgId, name }: { orgId: string; name: string }) {
@@ -24,7 +24,7 @@ export function GeneralSection({ orgId, name }: { orgId: string; name: string })
       >
         <Field label="Organization name" name="name" defaultValue={name} required maxLength={60} />
         <button className="btn secondary" disabled={pending}>
-          Save
+          {pending ? "Saving…" : "Save"}
         </button>
       </form>
       <div className="mt">
@@ -67,7 +67,7 @@ export function NewOrgSection() {
         <Field label="Name" name="name" required maxLength={60} />
         <Field label="URL name" name="slug" placeholder="acme" maxLength={40} hint="Lowercase letters, numbers and dashes." />
         <button className="btn secondary" disabled={pending}>
-          Create
+          {pending ? "Creating…" : "Create"}
         </button>
       </form>
       <div className="mt">
@@ -79,8 +79,10 @@ export function NewOrgSection() {
 
 export function LeaveSection({ orgId, orgName }: { orgId: string; orgName: string }) {
   const { pending, error, run } = useAction();
+  const { confirm, dialog } = useConfirm();
   return (
     <section className="card section danger-zone">
+      {dialog}
       <h2>Leave {orgName}</h2>
       <p>You&apos;ll lose access until someone invites you again. The last owner can&apos;t leave.</p>
       <Alert>{error}</Alert>
@@ -88,16 +90,23 @@ export function LeaveSection({ orgId, orgName }: { orgId: string; orgName: strin
         type="button"
         className="btn danger"
         disabled={pending}
-        onClick={() => {
-          if (!confirm(`Leave ${orgName}?`)) return;
+        onClick={async () => {
+          const ok = await confirm({
+            title: `Leave ${orgName}?`,
+            body: <p>You lose access to its harnesses and deployments until someone invites you again.</p>,
+            confirmLabel: "Leave organization",
+            danger: true,
+          });
+          if (!ok) return;
           run(async () => {
             const { error } = await authClient.organization.leave({ organizationId: orgId });
             if (error) return errorMessage(error);
             window.location.assign("/dashboard");
+            return NAVIGATING;
           });
         }}
       >
-        Leave organization
+        {pending ? "Leaving…" : "Leave organization"}
       </button>
     </section>
   );

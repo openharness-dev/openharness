@@ -3,7 +3,8 @@
 // (like the original builder's field() helper) and edits go through the
 // editor context, which clones the spec, applies the change, then autosaves
 // and revalidates.
-import { createContext, useContext, useId, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useState, type ReactNode } from "react";
+import { copyText } from "@/components/form";
 import type { BuiltinTool, Component, Spec } from "@/lib/spec.generated";
 import { getPath, isPlainObject, setPath } from "./spec-path";
 
@@ -26,6 +27,10 @@ export type EditorCtx = {
   harnessId: string;
   /** True when the draft on the server matches the editor (nothing pending). */
   saved: boolean;
+  /** Autosave state, so steps can explain why something waits on it. */
+  status: "saved" | "unsaved" | "saving" | "conflict" | "error" | "readonly";
+  /** True when the validator couldn't be reached; errors is [] then. */
+  validationDown: boolean;
 };
 
 export const Editor = createContext<EditorCtx | null>(null);
@@ -484,7 +489,7 @@ export function Callout({ kind, children }: { kind: "info" | "warn" | "danger"; 
 }
 
 export function CodeBlock({ text, lang }: { text: string; lang?: string }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"idle" | "ok" | "failed">("idle");
   return (
     <div className="code-wrap">
       {lang ? <span className="code-lang">{lang}</span> : null}
@@ -492,12 +497,11 @@ export function CodeBlock({ text, lang }: { text: string; lang?: string }) {
         type="button"
         className="btn secondary small code-copy"
         onClick={async () => {
-          await navigator.clipboard.writeText(text).catch(() => undefined);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
+          setCopied((await copyText(text)) ? "ok" : "failed");
+          setTimeout(() => setCopied("idle"), 2000);
         }}
       >
-        {copied ? "Copied" : "Copy"}
+        {copied === "ok" ? "Copied" : copied === "failed" ? "Copy failed" : "Copy"}
       </button>
       <pre className="code">
         <code>{text}</code>
@@ -505,6 +509,9 @@ export function CodeBlock({ text, lang }: { text: string; lang?: string }) {
     </div>
   );
 }
+
+let listIdSeq = 0;
+const newListId = () => `li-${++listIdSeq}`;
 
 /** Editor for an array of objects at `path`. */
 export function ListEditor<T>({
@@ -544,6 +551,49 @@ export function ListEditor<T>({
       }
       fn(arr);
     });
+
+  // Stable keys that follow items through removes and reorders, so a
+  // field's local state (a half-typed number, its error) stays with its
+  // item. Kept in step with the list if it changes from elsewhere.
+  const [ids, setIds] = useState<string[]>(() => list.map(() => newListId()));
+  let keys = ids;
+  if (ids.length !== list.length) {
+    keys = list.length > ids.length ? [...ids, ...list.slice(ids.length).map(() => newListId())] : ids.slice(0, list.length);
+    setIds(keys);
+  }
+  const move = (from: number, to: number) => {
+    mutate((a) => ([a[from], a[to]] = [a[to], a[from]]));
+    setIds((k) => {
+      const n = [...k];
+      [n[from], n[to]] = [n[to], n[from]];
+      return n;
+    });
+  };
+
+  // Removing autosaves at once, so offer an undo for a few seconds instead
+  // of asking first.
+  const [removed, setRemoved] = useState<{ item: T; index: number; id: string; label: string } | null>(null);
+  useEffect(() => {
+    if (!removed) return;
+    const t = setTimeout(() => setRemoved(null), 8000);
+    return () => clearTimeout(t);
+  }, [removed]);
+  const remove = (i: number) => {
+    setRemoved({ item: structuredClone(list[i]), index: i, id: keys[i], label: itemLabel(list[i], i) });
+    mutate((a) => void a.splice(i, 1));
+    setIds((k) => k.filter((_, j) => j !== i));
+  };
+  const undo = () => {
+    if (!removed) return;
+    const { item, index, id } = removed;
+    mutate((a) => void a.splice(Math.min(index, a.length), 0, item));
+    setIds((k) => {
+      const n = [...k];
+      n.splice(Math.min(index, n.length), 0, id);
+      return n;
+    });
+    setRemoved(null);
+  };
   return (
     <div className="field wide list-editor">
       {title ? (
@@ -556,7 +606,7 @@ export function ListEditor<T>({
       <div className="list">
         {list.length === 0 ? <p className="list-empty">{empty}</p> : null}
         {list.map((item, i) => (
-          <div className="list-item" key={i}>
+          <div className="list-item" key={keys[i]}>
             <div className="list-item-head">
               <span className="list-item-index mono">{String(i + 1).padStart(2, "0")}</span>
               <span className="list-item-title">{itemLabel(item, i)}</span>
@@ -565,16 +615,16 @@ export function ListEditor<T>({
                   {reorder ? (
                     <>
                       <button type="button" className="btn secondary small" aria-label={`Move ${noun} ${i + 1} up`} disabled={i === 0}
-                        onClick={() => mutate((a) => ([a[i - 1], a[i]] = [a[i], a[i - 1]]))}>
+                        onClick={() => move(i, i - 1)}>
                         ↑
                       </button>
                       <button type="button" className="btn secondary small" aria-label={`Move ${noun} ${i + 1} down`} disabled={i === list.length - 1}
-                        onClick={() => mutate((a) => ([a[i + 1], a[i]] = [a[i], a[i + 1]]))}>
+                        onClick={() => move(i, i + 1)}>
                         ↓
                       </button>
                     </>
                   ) : null}
-                  <button type="button" className="btn danger small" aria-label={`Remove ${noun} ${i + 1}`} onClick={() => mutate((a) => a.splice(i, 1))}>
+                  <button type="button" className="btn danger small" aria-label={`Remove ${noun} ${i + 1}`} onClick={() => remove(i)}>
                     Remove
                   </button>
                 </div>
@@ -584,6 +634,16 @@ export function ListEditor<T>({
           </div>
         ))}
       </div>
+      {removed ? (
+        <div className="list-undo" role="status">
+          <span>
+            Removed {removed.label || noun}.
+          </span>
+          <button type="button" className="btn secondary small" onClick={undo}>
+            Undo
+          </button>
+        </div>
+      ) : null}
       {readOnly ? null : (
         <div className="list-add">
           <button type="button" className="btn secondary small" onClick={() => mutate((a) => void a.push(newItem()))}>

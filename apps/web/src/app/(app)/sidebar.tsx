@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 import { authClient } from "@/lib/auth-client";
@@ -75,6 +75,8 @@ export function Sidebar({
   const path = usePathname();
   const router = useRouter();
   const [pending, start] = useTransition();
+  const [switchError, setSwitchError] = useState<string>();
+  const [signingOut, setSigningOut] = useState(false);
   // The phone menu is open only on the page it was opened on, so following
   // a link closes it.
   const [openOn, setOpenOn] = useState<string | null>(null);
@@ -139,10 +141,11 @@ export function Sidebar({
             disabled={pending}
             onChange={(e) => {
               const id = e.target.value;
+              setSwitchError(undefined);
               start(async () => {
                 const err = await switchOrg(id);
-                if (err) alert(err);
-                router.refresh();
+                if (err) setSwitchError(err);
+                else router.refresh();
               });
             }}
           >
@@ -152,6 +155,12 @@ export function Sidebar({
               </option>
             ))}
           </select>
+          {pending ? <small className="sidebar-note" role="status">Switching…</small> : null}
+          {switchError ? (
+            <small className="sidebar-note bad" role="alert">
+              {switchError}
+            </small>
+          ) : null}
         </label>
 
         <nav className="sidebar-nav" aria-label="Main">
@@ -162,6 +171,7 @@ export function Sidebar({
                 <Link key={i.href} href={i.href} aria-current={isCurrent(i)} title={compact ? i.label : undefined}>
                   {i.icon}
                   <span>{i.label}</span>
+                  <Pending />
                 </Link>
               ))}
             </div>
@@ -184,12 +194,18 @@ export function Sidebar({
             <button
               type="button"
               className="btn secondary small"
+              disabled={signingOut}
               onClick={async () => {
-                await authClient.signOut();
-                window.location.assign("/");
+                setSigningOut(true);
+                try {
+                  await authClient.signOut();
+                } finally {
+                  // Leave even if the request failed: the next page checks the session.
+                  window.location.assign("/");
+                }
               }}
             >
-              Sign out
+              {signingOut ? "Signing out…" : "Sign out"}
             </button>
             <ThemeToggle />
           </div>
@@ -211,4 +227,10 @@ export function Sidebar({
       </div>
     </aside>
   );
+}
+
+/** A small spinner on the link that was just clicked, until its page loads. */
+function Pending() {
+  const { pending } = useLinkStatus();
+  return pending ? <i className="nav-pending" role="status" aria-label="Loading" /> : null;
 }
