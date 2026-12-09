@@ -131,7 +131,7 @@ export function Panel({
         <CardHeader>
           {title ? <CardTitle className="text-sm font-semibold">{title}</CardTitle> : null}
           {description ? <CardDescription className="text-sm">{description}</CardDescription> : null}
-          {actions ? <CardAction className="flex flex-wrap gap-2">{actions}</CardAction> : null}
+          {actions ? <CardAction className="flex flex-wrap gap-2 self-center">{actions}</CardAction> : null}
         </CardHeader>
       ) : null}
       {children ? <CardContent className="flex flex-col gap-4 text-sm">{children}</CardContent> : null}

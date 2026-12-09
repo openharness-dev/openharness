@@ -9,6 +9,7 @@ import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import {
+  BuildingsIcon,
   CaretUpDownIcon,
   CheckIcon,
   CloudIcon,
@@ -201,9 +202,9 @@ function Nav({
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild size="lg" tooltip="OpenHarness overview">
+            <SidebarMenuButton asChild size="lg" tooltip="OpenHarness overview" className="group-data-[collapsible=icon]:justify-center">
               <Link href="/dashboard" onClick={closeOnPhone}>
-                <OpenHarnessMark size={20} />
+                <OpenHarnessMark size={18} />
                 <span className="text-sm font-semibold group-data-[collapsible=icon]:hidden">OpenHarness</span>
               </Link>
             </SidebarMenuButton>
@@ -211,9 +212,10 @@ function Nav({
           <SidebarMenuItem>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <SidebarMenuButton tooltip="Switch organization" className="border">
-                  {pending ? <Spinner /> : <CaretUpDownIcon />}
+                <SidebarMenuButton tooltip="Switch organization" className="border group-data-[collapsible=icon]:border-transparent">
+                  {pending ? <Spinner /> : <BuildingsIcon />}
                   <span className="truncate">{pending ? "Switching…" : (activeOrg?.name ?? "Organization")}</span>
+                  <CaretUpDownIcon className="ml-auto group-data-[collapsible=icon]:hidden" />
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent side={isMobile ? "bottom" : "right"} align="start" className="min-w-56">

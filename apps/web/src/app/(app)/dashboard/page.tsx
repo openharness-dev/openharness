@@ -120,7 +120,7 @@ export default async function Dashboard() {
           <Panel
             title="Recent harnesses"
             actions={
-              <LinkButton variant="ghost" size="sm" href="/harnesses">
+              <LinkButton variant="outline" size="sm" href="/harnesses">
                 All harnesses
               </LinkButton>
             }
@@ -138,14 +138,14 @@ export default async function Dashboard() {
                       .slice(0, 5)
                       .map((h) => (
                         <TableRow key={h.id}>
-                          <TableCell>
+                          <TableCell className="w-full">
                             <TextLink href={`/harnesses/${h.id}`}>{h.name}</TextLink>
                             <div className="text-xs text-muted-foreground">
                               <LocalTime iso={h.updatedAt} />
                             </div>
                           </TableCell>
-                          <TableCell>
-                            <div className="flex flex-wrap items-center gap-2">
+                          <TableCell className="text-right">
+                            <div className="flex flex-wrap items-center justify-end gap-2">
                               {h.latestVersion ? (
                                 <span className="font-mono text-xs">v{h.latestVersion}</span>
                               ) : (
@@ -169,7 +169,7 @@ export default async function Dashboard() {
           <Panel
             title="Cloud accounts"
             actions={
-              <LinkButton variant="ghost" size="sm" href="/cloud-accounts">
+              <LinkButton variant="outline" size="sm" href="/cloud-accounts">
                 Manage
               </LinkButton>
             }
@@ -187,13 +187,13 @@ export default async function Dashboard() {
                   <TableBody>
                     {connections.slice(0, 5).map((c) => (
                       <TableRow key={c.id}>
-                        <TableCell>
+                        <TableCell className="w-full">
                           <strong>{c.name}</strong>
                           <div className="font-mono text-xs text-muted-foreground">
                             AWS {c.accountId} · {c.defaultRegion}
                           </div>
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="text-right">
                           <StatusTag tone={c.status === "verified" ? "ok" : c.status === "failed" ? "bad" : "muted"}>{c.status}</StatusTag>
                         </TableCell>
                       </TableRow>
@@ -209,7 +209,7 @@ export default async function Dashboard() {
           <Panel
             title="Deployments"
             actions={
-              <LinkButton variant="ghost" size="sm" href="/deployments">
+              <LinkButton variant="outline" size="sm" href="/deployments">
                 All deployments
               </LinkButton>
             }
@@ -230,13 +230,13 @@ export default async function Dashboard() {
                       .slice(0, 5)
                       .map((d) => (
                         <TableRow key={d.id}>
-                          <TableCell>
+                          <TableCell className="w-full">
                             <TextLink href={`/deployments/${d.id}`}>{d.harnessName}</TextLink>
                             <div className="text-xs text-muted-foreground">
                               {d.environment} v{d.version} · {d.connectionName} · {d.region}
                             </div>
                           </TableCell>
-                          <TableCell>
+                          <TableCell className="text-right">
                             <StatusTag tone={statusPill[d.status]}>{d.status}</StatusTag>
                           </TableCell>
                         </TableRow>
@@ -251,7 +251,7 @@ export default async function Dashboard() {
             <Panel
               title="Recent activity"
               actions={
-                <LinkButton variant="ghost" size="sm" href="/settings/org/audit">
+                <LinkButton variant="outline" size="sm" href="/settings/org/audit">
                   Audit log
                 </LinkButton>
               }
@@ -266,7 +266,7 @@ export default async function Dashboard() {
                     <TableBody>
                       {events.map((e) => (
                         <TableRow key={e.id}>
-                          <TableCell>
+                          <TableCell className="w-full">
                             {describeAudit(e)}
                             <div className="text-xs text-muted-foreground">
                               {e.actorName ?? "Deleted user"} · <LocalTime iso={new Date(e.at).toISOString()} />
