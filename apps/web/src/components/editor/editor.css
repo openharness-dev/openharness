@@ -26,7 +26,8 @@
 .side-foot { margin: 1rem 0.5rem 0; }
 .err-text { color: var(--bad); }
 
-.ed-main { padding: 1.6rem clamp(1rem, 3vw, 2.2rem) 3rem; max-width: 980px; }
+.ed-main { padding: 1.6rem clamp(1rem, 3vw, 2.2rem) 3rem; min-width: 0; }
+.ed-main .why p, .ed-main > p { max-width: 75ch; }
 .ed-step-count { margin: 0; font-size: 0.75rem; color: var(--muted); }
 .ed-step-title { margin: 0.2rem 0 0.4rem; font-size: clamp(1.7rem, 3vw, 2.3rem); line-height: 1; letter-spacing: -0.025em; text-transform: uppercase; }
 .ed-step-title:focus { outline: none; }
