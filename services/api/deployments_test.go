@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http/httptest"
@@ -23,6 +24,7 @@ type recordingVerifier struct {
 	mu      sync.Mutex
 	issuer  *OIDCIssuer
 	subject string
+	region  string
 	err     error
 }
 
@@ -34,6 +36,7 @@ func (v *recordingVerifier) VerifyAWS(_ context.Context, roleArn, region, token 
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	v.subject = claims["sub"].(string)
+	v.region = region
 	if v.err != nil {
 		return "", v.err
 	}
@@ -164,6 +167,29 @@ func TestRealDatabaseDeployments(t *testing.T) {
 	expect(code, out, 200, "verify")
 	if out["status"] != "verified" || verifier.subject != "org:"+orgA+":connection:"+cid {
 		t.Fatalf("verified = %v (token subject %q)", out, verifier.subject)
+	}
+
+	// Changing the default region re-checks the existing role there (no new
+	// stack): a region the account blocks fails, an allowed one verifies.
+	code, out = call("dev", "PATCH", base+"/connections/"+cid, map[string]any{"defaultRegion": "ap-south-1"})
+	expect(code, out, 403, "developer edits a connection")
+	code, out = call("owner", "PATCH", base+"/connections/"+cid, map[string]any{"defaultRegion": "mars-1"})
+	expect(code, out, 400, "bad region")
+	verifier.mu.Lock()
+	verifier.err = errors.New("UnauthorizedOperation: explicit deny in a service control policy")
+	verifier.mu.Unlock()
+	code, out = call("owner", "PATCH", base+"/connections/"+cid, map[string]any{"defaultRegion": "ap-south-1"})
+	expect(code, out, 200, "region the account blocks")
+	if out["status"] != "failed" || out["defaultRegion"] != "ap-south-1" || verifier.region != "ap-south-1" || !strings.Contains(out["lastError"].(string), "service control policy") {
+		t.Fatalf("blocked region = %v (checked in %q)", out, verifier.region)
+	}
+	verifier.mu.Lock()
+	verifier.err = nil
+	verifier.mu.Unlock()
+	code, out = call("owner", "PATCH", base+"/connections/"+cid, map[string]any{"defaultRegion": "eu-west-1", "name": "Main AWS"})
+	expect(code, out, 200, "allowed region and rename")
+	if out["status"] != "verified" || out["defaultRegion"] != "eu-west-1" || out["name"] != "Main AWS" || verifier.region != "eu-west-1" {
+		t.Fatalf("allowed region = %v (checked in %q)", out, verifier.region)
 	}
 
 	// Deployments: developers deploy dev and staging, only owners/admins production.

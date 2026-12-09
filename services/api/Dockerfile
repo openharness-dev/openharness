@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Control-plane API. Build context is the repo root (the module replaces
 # `openharness` with ../.. to share the spec package).
-FROM golang:1.26-bookworm AS build
+FROM golang:1.27-bookworm AS build
 WORKDIR /src
 COPY go.mod ./
 COPY spec ./spec
