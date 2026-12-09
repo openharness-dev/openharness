@@ -1,24 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { api } from "@/lib/api";
 import { ENVIRONMENTS, type HarnessSummary } from "@/lib/harness-types";
 import { can, requireOrg } from "@/lib/session";
 import { LocalTime } from "@/components/local-time";
 import { Alert } from "@/components/form";
-import {
-  Page,
-  PageHeader,
-  Panel,
-  Stack,
-  StatusTag,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/carbon";
+import { Page, PageHeader, Panel, StatusTag, TableFrame, TextLink } from "@/components/page";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { NewHarnessForm } from "./new-harness-form";
 
 export const metadata: Metadata = { title: "Harnesses" };
@@ -44,40 +31,38 @@ export default async function HarnessesPage() {
           }
         />
       ) : (
-        <TableContainer>
+        <TableFrame>
           <Table aria-label="Harnesses">
-            <TableHead>
+            <TableHeader>
               <TableRow>
-                <TableHeader>Name</TableHeader>
-                <TableHeader>Latest</TableHeader>
-                <TableHeader>Environments</TableHeader>
-                <TableHeader>Edited</TableHeader>
+                <TableHead>Name</TableHead>
+                <TableHead>Latest</TableHead>
+                <TableHead>Environments</TableHead>
+                <TableHead>Edited</TableHead>
               </TableRow>
-            </TableHead>
+            </TableHeader>
             <TableBody>
               {res.data.harnesses.map((h) => (
                 <TableRow key={h.id}>
                   <TableCell>
-                    <Link href={`/harnesses/${h.id}`} className="cds--link">
-                      {h.name}
-                    </Link>
-                    {h.description ? <div className="cds--type-label-01">{h.description}</div> : null}
+                    <TextLink href={`/harnesses/${h.id}`}>{h.name}</TextLink>
+                    {h.description ? <div className="text-xs text-muted-foreground">{h.description}</div> : null}
                   </TableCell>
                   <TableCell>
                     {h.latestVersion ? (
-                      <span className="cds--type-code-01">v{h.latestVersion}</span>
+                      <span className="font-mono text-xs">v{h.latestVersion}</span>
                     ) : (
-                      <span className="cds--type-label-01">draft</span>
+                      <span className="text-xs text-muted-foreground">draft</span>
                     )}
                   </TableCell>
                   <TableCell>
-                    <Stack orientation="horizontal" gap={3}>
+                    <div className="flex flex-wrap items-center gap-2">
                       {ENVIRONMENTS.filter((e) => h.environments[e]).map((e) => (
                         <StatusTag key={e} tone="muted">
                           {e} v{h.environments[e]}
                         </StatusTag>
                       ))}
-                    </Stack>
+                    </div>
                   </TableCell>
                   <TableCell>
                     <LocalTime iso={h.updatedAt} />
@@ -87,7 +72,7 @@ export default async function HarnessesPage() {
               ))}
             </TableBody>
           </Table>
-        </TableContainer>
+        </TableFrame>
       )}
     </Page>
   );

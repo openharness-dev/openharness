@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { publicAuthConfig } from "@/env";
-import { PageHeader } from "@/components/carbon";
+import { PageHeader } from "@/components/page";
 import { ForgotForm } from "./forgot-form";
 
 export const metadata: Metadata = { title: "Reset your password" };

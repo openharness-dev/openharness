@@ -1,6 +1,8 @@
 "use client";
-import { Button, InlineNotification } from "@carbon/react";
 import { useState } from "react";
+import { InfoIcon } from "@phosphor-icons/react/ssr";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 
 /** Shown when the session is too old for the security settings: sign out
@@ -8,16 +10,13 @@ import { authClient } from "@/lib/auth-client";
 export function ReauthNotice() {
   const [busy, setBusy] = useState(false);
   return (
-    <InlineNotification
-      kind="info"
-      lowContrast
-      hideCloseButton
-      title="Sign in again to manage security settings"
-      subtitle="Your password, passkeys and signed-in devices need a sign-in from the last hour."
-    >
-      <div>
+    <Alert role="status">
+      <InfoIcon />
+      <AlertTitle>Sign in again to manage security settings</AlertTitle>
+      <AlertDescription>
+        <p>Your password, passkeys and signed-in devices need a sign-in from the last hour.</p>
         <Button
-          kind="tertiary"
+          variant="outline"
           size="sm"
           disabled={busy}
           onClick={async () => {
@@ -31,7 +30,7 @@ export function ReauthNotice() {
         >
           {busy ? "Signing out…" : "Sign in again"}
         </Button>
-      </div>
-    </InlineNotification>
+      </AlertDescription>
+    </Alert>
   );
 }

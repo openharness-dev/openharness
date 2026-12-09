@@ -1,5 +1,5 @@
 "use client";
-import { CodeSnippet, Stack } from "@carbon/react";
+import { CodeBlock } from "@/components/code-block";
 import { Field, Half, Help, RadioCards, Section, useEditor } from "../fields";
 
 const NAME_RE = /^[a-zA-Z0-9_-]{1,64}$/;
@@ -42,13 +42,13 @@ export function IdentityStep() {
           help="Hard limit for one chat completion request, tool calls included."
         />
         <Half>
-          <Stack gap={3}>
-            <span className="cds--label">Base URL</span>
-            <CodeSnippet type="single" feedback="Copied" copyButtonDescription="Copy" aria-label="Base URL">
-              {`http://${host}:${sv.port || 8080}/v1`}
-            </CodeSnippet>
+          <div role="group" aria-labelledby="base-url-label" className="flex flex-col gap-2">
+            <span id="base-url-label" className="text-xs leading-none">
+              Base URL
+            </span>
+            <CodeBlock>{`http://${host}:${sv.port || 8080}/v1`}</CodeBlock>
             <Help>Routes: POST /chat/completions, GET /models, GET /health.</Help>
-          </Stack>
+          </div>
         </Half>
       </Section>
       <Section title="Authentication">

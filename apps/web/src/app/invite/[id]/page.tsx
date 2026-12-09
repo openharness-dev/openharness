@@ -3,8 +3,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { invitation, organization, user } from "@/db/schema";
 import { Topbar } from "@/components/topbar";
-import { AuthColumn, Content, LinkButton, PageHeader } from "@/components/carbon";
-import { FullWidth } from "../../(auth)/full-width";
+import { AuthColumn, LinkButton, PageHeader } from "@/components/page";
 import { ROLE_LABELS, isRole } from "@/lib/permissions";
 import { requireUser } from "@/lib/session";
 import { InviteActions } from "./invite-actions";
@@ -45,9 +44,9 @@ export default async function InvitePage({ params }: { params: Promise<{ id: str
             </>
           }
         />
-        <FullWidth>
-          <LinkButton href="/dashboard">Go to your overview</LinkButton>
-        </FullWidth>
+        <LinkButton href="/dashboard" className="w-full">
+          Go to your overview
+        </LinkButton>
       </>
     );
   } else if (inv.status !== "pending" || inv.expiresAt < new Date()) {
@@ -57,9 +56,9 @@ export default async function InvitePage({ params }: { params: Promise<{ id: str
           title="This invitation has expired"
           description={<>Ask {inv.inviterName || "the person who invited you"} to send a new one.</>}
         />
-        <FullWidth>
-          <LinkButton href="/dashboard">Go to your overview</LinkButton>
-        </FullWidth>
+        <LinkButton href="/dashboard" className="w-full">
+          Go to your overview
+        </LinkButton>
       </>
     );
   } else {
@@ -82,9 +81,9 @@ export default async function InvitePage({ params }: { params: Promise<{ id: str
   return (
     <>
       <Topbar />
-      <Content>
+      <main id="main">
         <AuthColumn>{body}</AuthColumn>
-      </Content>
+      </main>
     </>
   );
 }

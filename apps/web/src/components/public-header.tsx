@@ -1,11 +1,10 @@
 "use client";
 // The header on public pages (sign-in, sign-up, invitations, not found):
-// Carbon's UI shell header in Gray 100, with GitHub, Sign in or Dashboard,
-// and the theme switch.
+// the mark and name, GitHub, Sign in or Dashboard, and the theme switch.
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
-import { Header, HeaderGlobalAction, HeaderGlobalBar, HeaderMenuItem, HeaderName, HeaderNavigation, Theme } from "@carbon/react";
-import { Asleep, Light } from "@carbon/icons-react";
+import { MoonIcon, SunIcon } from "@phosphor-icons/react/ssr";
+import { Button } from "@/components/ui/button";
 import { OpenHarnessMark } from "./logo";
 
 const subscribe = () => () => {};
@@ -19,44 +18,42 @@ export function PublicHeader({ signedIn, savedTheme }: { signedIn: boolean; save
   const [chosen, setChosen] = useState(savedTheme);
   const theme = chosen ?? system;
   return (
-    <Theme theme="g100">
-      <Header aria-label="OpenHarness">
-        <HeaderName as={Link} href="/" prefix="">
-          <span className="oh-brand">
-            <OpenHarnessMark />
-            OpenHarness
-          </span>
-        </HeaderName>
-        <HeaderNavigation aria-label="Main">
-          <HeaderMenuItem href="https://github.com/openharness-dev/openharness" rel="noreferrer">
+    <header className="sticky top-0 z-20 flex h-12 items-center gap-2 border-b bg-background/90 px-4 backdrop-blur">
+      <Link href="/" className="mr-auto flex items-center gap-2 text-sm font-semibold">
+        <OpenHarnessMark />
+        OpenHarness
+      </Link>
+      <nav aria-label="Main" className="flex items-center gap-1">
+        <Button asChild variant="ghost">
+          <a href="https://github.com/openharness-dev/openharness" rel="noreferrer">
             GitHub
-          </HeaderMenuItem>
-          {signedIn ? (
-            <HeaderMenuItem as={Link} href="/dashboard">
-              Dashboard
-            </HeaderMenuItem>
-          ) : (
-            <HeaderMenuItem as={Link} href="/sign-in">
-              Sign in
-            </HeaderMenuItem>
-          )}
-        </HeaderNavigation>
-        <HeaderGlobalBar>
-          <HeaderGlobalAction
-            aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-            tooltipAlignment="end"
-            onClick={() => {
-              const next = theme === "dark" ? "light" : "dark";
-              document.documentElement.dataset.theme = next;
-              const secure = window.location.protocol === "https:" ? "; secure" : "";
-              document.cookie = `oh-theme=${next}; path=/; max-age=31536000; samesite=lax${secure}`;
-              setChosen(next);
-            }}
-          >
-            {theme === "dark" ? <Light size={20} /> : <Asleep size={20} />}
-          </HeaderGlobalAction>
-        </HeaderGlobalBar>
-      </Header>
-    </Theme>
+          </a>
+        </Button>
+        {signedIn ? (
+          <Button asChild variant="ghost">
+            <Link href="/dashboard">Dashboard</Link>
+          </Button>
+        ) : (
+          <Button asChild variant="ghost">
+            <Link href="/sign-in">Sign in</Link>
+          </Button>
+        )}
+      </nav>
+      <Button
+        variant="outline"
+        size="icon"
+        aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+        title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+        onClick={() => {
+          const next = theme === "dark" ? "light" : "dark";
+          document.documentElement.dataset.theme = next;
+          const secure = window.location.protocol === "https:" ? "; secure" : "";
+          document.cookie = `oh-theme=${next}; path=/; max-age=31536000; samesite=lax${secure}`;
+          setChosen(next);
+        }}
+      >
+        {theme === "dark" ? <SunIcon /> : <MoonIcon />}
+      </Button>
+    </header>
   );
 }

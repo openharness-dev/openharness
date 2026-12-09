@@ -1,7 +1,9 @@
 "use client";
 import { useActionState, useState } from "react";
-import { Button, Column, Grid, Select, SelectItem, Stack } from "@carbon/react";
-import { Panel } from "@/components/carbon";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Panel } from "@/components/page";
 import { Alert, Field } from "@/components/form";
 import { PRESETS } from "@/lib/harness-types";
 import { createHarness } from "./actions";
@@ -15,40 +17,41 @@ export function NewHarnessForm() {
   return (
     <Panel title="New harness">
       <form action={action}>
-        <Stack gap={5}>
+        <div className="flex flex-col gap-4">
           <Alert>{state?.error}</Alert>
-          <Grid narrow>
-            <Column lg={6} md={4} sm={4}>
-              <Field
-                label="Name"
-                name="name"
-                required
-                maxLength={64}
-                placeholder="Support agent"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </Column>
-            <Column lg={6} md={4} sm={4}>
-              <Select
+          <div className="grid gap-4 md:grid-cols-2">
+            <Field
+              label="Name"
+              name="name"
+              required
+              maxLength={64}
+              placeholder="Support agent"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="new-harness-preset">Start from</Label>
+              <NativeSelect
                 id="new-harness-preset"
-                labelText="Start from"
                 name="preset"
+                className="w-full"
                 value={preset}
                 onChange={(e) => setPreset(e.target.value)}
               >
                 {PRESETS.map((p) => (
-                  <SelectItem key={p.id} value={p.id} text={p.label} />
+                  <NativeSelectOption key={p.id} value={p.id}>
+                    {p.label}
+                  </NativeSelectOption>
                 ))}
-              </Select>
-            </Column>
-          </Grid>
+              </NativeSelect>
+            </div>
+          </div>
           <div>
             <Button type="submit" disabled={pending}>
               {pending ? "Creating…" : "Create"}
             </Button>
           </div>
-        </Stack>
+        </div>
       </form>
     </Panel>
   );

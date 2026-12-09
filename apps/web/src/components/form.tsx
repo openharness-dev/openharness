@@ -1,54 +1,73 @@
 "use client";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { InlineNotification, Modal, PasswordInput, TextInput } from "@carbon/react";
+import { EyeIcon, EyeSlashIcon, InfoIcon, WarningIcon, CheckCircleIcon } from "@phosphor-icons/react/ssr";
+import { Alert as UiAlert, AlertDescription } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
+import { Label } from "@/components/ui/label";
 
-/** A Carbon inline notification (low contrast, no close button). */
+/** A message in the page: errors announce themselves, others are status. */
 export function Alert({ kind = "error", children }: { kind?: "error" | "ok" | "info"; children: ReactNode }) {
   if (!children) return null;
+  const Icon = kind === "error" ? WarningIcon : kind === "ok" ? CheckCircleIcon : InfoIcon;
   return (
-    <InlineNotification
-      kind={kind === "ok" ? "success" : kind}
-      lowContrast
-      hideCloseButton
-      role={kind === "error" ? "alert" : "status"}
-    >
-      {children}
-    </InlineNotification>
+    <UiAlert role={kind === "error" ? "alert" : "status"} className={kind === "error" ? "border-foreground" : undefined}>
+      <Icon />
+      <AlertDescription className="text-foreground">{children}</AlertDescription>
+    </UiAlert>
   );
 }
 
-type FieldProps = { label: string; hint?: ReactNode; invalidText?: ReactNode } & Omit<
+type FieldProps = { label: ReactNode; hint?: ReactNode; invalidText?: ReactNode } & Omit<
   React.InputHTMLAttributes<HTMLInputElement>,
   "size"
 >;
 
-/** A Carbon text input (or password input, with show/hide) with its label
- *  and helper text. Takes the usual input props. */
-export function Field({ label, hint, invalidText, id, type, ...input }: FieldProps) {
+/** A labelled text input (a password input gets a show/hide button), with
+ *  helper text or an error under it. Takes the usual input props. */
+export function Field({ label, hint, invalidText, id, type, className, ...input }: FieldProps) {
   const auto = useId();
   const fieldId = id ?? auto;
-  if (type === "password") {
-    return (
-      <PasswordInput
-        {...(input as Omit<React.ComponentProps<typeof PasswordInput>, "id" | "labelText">)}
-        id={fieldId}
-        labelText={label}
-        helperText={hint}
-        invalid={Boolean(invalidText)}
-        invalidText={invalidText}
-      />
-    );
-  }
+  const [shown, setShown] = useState(false);
+  const noteId = `${fieldId}-note`;
+  const note = invalidText ?? hint;
+  const described = note ? { "aria-describedby": noteId } : {};
   return (
-    <TextInput
-      {...(input as Omit<React.ComponentProps<typeof TextInput>, "id" | "labelText">)}
-      id={fieldId}
-      type={type}
-      labelText={label}
-      helperText={hint}
-      invalid={Boolean(invalidText)}
-      invalidText={invalidText}
-    />
+    <div className={className ? `flex flex-col gap-2 ${className}` : "flex flex-col gap-2"}>
+      <Label htmlFor={fieldId}>{label}</Label>
+      {type === "password" ? (
+        <InputGroup>
+          <InputGroupInput id={fieldId} type={shown ? "text" : "password"} aria-invalid={Boolean(invalidText) || undefined} {...described} {...input} />
+          <InputGroupAddon align="inline-end">
+            <InputGroupButton
+              size="icon-xs"
+              aria-label={shown ? "Hide password" : "Show password"}
+              title={shown ? "Hide password" : "Show password"}
+              onClick={() => setShown((v) => !v)}
+            >
+              {shown ? <EyeSlashIcon /> : <EyeIcon />}
+            </InputGroupButton>
+          </InputGroupAddon>
+        </InputGroup>
+      ) : (
+        <Input id={fieldId} type={type} aria-invalid={Boolean(invalidText) || undefined} {...described} {...input} />
+      )}
+      {note ? (
+        <p id={noteId} className={invalidText ? "text-xs font-medium text-foreground" : "text-xs text-muted-foreground"}>
+          {note}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -143,39 +162,50 @@ export function useConfirm() {
   }
 
   const blocked = Boolean(opts?.typeToConfirm) && typed !== opts?.typeToConfirm;
-  const dialog = opts ? (
-    <Modal
-      open
-      danger={opts.danger}
-      size="sm"
-      modalHeading={opts.title}
-      primaryButtonText={opts.confirmLabel}
-      secondaryButtonText="Cancel"
-      primaryButtonDisabled={blocked}
-      onRequestSubmit={() => {
-        if (!blocked) close(true);
-      }}
-      onRequestClose={() => close(false)}
-      onSecondarySubmit={() => close(false)}
-    >
-      {opts.body ? <div className="cds--type-body-long-01">{opts.body}</div> : null}
-      {opts.typeToConfirm ? (
-        <TextInput
-          id={typeId}
-          data-modal-primary-focus
-          autoComplete="off"
-          spellCheck={false}
-          labelText={
-            <>
-              Type <strong className="cds--type-code-02">{opts.typeToConfirm}</strong> to confirm
-            </>
-          }
-          value={typed}
-          onChange={(e) => setTyped(e.target.value)}
-        />
+  const dialog = (
+    <AlertDialog open={Boolean(opts)} onOpenChange={(open) => !open && close(false)}>
+      {opts ? (
+        <AlertDialogContent>
+          <form
+            className="contents"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!blocked) close(true);
+            }}
+          >
+            <AlertDialogHeader>
+              <AlertDialogTitle>{opts.title}</AlertDialogTitle>
+              {opts.body ? <AlertDialogDescription asChild><div className="text-sm">{opts.body}</div></AlertDialogDescription> : null}
+            </AlertDialogHeader>
+            {opts.typeToConfirm ? (
+              <div className="flex flex-col gap-2">
+                <Label htmlFor={typeId}>
+                  <span>
+                    Type <strong className="font-mono">{opts.typeToConfirm}</strong> to confirm
+                  </span>
+                </Label>
+                <Input id={typeId} autoFocus autoComplete="off" spellCheck={false} value={typed} onChange={(e) => setTyped(e.target.value)} />
+              </div>
+            ) : null}
+            <AlertDialogFooter>
+              <AlertDialogCancel type="button">Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                type="submit"
+                disabled={blocked}
+                onClick={(e) => {
+                  // Radix would close the dialog as a cancel; resolve as a yes instead.
+                  e.preventDefault();
+                  if (!blocked) close(true);
+                }}
+              >
+                {opts.confirmLabel}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </form>
+        </AlertDialogContent>
       ) : null}
-    </Modal>
-  ) : null;
+    </AlertDialog>
+  );
   return { confirm, dialog };
 }
 

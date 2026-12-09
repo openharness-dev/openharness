@@ -88,7 +88,7 @@ export function PromptStep() {
       <Section
         title="Assembled prompt preview"
         right={
-          <p className="cds--type-helper-text-01">
+          <p className="text-xs text-muted-foreground tabular-nums">
             {text.length.toLocaleString()} chars · ~{Math.ceil(text.length / 4).toLocaleString()} tokens
           </p>
         }

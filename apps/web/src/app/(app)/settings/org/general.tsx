@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { Button, Stack } from "@carbon/react";
-import { Panel } from "@/components/carbon";
+import { Button } from "@/components/ui/button";
+import { Panel } from "@/components/page";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import { Alert, Field, NAVIGATING, useAction, useConfirm } from "@/components/form";
 import { switchOrg } from "../../actions";
@@ -22,14 +22,14 @@ export function GeneralSection({ orgId, name }: { orgId: string; name: string })
           }, "Saved.");
         }}
       >
-        <Stack gap={5}>
+        <div className="flex flex-col gap-4">
           <Field label="Organization name" name="name" defaultValue={name} required maxLength={60} />
           <div>
-            <Button type="submit" kind="tertiary" disabled={pending}>
+            <Button type="submit" variant="outline" disabled={pending}>
               {pending ? "Saving…" : "Save"}
             </Button>
           </div>
-        </Stack>
+        </div>
       </form>
       <Alert>{error}</Alert>
       <Alert kind="ok">{done}</Alert>
@@ -67,7 +67,7 @@ export function NewOrgSection() {
           });
         }}
       >
-        <Stack gap={5}>
+        <div className="flex flex-col gap-4">
           <Field label="Name" name="name" required maxLength={60} />
           <Field
             label="URL name"
@@ -77,11 +77,11 @@ export function NewOrgSection() {
             hint="Lowercase letters, numbers and dashes."
           />
           <div>
-            <Button type="submit" kind="tertiary" disabled={pending}>
+            <Button type="submit" variant="outline" disabled={pending}>
               {pending ? "Creating…" : "Create"}
             </Button>
           </div>
-        </Stack>
+        </div>
       </form>
       <Alert>{error}</Alert>
     </Panel>
@@ -101,7 +101,7 @@ export function LeaveSection({ orgId, orgName }: { orgId: string; orgName: strin
       <div>
         <Button
           type="button"
-          kind="danger--tertiary"
+          variant="outline"
           disabled={pending}
           onClick={async () => {
             const ok = await confirm({

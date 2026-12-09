@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { getSession } from "@/lib/session";
 import { PublicHeader } from "./public-header";
 
-/** The public header: GitHub, and Sign in or Dashboard (Carbon UI shell). */
+/** The public header: GitHub, and Sign in or Dashboard. */
 export async function Topbar() {
   // The landing page must render even if the database is down.
   const session = await getSession().catch(() => null);

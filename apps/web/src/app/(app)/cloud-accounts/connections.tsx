@@ -1,27 +1,17 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import {
-  Button,
-  CodeSnippet,
-  Column,
-  Grid,
-  ListItem,
-  OrderedList,
-  RadioTile,
-  Select,
-  SelectItem,
-  Stack,
-  TextInput,
-  Tile,
-  TileGroup,
-  UnorderedList,
-} from "@carbon/react";
+import { DownloadSimpleIcon } from "@phosphor-icons/react/ssr";
+import { CodeBlock } from "@/components/code-block";
 import { Alert, Field, useAction, useConfirm } from "@/components/form";
 import { LocalTime } from "@/components/local-time";
+import { Panel, StatusTag } from "@/components/page";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { AWS_REGIONS, type Connection } from "@/lib/deploy-types";
-import { Download } from "@carbon/icons-react";
-import { Panel, StatusTag } from "@/components/carbon";
 import { connectionTemplate, createConnection, deleteConnection, updateConnection, verifyConnection } from "../deployments/actions";
 
 type Provider = "aws" | "gcp" | "azure";
@@ -95,23 +85,30 @@ export function NewConnectionForm() {
 
   return (
     <Panel title="Connect a cloud account">
-      <TileGroup<Provider> name="provider" aria-label="Cloud provider" valueSelected={provider} onChange={(p) => setProvider(p)}>
-        <Grid narrow>
-          {(Object.keys(PROVIDERS) as Provider[]).map((p) => (
-            <Column key={p} lg={4} md={4} sm={4}>
-              <RadioTile id={`provider-${p}`} value={p}>
-                <Stack gap={3}>
-                  <span className="cds--type-productive-heading-02">{PROVIDERS[p].label}</span>
-                  <span className="cds--type-label-01">{PROVIDERS[p].available ? "Available" : "Coming soon"}</span>
-                </Stack>
-              </RadioTile>
-            </Column>
-          ))}
-        </Grid>
-      </TileGroup>
+      <RadioGroup
+        name="provider"
+        aria-label="Cloud provider"
+        value={provider}
+        onValueChange={(p) => setProvider(p as Provider)}
+        className="grid gap-2 sm:grid-cols-3"
+      >
+        {(Object.keys(PROVIDERS) as Provider[]).map((p) => (
+          <Label
+            key={p}
+            htmlFor={`provider-${p}`}
+            className="flex cursor-pointer items-start gap-3 border p-4 has-data-[state=checked]:border-foreground has-data-[state=checked]:bg-muted"
+          >
+            <RadioGroupItem id={`provider-${p}`} value={p} />
+            <span className="flex flex-col gap-1">
+              <span className="text-sm font-semibold">{PROVIDERS[p].label}</span>
+              <span className="text-xs font-normal text-muted-foreground">{PROVIDERS[p].available ? "Available" : "Coming soon"}</span>
+            </span>
+          </Label>
+        ))}
+      </RadioGroup>
 
-      <Grid narrow>
-        <Column lg={8} md={4} sm={4}>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div>
           {help.available ? (
             <form
               onSubmit={(e) => {
@@ -130,64 +127,63 @@ export function NewConnectionForm() {
                 }, "Connection added. Finish it below: download its template, create the stack, then paste the role ARN.");
               }}
             >
-              <Stack gap={5}>
+              <div className="flex flex-col gap-4">
                 <Alert>{error}</Alert>
                 <Alert kind="ok">{done}</Alert>
                 <Field label="Name" name="name" required maxLength={64} placeholder="Production AWS" />
                 <Field label="AWS account ID" name="accountId" required inputMode="numeric" placeholder="123456789012" />
-                <Select id="new-connection-region" labelText="Default region" name="region" defaultValue="us-east-1">
-                  {AWS_REGIONS.map((r) => (
-                    <SelectItem key={r} value={r} text={r} />
-                  ))}
-                </Select>
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="new-connection-region">Default region</Label>
+                  <NativeSelect id="new-connection-region" name="region" defaultValue="us-east-1" className="w-full">
+                    {AWS_REGIONS.map((r) => (
+                      <NativeSelectOption key={r} value={r}>
+                        {r}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                </div>
                 <div>
                   <Button type="submit" disabled={pending}>
                     {pending ? "Adding…" : "Add connection"}
                   </Button>
                 </div>
-              </Stack>
+              </div>
             </form>
           ) : (
-            <p className="cds--type-body-long-01">
+            <p>
               <strong>{help.label} is coming soon.</strong> Deploys run on AWS today; {help.label} connections will use the keyless setup on
               the right.
             </p>
           )}
-        </Column>
+        </div>
 
-        <Column lg={8} md={4} sm={4}>
-          <aside aria-label={`What a ${help.label} connection needs`}>
-            <Tile>
-              <Stack gap={5}>
-                <p className="cds--type-productive-heading-03">
-                  What {help.label} needs{help.available ? "" : " (planned)"}
-                </p>
-                <Stack gap={3}>
-                  <h3 className="cds--type-productive-heading-01">Authentication</h3>
-                  <p className="cds--type-body-long-01">{help.auth}</p>
-                </Stack>
-                <Stack gap={3}>
-                  <h3 className="cds--type-productive-heading-01">You&apos;ll need</h3>
-                  <UnorderedList>
-                    {help.needs.map((n) => (
-                      <ListItem key={n}>{n}</ListItem>
-                    ))}
-                  </UnorderedList>
-                </Stack>
-                <Stack gap={3}>
-                  <h3 className="cds--type-productive-heading-01">The connection can</h3>
-                  <UnorderedList>
-                    {help.grants.map((g) => (
-                      <ListItem key={g}>{g}</ListItem>
-                    ))}
-                  </UnorderedList>
-                </Stack>
-                <p className="cds--type-helper-text-01">{help.never}</p>
-              </Stack>
-            </Tile>
-          </aside>
-        </Column>
-      </Grid>
+        <aside aria-label={`What a ${help.label} connection needs`} className="flex flex-col gap-4 border bg-muted p-4">
+          <p className="text-base font-semibold">
+            What {help.label} needs{help.available ? "" : " (planned)"}
+          </p>
+          <div className="flex flex-col gap-2">
+            <h3 className="text-sm font-medium">Authentication</h3>
+            <p>{help.auth}</p>
+          </div>
+          <div className="flex flex-col gap-2">
+            <h3 className="text-sm font-medium">You&apos;ll need</h3>
+            <ul className="list-disc space-y-1 pl-5">
+              {help.needs.map((n) => (
+                <li key={n}>{n}</li>
+              ))}
+            </ul>
+          </div>
+          <div className="flex flex-col gap-2">
+            <h3 className="text-sm font-medium">The connection can</h3>
+            <ul className="list-disc space-y-1 pl-5">
+              {help.grants.map((g) => (
+                <li key={g}>{g}</li>
+              ))}
+            </ul>
+          </div>
+          <p className="text-xs text-muted-foreground">{help.never}</p>
+        </aside>
+      </div>
     </Panel>
   );
 }
@@ -222,7 +218,7 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
       }
       description={
         <>
-          AWS account <span className="cds--type-code-01">{c.accountId}</span> · default region {c.defaultRegion} · {c.deployments} live
+          AWS account <span className="font-mono">{c.accountId}</span> · default region {c.defaultRegion} · {c.deployments} live
           deployment
           {c.deployments === 1 ? "" : "s"}
           {c.lastCheckedAt ? (
@@ -236,15 +232,13 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
     >
       {dialog}
       {c.roleArn ? (
-        <CodeSnippet type="single" feedback="Copied">
-          {c.roleArn}
-        </CodeSnippet>
+        <CodeBlock>{c.roleArn}</CodeBlock>
       ) : null}
       {c.status === "failed" && c.lastError ? <Alert>{c.lastError}</Alert> : null}
       {regionBlocked && canManage && !editing ? (
-        <p className="cds--type-body-long-01">
+        <p>
           AWS refused this region for the account (often an organization policy that allows only some regions).{" "}
-          <Button kind="ghost" size="sm" onClick={() => setEditing(true)}>
+          <Button type="button" variant="link" size="sm" className="h-auto px-0" onClick={() => setEditing(true)}>
             Change the default region
           </Button>{" "}
           to one it allows; the same role is checked there, no new stack needed.
@@ -265,49 +259,50 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
             }, "Saved.");
           }}
         >
-          <Stack gap={5}>
-            <Grid narrow>
-              <Column lg={8} md={4} sm={4}>
-                <Field label="Name" name="name" required maxLength={64} defaultValue={c.name} />
-              </Column>
-              <Column lg={8} md={4} sm={4}>
-                <Select id={`${c.id}-region`} labelText="Default region" name="region" defaultValue={c.defaultRegion}>
+          <div className="flex flex-col gap-4">
+            <div className="grid gap-4 md:grid-cols-2">
+              <Field label="Name" name="name" required maxLength={64} defaultValue={c.name} />
+              <div className="flex flex-col gap-2">
+                <Label htmlFor={`${c.id}-region`}>Default region</Label>
+                <NativeSelect id={`${c.id}-region`} name="region" defaultValue={c.defaultRegion} className="w-full">
                   {((AWS_REGIONS as readonly string[]).includes(c.defaultRegion)
                     ? [...AWS_REGIONS]
                     : [c.defaultRegion, ...AWS_REGIONS]
                   ).map((r) => (
-                    <SelectItem key={r} value={r} text={r} />
+                    <NativeSelectOption key={r} value={r}>
+                      {r}
+                    </NativeSelectOption>
                   ))}
-                </Select>
-              </Column>
-            </Grid>
-            <Stack orientation="horizontal" gap={3}>
+                </NativeSelect>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
               <Button type="submit" disabled={pending}>
                 {pending ? (c.roleArn ? "Saving and checking…" : "Saving…") : "Save"}
               </Button>
-              <Button kind="tertiary" disabled={pending} onClick={() => setEditing(false)}>
+              <Button type="button" variant="outline" disabled={pending} onClick={() => setEditing(false)}>
                 Cancel
               </Button>
-            </Stack>
-          </Stack>
+            </div>
+          </div>
         </form>
       ) : null}
       <Alert>{error}</Alert>
       <Alert kind="ok">{done}</Alert>
 
       {canManage && c.status !== "verified" ? (
-        <OrderedList>
-          <ListItem>
-            <Stack gap={3}>
-              <p className="cds--type-body-long-01">
-                Create a stack from the CloudFormation template in account <span className="cds--type-code-01">{c.accountId}</span>:
+        <ol className="list-decimal space-y-4 pl-5">
+          <li>
+            <div className="flex flex-col gap-2">
+              <p>
+                Create a stack from the CloudFormation template in account <span className="font-mono">{c.accountId}</span>:
                 in the AWS console (CloudFormation → Create stack → Upload a template file), or with the AWS CLI.
               </p>
               <div>
                 <Button
-                  kind="tertiary"
+                  type="button"
+                  variant="outline"
                   size="sm"
-                  renderIcon={Download}
                   disabled={pending}
                   onClick={() =>
                     run(async () => {
@@ -318,21 +313,22 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
                     })
                   }
                 >
+                  <DownloadSimpleIcon data-icon="inline-start" />
                   Download the template
                 </Button>
               </div>
-              <CodeSnippet type="multi" feedback="Copied">
+              <CodeBlock>
                 {`aws cloudformation deploy --template-file ${stack?.filename ?? "openharness-….yaml"} \\\n  --stack-name ${stack?.stackName ?? "openharness-…"} --capabilities CAPABILITY_NAMED_IAM`}
-              </CodeSnippet>
-              <p className="cds--type-helper-text-01">
+              </CodeBlock>
+              <p className="text-xs text-muted-foreground">
                 If the account already trusts {issuer.replace(/^https?:\/\//, "")} (another OpenHarness connection), set the parameter
                 CreateOIDCProvider to false.
               </p>
-            </Stack>
-          </ListItem>
-          <ListItem>
-            <Stack gap={3}>
-              <p className="cds--type-body-long-01">
+            </div>
+          </li>
+          <li>
+            <div className="flex flex-col gap-2">
+              <p>
                 Paste the stack&apos;s <strong>RoleArn</strong> output:
               </p>
               <form
@@ -347,13 +343,12 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
                   });
                 }}
               >
-                <Stack gap={3}>
-                  <TextInput
+                <div className="flex flex-col gap-2">
+                  <Input
                     id={`${c.id}-role-arn`}
                     name="roleArn"
                     required
-                    hideLabel
-                    labelText="Role ARN"
+                    aria-label="Role ARN"
                     placeholder={`arn:aws:iam::${c.accountId}:role/OpenHarnessDeployer-…`}
                     defaultValue={c.roleArn ?? ""}
                   />
@@ -362,23 +357,24 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
                       {pending ? "Checking…" : "Verify"}
                     </Button>
                   </div>
-                </Stack>
+                </div>
               </form>
-            </Stack>
-          </ListItem>
-        </OrderedList>
+            </div>
+          </li>
+        </ol>
       ) : null}
 
       {canManage ? (
-        <Stack orientation="horizontal" gap={3}>
+        <div className="flex flex-wrap items-center gap-2">
           {!editing ? (
-            <Button kind="tertiary" size="sm" disabled={pending} onClick={() => setEditing(true)}>
+            <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => setEditing(true)}>
               Edit
             </Button>
           ) : null}
           {c.status === "verified" ? (
             <Button
-              kind="tertiary"
+              type="button"
+              variant="outline"
               size="sm"
               disabled={pending}
               onClick={() =>
@@ -393,7 +389,8 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
             </Button>
           ) : null}
           <Button
-            kind="danger--tertiary"
+            type="button"
+            variant="outline"
             size="sm"
             disabled={pending || c.deployments > 0}
             onClick={async () => {
@@ -418,8 +415,8 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
           >
             Remove
           </Button>
-          {c.deployments > 0 ? <span className="cds--type-helper-text-01">Remove its deployments first.</span> : null}
-        </Stack>
+          {c.deployments > 0 ? <span className="text-xs text-muted-foreground">Remove its deployments first.</span> : null}
+        </div>
       ) : null}
     </Panel>
   );

@@ -2,8 +2,10 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import QRCode from "qrcode";
-import { Button, CodeSnippet, Stack, Tag } from "@carbon/react";
-import { Panel } from "@/components/carbon";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { CodeBlock } from "@/components/code-block";
+import { Panel } from "@/components/page";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import { Alert, Field, useAction, useConfirm } from "@/components/form";
 
@@ -28,12 +30,9 @@ export function TwoFactorSection({ enabled, hasPassword }: { enabled: boolean; h
   return (
     <Panel
       title={
-        <>
-          Two-factor authentication{" "}
-          <Tag type={enabled ? "high-contrast" : "gray"} size="sm">
-            {enabled ? "On" : "Off"}
-          </Tag>
-        </>
+        <span className="flex items-center gap-2">
+          Two-factor authentication <Badge variant={enabled ? "default" : "secondary"}>{enabled ? "On" : "Off"}</Badge>
+        </span>
       }
       description="A code from an authenticator app (1Password, Google Authenticator, Authy) on every password sign-in."
     >
@@ -58,14 +57,14 @@ export function TwoFactorSection({ enabled, hasPassword }: { enabled: boolean; h
             });
           }}
         >
-          <Stack gap={5}>
+          <div className="flex flex-col gap-4">
             <Field label="Confirm your password" name="password" type="password" required autoComplete="current-password" />
             <div>
               <Button type="submit" disabled={pending}>
                 {pending ? "Setting up…" : "Set up two-factor"}
               </Button>
             </div>
-          </Stack>
+          </div>
         </form>
       ) : null}
 
@@ -83,26 +82,24 @@ export function TwoFactorSection({ enabled, hasPassword }: { enabled: boolean; h
             }, "Two-factor is on.");
           }}
         >
-          <Stack gap={5}>
-            <p className="cds--type-body-long-01">1. Scan this with your authenticator app, or enter the key by hand.</p>
+          <div className="flex flex-col gap-4">
+            <p>1. Scan this with your authenticator app, or enter the key by hand.</p>
             <div>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={setup.qr} width={176} height={176} alt="QR code for your authenticator app" />
             </div>
-            <CodeSnippet type="single" feedback="Copied">
-              {setup.secret}
-            </CodeSnippet>
-            <p className="cds--type-body-long-01">2. Enter the 6-digit code it shows.</p>
+            <CodeBlock label="Copy key">{setup.secret}</CodeBlock>
+            <p>2. Enter the 6-digit code it shows.</p>
             <Field label="Code" name="code" inputMode="numeric" autoComplete="one-time-code" required autoFocus />
-            <Stack orientation="horizontal" gap={3}>
+            <div className="flex flex-wrap items-center gap-2">
               <Button type="submit" disabled={pending}>
                 {pending ? "Checking…" : "Turn on"}
               </Button>
-              <Button type="button" kind="tertiary" onClick={() => setSetup(undefined)}>
+              <Button type="button" variant="outline" onClick={() => setSetup(undefined)}>
                 Cancel
               </Button>
-            </Stack>
-          </Stack>
+            </div>
+          </div>
         </form>
       ) : null}
 
@@ -136,17 +133,17 @@ export function TwoFactorSection({ enabled, hasPassword }: { enabled: boolean; h
             });
           }}
         >
-          <Stack gap={5}>
+          <div className="flex flex-col gap-4">
             <Field label="Confirm your password" name="password" type="password" required autoComplete="current-password" />
-            <Stack orientation="horizontal" gap={3}>
-              <Button type="submit" kind="tertiary" name="action" value="codes" disabled={pending}>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="submit" variant="outline" name="action" value="codes" disabled={pending}>
                 New backup codes
               </Button>
-              <Button type="submit" kind="danger--tertiary" name="action" value="disable" disabled={pending}>
+              <Button type="submit" variant="outline" name="action" value="disable" disabled={pending}>
                 Turn off
               </Button>
-            </Stack>
-          </Stack>
+            </div>
+          </div>
         </form>
       ) : null}
     </Panel>
@@ -155,18 +152,16 @@ export function TwoFactorSection({ enabled, hasPassword }: { enabled: boolean; h
 
 function BackupCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
   return (
-    <Stack gap={5}>
+    <div className="flex flex-col gap-4">
       <Alert kind="info">
         Save these backup codes somewhere safe. Each works once if you lose your device. They won&apos;t be shown again.
       </Alert>
-      <CodeSnippet type="multi" feedback="Copied" maxCollapsedNumberOfRows={20}>
-        {codes.join("\n")}
-      </CodeSnippet>
+      <CodeBlock label="Copy codes">{codes.join("\n")}</CodeBlock>
       <div>
         <Button type="button" size="sm" onClick={onDone}>
           I&apos;ve saved them
         </Button>
       </div>
-    </Stack>
+    </div>
   );
 }

@@ -4,10 +4,9 @@ import { api } from "@/lib/api";
 import type { HarnessDetail } from "@/lib/harness-types";
 import { can, requireOrg } from "@/lib/session";
 import { Alert } from "@/components/form";
-import { Page } from "@/components/carbon";
+import { Page } from "@/components/page";
 import { HarnessEditor } from "@/components/editor/editor";
 import type { Catalog } from "@/components/editor/fields";
-import "@/components/editor/editor.css";
 
 export const metadata: Metadata = { title: "Editor" };
 

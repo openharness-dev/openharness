@@ -1,20 +1,11 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import {
-  Button,
-  CodeSnippet,
-  InlineLoading,
-  Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableRow,
-  Tag,
-  Tile,
-} from "@carbon/react";
-import { Panel } from "@/components/carbon";
+import { CodeBlock } from "@/components/code-block";
+import { Busy, Panel, TableFrame } from "@/components/page";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { Alert, Field, useAction, useConfirm } from "@/components/form";
 import { LocalTime } from "@/components/local-time";
 import type { EndpointKey } from "@/lib/deploy-types";
@@ -55,10 +46,7 @@ export function AutoRefresh({ every = 5000 }: { every?: number }) {
   }, [router, every]);
   return (
     <div aria-live="polite">
-      <InlineLoading
-        status="active"
-        description={`Updating automatically${checkedAt ? ` · last checked ${checkedAt.toLocaleTimeString()}` : ""}`}
-      />
+      <Busy>{`Updating automatically${checkedAt ? ` · last checked ${checkedAt.toLocaleTimeString()}` : ""}`}</Busy>
     </div>
   );
 }
@@ -95,16 +83,12 @@ export function NewKey({ apiKey }: { apiKey: string }) {
     ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [apiKey]);
   return (
-    <Tile role="status" tabIndex={-1} ref={ref}>
-      <Stack gap={3}>
-        <p className="cds--type-body-long-01">
-          <strong>Copy this API key now.</strong> It won&apos;t be shown again; OpenHarness keeps only its hash.
-        </p>
-        <CodeSnippet type="single" feedback="Copied">
-          {apiKey}
-        </CodeSnippet>
-      </Stack>
-    </Tile>
+    <div role="status" tabIndex={-1} ref={ref} className="flex flex-col gap-2 border bg-background p-4 outline-none focus-visible:ring-1 focus-visible:ring-ring">
+      <p>
+        <strong>Copy this API key now.</strong> It won&apos;t be shown again; OpenHarness keeps only its hash.
+      </p>
+      <CodeBlock>{apiKey}</CodeBlock>
+    </div>
   );
 }
 
@@ -134,28 +118,28 @@ export function KeysPanel({ deploymentId, keys, canChange }: { deploymentId: str
             });
           }}
         >
-          <Stack gap={5}>
+          <div className="flex flex-col gap-4">
             <Field label="Label" name="label" required maxLength={64} placeholder="Website chat" />
             <div>
-              <Button type="submit" kind="tertiary" disabled={pending}>
+              <Button type="submit" variant="outline" disabled={pending}>
                 {pending ? "Working…" : "Create key"}
               </Button>
             </div>
-          </Stack>
+          </div>
         </form>
       ) : null}
       {keys.length === 0 ? (
-        <p className="cds--type-body-long-01">
+        <p>
           No keys yet. {canChange ? "Create one above; callers need it to reach the endpoint." : "Ask an owner or admin to create one."}
         </p>
       ) : (
-        <TableContainer>
+        <TableFrame>
           <Table aria-label="API keys">
             <TableBody>
               {keys.map((k) => (
                 <TableRow key={k.id}>
                   <TableCell>
-                    {k.label} <span className="cds--type-code-01">{k.prefix}…</span>
+                    {k.label} <span className="font-mono text-xs text-muted-foreground">{k.prefix}…</span>
                   </TableCell>
                   <TableCell>
                     <LocalTime iso={k.createdAt} />
@@ -163,12 +147,10 @@ export function KeysPanel({ deploymentId, keys, canChange }: { deploymentId: str
                   </TableCell>
                   <TableCell>
                     {k.revokedAt ? (
-                      <Tag as="span" type="gray" size="sm">
-                        revoked
-                      </Tag>
+                      <Badge variant="secondary">revoked</Badge>
                     ) : canChange ? (
                       <Button
-                        kind="tertiary"
+                        variant="outline"
                         size="sm"
                         disabled={pending}
                         onClick={async () => {
@@ -194,7 +176,7 @@ export function KeysPanel({ deploymentId, keys, canChange }: { deploymentId: str
               ))}
             </TableBody>
           </Table>
-        </TableContainer>
+        </TableFrame>
       )}
     </Panel>
   );
@@ -210,7 +192,7 @@ export function DestroyButton({ deploymentId, name }: { deploymentId: string; na
       <Alert>{error}</Alert>
       <div>
         <Button
-          kind="danger--tertiary"
+          variant="outline"
           disabled={pending}
           onClick={async () => {
             const ok = await confirm({

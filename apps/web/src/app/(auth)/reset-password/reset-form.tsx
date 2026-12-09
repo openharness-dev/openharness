@@ -1,7 +1,6 @@
 "use client";
-import NextLink from "next/link";
-import { Button, Link, Stack } from "@carbon/react";
-import { FullWidth } from "../full-width";
+import { Button } from "@/components/ui/button";
+import { TextLink } from "@/components/page";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import { Alert, Field, useAction } from "@/components/form";
 
@@ -11,10 +10,8 @@ export function ResetForm({ token }: { token: string }) {
     return (
       <>
         <Alert kind="ok">{done}</Alert>
-        <p className="cds--type-body-long-01">
-          <Link as={NextLink} href="/sign-in" inline>
-            Sign in
-          </Link>
+        <p>
+          <TextLink href="/sign-in">Sign in</TextLink>
         </p>
       </>
     );
@@ -35,16 +32,14 @@ export function ResetForm({ token }: { token: string }) {
         }, "Password changed. Sign in with your new password.");
       }}
     >
-      <Stack gap={6}>
+      <div className="flex flex-col gap-6">
         <Alert>{error}</Alert>
         <Field label="New password" name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={128} hint="At least 12 characters." />
         <Field label="Confirm" name="confirm" type="password" autoComplete="new-password" required minLength={12} maxLength={128} />
-        <FullWidth>
-          <Button type="submit" disabled={pending}>
-            {pending ? "Saving…" : "Change password"}
-          </Button>
-        </FullWidth>
-      </Stack>
+        <Button type="submit" className="w-full" disabled={pending}>
+          {pending ? "Saving…" : "Change password"}
+        </Button>
+      </div>
     </form>
   );
 }

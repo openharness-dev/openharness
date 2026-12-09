@@ -7,23 +7,16 @@
 // State lives in ShipProvider so a running test instance, its conversation
 // and the chosen target survive moving between steps.
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import {
-  Accordion,
-  AccordionItem,
-  Button,
-  CodeSnippet,
-  InlineLoading,
-  ListItem,
-  PasswordInput,
-  ProgressBar,
-  Select,
-  SelectItem,
-  Stack,
-  TextArea,
-  Tile,
-  Toggle,
-  UnorderedList,
-} from "@carbon/react";
+import { ArrowClockwiseIcon, ArrowRightIcon, CheckCircleIcon, DownloadSimpleIcon, PaperPlaneRightIcon, PlayIcon, StopIcon } from "@phosphor-icons/react/ssr";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { Field as TextField } from "@/components/form";
+import { Busy } from "@/components/page";
+import { cn } from "@/lib/utils";
 import type { Spec } from "@/lib/spec.generated";
 import { Callout, CodeBlock, Half, Help, RadioTiles, Section, Wide, useEditor } from "../fields";
 import { stepOfError } from "../errors";
@@ -177,22 +170,23 @@ function envVarsUsed(s: Spec): { name: string; why: string }[] {
 function ErrorList({ errors }: { errors: string[] }) {
   const { goTo, catalog } = useEditor();
   return (
-    <UnorderedList>
+    <ul className="list-disc space-y-1 pl-5">
       {errors.map((e) => {
         const step = stepOfError(e);
         const title = catalog.components.find((c) => c.id === step)?.title;
         return (
-          <ListItem key={e}>
-            <code>{e}</code>{" "}
+          <li key={e}>
+            <code className="font-mono text-xs">{e}</code>{" "}
             {title ? (
-              <Button kind="ghost" size="sm" onClick={() => goTo(step)}>
-                Fix in {title} →
+              <Button type="button" variant="ghost" size="sm" onClick={() => goTo(step)}>
+                Fix in {title}
+                <ArrowRightIcon data-icon="inline-end" />
               </Button>
             ) : null}
-          </ListItem>
+          </li>
         );
       })}
-    </UnorderedList>
+    </ul>
   );
 }
 
@@ -254,17 +248,15 @@ export function TestStep() {
     <>
       {info?.public ? (
         <Callout kind="info">
-          <Stack gap={3}>
-            <p>
-              This test runs on a shared server. Paste your own model API key below: it stays in this browser tab&apos;s memory and on
-              the server only while the test instance runs. It is never saved with the harness, and server environment variables are
-              never read.
-            </p>
-            <p>
-              For safety, test instances run in an isolated sandbox: shell commands and stdio MCP servers are disabled, and tools cannot
-              reach private networks. They all work in the binary you download.
-            </p>
-          </Stack>
+          <p>
+            This test runs on a shared server. Paste your own model API key below: it stays in this browser tab&apos;s memory and on
+            the server only while the test instance runs. It is never saved with the harness, and server environment variables are
+            never read.
+          </p>
+          <p>
+            For safety, test instances run in an isolated sandbox: shell commands and stdio MCP servers are disabled, and tools cannot
+            reach private networks. They all work in the binary you download.
+          </p>
         </Callout>
       ) : info ? (
         <Callout kind="info">
@@ -290,10 +282,11 @@ export function TestStep() {
       {info?.public ? (
         <Section>
           <Half>
-            <PasswordInput
+            <TextField
               id="preview-api-key"
-              labelText="Your model API key for this test"
-              helperText="Used for the main model and any fallbacks. Leave empty for keyless endpoints."
+              type="password"
+              label="Your model API key for this test"
+              hint="Used for the main model and any fallbacks. Leave empty for keyless endpoints."
               autoComplete="off"
               spellCheck={false}
               placeholder={spec.model.provider === "anthropic" ? "sk-ant-…" : "sk-…"}
@@ -304,36 +297,38 @@ export function TestStep() {
         </Section>
       ) : null}
 
-      <Tile>
-        <Stack gap={5}>
-          <p className="preview-status cds--type-body-compact-01">
-            <span className={`preview-dot${preview?.baseUrl ? " preview-dot--on" : ""}`} aria-hidden="true" />
-            {preview?.baseUrl ? (
-              <span>
-                Test instance running at <code>{preview.baseUrl}</code>
-                {stale ? <strong> Spec changed since start: restart to apply.</strong> : null}
-              </span>
-            ) : (
-              <span>No test instance running.</span>
-            )}
+      <div className="flex flex-col gap-4 border bg-card p-4">
+        <p className="flex items-center gap-2 text-sm">
+          <span
+            className={cn("size-2 flex-none border", preview?.baseUrl ? "border-foreground bg-foreground" : "border-muted-foreground")}
+            aria-hidden="true"
+          />
+          {preview?.baseUrl ? (
+            <span>
+              Test instance running at <code className="font-mono text-xs">{preview.baseUrl}</code>
+              {stale ? <strong> Spec changed since start: restart to apply.</strong> : null}
+            </span>
+          ) : (
+            <span>No test instance running.</span>
+          )}
+        </p>
+        <div>
+          <Button type="button" disabled={starting || !info} onClick={start}>
+            {preview?.baseUrl ? <ArrowClockwiseIcon data-icon="inline-start" /> : <PlayIcon data-icon="inline-start" />}
+            {starting ? "Starting…" : preview?.baseUrl ? "Restart test instance" : "Start test instance"}
+          </Button>
+        </div>
+        {starting ? (
+          <p className="text-xs text-muted-foreground" role="status">
+            {elapsed}s · starting a fresh instance
           </p>
-          <div>
-            <Button disabled={starting || !info} onClick={start}>
-              {starting ? "Starting…" : preview?.baseUrl ? "Restart test instance" : "Start test instance"}
-            </Button>
-          </div>
-          {starting ? (
-            <p className="cds--type-helper-text-01" role="status">
-              {elapsed}s · starting a fresh instance
-            </p>
-          ) : null}
-        </Stack>
-      </Tile>
+        ) : null}
+      </div>
 
       {errors.length || error ? (
         <Callout kind="danger">
           <strong>{errors.length ? "The spec has problems:" : "Could not start the test instance"}</strong>
-          {error ? <code>{error}</code> : null}
+          {error ? <code className="font-mono text-xs">{error}</code> : null}
           {errors.length ? <ErrorList errors={errors} /> : null}
         </Callout>
       ) : null}
@@ -341,11 +336,11 @@ export function TestStep() {
       {preview?.baseUrl && preview.notes.length ? (
         <Callout kind="warn">
           <strong>Adjusted for the shared test server:</strong>
-          <UnorderedList>
+          <ul className="list-disc space-y-1 pl-5">
             {preview.notes.map((n) => (
-              <ListItem key={n}>{n}</ListItem>
+              <li key={n}>{n}</li>
             ))}
-          </UnorderedList>
+          </ul>
         </Callout>
       ) : null}
 
@@ -423,94 +418,119 @@ function Chat() {
   }
 
   return (
-    <Tile>
-      <Stack gap={5}>
-        <Stack gap={3}>
-          <h2 className="cds--type-productive-heading-03">Playground</h2>
-          <p className="cds--type-helper-text-01">
+    <div className="flex flex-col gap-4 border bg-card p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-sm font-semibold">Playground</h2>
+          <p className="text-xs text-muted-foreground">
             model <code>{p.modelId}</code> · session <code>{p.sessionId.slice(0, 8)}</code>
             {p.sessionMode === "server" ? " · server sessions: only the newest message is sent" : " · stateless: full history is sent"}
           </p>
-        </Stack>
+        </div>
         <div>
           <Button
-            kind="tertiary"
+            type="button"
+            variant="outline"
             size="sm"
             onClick={() => {
               abortRef.current?.abort();
               setPreview((cur) => (cur ? { ...cur, messages: [], sessionId: newSession() } : cur));
             }}
           >
+            <ArrowClockwiseIcon data-icon="inline-start" />
             Reset conversation
           </Button>
         </div>
-        <p className="cds--visually-hidden" role="status">
-          {announce}
-        </p>
-        <div className="chat-log" ref={log}>
-          {p.messages.length === 0 ? (
-            <p className="cds--type-body-compact-01">Say hello. Agent activity (plans, tool calls, compaction) appears above each answer.</p>
-          ) : (
-            p.messages.map((m, i) => <MessageView key={i} m={m} />)
-          )}
-        </div>
-        <div className="chat-input">
-          <TextArea
-            id="chat-message"
-            rows={2}
-            labelText="Message"
-            hideLabel
-            placeholder="Message your agent…  (Enter to send, Shift+Enter for a new line)"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                void send();
-              }
-            }}
-          />
-          <Button onClick={() => (busy ? abortRef.current?.abort() : void send())}>{busy ? "Stop" : "Send"}</Button>
-        </div>
-      </Stack>
-    </Tile>
+      </div>
+      <p className="sr-only" role="status">
+        {announce}
+      </p>
+      <div className="grid max-h-[32rem] content-start gap-4 overflow-y-auto border bg-background p-4" ref={log}>
+        {p.messages.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Say hello. Agent activity (plans, tool calls, compaction) appears above each answer.</p>
+        ) : (
+          p.messages.map((m, i) => <MessageView key={i} m={m} />)
+        )}
+      </div>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+        <Textarea
+          id="chat-message"
+          rows={2}
+          aria-label="Message"
+          placeholder="Message your agent…  (Enter to send, Shift+Enter for a new line)"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              void send();
+            }
+          }}
+        />
+        <Button type="button" onClick={() => (busy ? abortRef.current?.abort() : void send())}>
+          {busy ? <StopIcon data-icon="inline-start" /> : <PaperPlaneRightIcon data-icon="inline-start" />}
+          {busy ? "Stop" : "Send"}
+        </Button>
+      </div>
+    </div>
   );
 }
 
+const BUBBLE = "grid max-w-[92%] gap-2 px-4 py-3 text-sm";
+
 function MessageView({ m }: { m: Message }) {
-  if (m.role === "user") return <div className="msg msg--user cds--type-body-long-01">{m.content}</div>;
+  if (m.role === "user") return <div className={cn(BUBBLE, "justify-self-end bg-foreground whitespace-pre-wrap text-background")}>{m.content}</div>;
   const lines = (m.activity ?? "").split("\n").filter(Boolean).length;
   return (
-    <div className="msg msg--assistant">
-      {m.activity ? (
-        <Accordion size="sm">
-          <AccordionItem
-            open={Boolean(m.pending && !m.content)}
-            title={
-              <>
-                Agent activity <span className="cds--type-helper-text-01"> {lines} lines</span>
-              </>
-            }
-          >
-            <pre className="editor-pre cds--type-code-01">{m.activity}</pre>
-          </AccordionItem>
-        </Accordion>
-      ) : null}
+    <div className={cn(BUBBLE, "justify-self-start border bg-card")}>
+      {m.activity ? <Activity text={m.activity} lines={lines} open={Boolean(m.pending && !m.content)} /> : null}
       {m.content || m.pending || !m.error ? (
-        <Stack gap={3} className="cds--type-body-long-01">
+        <div className="flex flex-col gap-2">
           <Markdown text={m.content} />
-          {!m.content && m.pending ? <InlineLoading status="active" iconDescription="Waiting for response" /> : null}
-        </Stack>
+          {!m.content && m.pending ? <Busy>Waiting for response</Busy> : null}
+        </div>
       ) : null}
-      {m.error ? <code>{m.error}</code> : null}
+      {m.error ? <code className="font-mono text-xs">{m.error}</code> : null}
       {m.traceId || m.usage ? (
-        <p className="cds--type-helper-text-01">
+        <p className="text-xs text-muted-foreground">
           {m.traceId ? `trace ${m.traceId}` : ""}
           {m.traceId && m.usage ? "  ·  " : ""}
           {m.usage ? `${m.usage.prompt_tokens ?? "?"} in / ${m.usage.completion_tokens ?? "?"} out tokens` : ""}
         </p>
       ) : null}
     </div>
+  );
+}
+
+/** A collapsible section that opens or closes again whenever `open`
+ *  changes (while a reply streams, a new run finishes), and otherwise
+ *  follows the user's clicks. */
+function useFollowOpen(open: boolean, id: string) {
+  const [value, setValue] = useState(open ? id : "");
+  const [seen, setSeen] = useState(open);
+  if (open !== seen) {
+    setSeen(open);
+    setValue(open ? id : "");
+  }
+  return [value, setValue] as const;
+}
+
+/** The agent's activity (plans, tool calls) above a reply, collapsible. */
+function Activity({ text, lines, open }: { text: string; lines: number; open: boolean }) {
+  const [value, setValue] = useFollowOpen(open, "activity");
+  return (
+    <Accordion type="single" collapsible value={value} onValueChange={setValue}>
+      <AccordionItem value="activity" className="border-b">
+        <AccordionTrigger>
+          <span>
+            Agent activity <span className="font-normal text-muted-foreground"> {lines} lines</span>
+          </span>
+        </AccordionTrigger>
+        <AccordionContent>
+          <pre className="max-h-64 overflow-y-auto font-mono text-xs whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</pre>
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
   );
 }
 
@@ -568,11 +588,7 @@ function Markdown({ text }: { text: string }) {
       continue;
     }
     paragraphs(text.slice(last, m.index));
-    out.push(
-      <CodeSnippet key={k++} type="multi" feedback="Copied" copyButtonDescription="Copy" aria-label="Code">
-        {m[2].replace(/\n$/, "")}
-      </CodeSnippet>,
-    );
+    out.push(<CodeBlock key={k++} text={m[2].replace(/\n$/, "")} label="Code" />);
     last = re.lastIndex;
   }
   paragraphs(text.slice(last));
@@ -626,7 +642,7 @@ export function BuildStep() {
   const elapsed = useElapsed(busy, b.startedAt);
   const setResult = (r: BuildResultView | null) => setBuild((x) => ({ ...x, result: r }));
 
-  if (!info) return infoError ? <Callout kind="warn">{infoError} Builds need it.</Callout> : <InlineLoading description="Loading build targets…" />;
+  if (!info) return infoError ? <Callout kind="warn">{infoError} Builds need it.</Callout> : <Busy>Loading build targets…</Busy>;
 
   const key = target || guessTarget(info);
   const [os, arch] = key.split("/");
@@ -669,9 +685,12 @@ export function BuildStep() {
           {validationDown ? (
             <Callout kind="warn">The spec checker isn&apos;t reachable right now, so this build isn&apos;t pre-checked. The build checks the spec again and reports any problems.</Callout>
           ) : errors == null ? (
-            <InlineLoading description="Checking spec…" />
+            <Busy>Checking spec…</Busy>
           ) : errors.length === 0 ? (
-            <InlineLoading status="finished" description="All checks passed. Ready to build." />
+            <p role="status" className="flex items-center gap-2 text-sm">
+              <CheckCircleIcon className="size-4 shrink-0" weight="fill" aria-hidden="true" />
+              All checks passed. Ready to build.
+            </p>
           ) : (
             <Callout kind="danger">
               <strong>
@@ -697,27 +716,33 @@ export function BuildStep() {
           }}
         />
         <Half>
-          <Select
-            id="target-select"
-            labelText="Processor"
-            helperText="Cross-compiled with Go. No runtime dependencies on the target."
-            value={`${t.os}/${t.arch}`}
-            onChange={(e) => {
-              setTarget(e.target.value);
-              setResult(null);
-            }}
-          >
-            {info.targets
-              .filter((x) => familyOf(x) === familyOf(t))
-              .map((x) => (
-                <SelectItem key={`${x.os}/${x.arch}`} value={`${x.os}/${x.arch}`} text={(x.archLabel || x.label) + (isHost(x) ? "  (this machine)" : "")} />
-              ))}
-          </Select>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="target-select">Processor</Label>
+            <NativeSelect
+              id="target-select"
+              className="w-full"
+              aria-describedby="target-select-help"
+              value={`${t.os}/${t.arch}`}
+              onChange={(e) => {
+                setTarget(e.target.value);
+                setResult(null);
+              }}
+            >
+              {info.targets
+                .filter((x) => familyOf(x) === familyOf(t))
+                .map((x) => (
+                  <NativeSelectOption key={`${x.os}/${x.arch}`} value={`${x.os}/${x.arch}`}>
+                    {(x.archLabel || x.label) + (isHost(x) ? "  (this machine)" : "")}
+                  </NativeSelectOption>
+                ))}
+            </NativeSelect>
+            <Help id="target-select-help">Cross-compiled with Go. No runtime dependencies on the target.</Help>
+          </div>
         </Half>
         <Half>
-          <Stack gap={3}>
-            <span className="cds--label">What gets built</span>
-            <p className="cds--type-body-long-01">
+          <div className="flex flex-col gap-2">
+            <span className="text-xs leading-none">What gets built</span>
+            <p className="text-sm">
               {docker ? (
                 <>
                   A zip: the <code>{t.label}</code> binary, Linux builds for the container, a Dockerfile, docker-compose.yml and a README.
@@ -728,38 +753,40 @@ export function BuildStep() {
                 </>
               )}
             </p>
-          </Stack>
+          </div>
         </Half>
         <Wide>
-          <Stack gap={3}>
-            <Toggle
-              id="include-docker"
-              labelText="Include a Dockerfile"
-              hideLabel
-              toggled={docker}
-              aria-describedby="include-docker-help"
-              onToggle={(on) => {
-                setDocker(on);
-                setResult(null);
-              }}
-            />
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-2">
+              <Switch
+                id="include-docker"
+                checked={docker}
+                aria-describedby="include-docker-help"
+                onCheckedChange={(on) => {
+                  setDocker(on);
+                  setResult(null);
+                }}
+              />
+              <Label htmlFor="include-docker">Include a Dockerfile</Label>
+            </div>
             <Help id="include-docker-help">
               Downloads a .zip with the binary, a Dockerfile and docker-compose.yml. Containers run Linux on every host, so the zip also carries
               Linux builds for x86-64 and ARM64 and Docker picks the right one.
             </Help>
-          </Stack>
+          </div>
         </Wide>
         <Wide>
-          <Stack gap={5}>
-            <Stack gap={3}>
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
               <div>
-                <Button disabled={busy || blocked || !saved} onClick={build}>
+                <Button type="button" disabled={busy || blocked || !saved} onClick={build}>
+                  <DownloadSimpleIcon data-icon="inline-start" />
                   {busy ? "Building…" : docker ? `Build ${t.label} + Docker` : `Build for ${t.label}`}
                 </Button>
               </div>
-              {busy ? <p className="cds--type-helper-text-01">{elapsed}s elapsed</p> : null}
+              {busy ? <p className="text-xs text-muted-foreground">{elapsed}s elapsed</p> : null}
               {!saved && !busy ? (
-                <p className="cds--type-helper-text-01">
+                <p className="text-xs text-muted-foreground">
                   {saveStatus === "error"
                     ? "The draft isn't saved. Fix the save error at the top first."
                     : saveStatus === "conflict"
@@ -767,34 +794,32 @@ export function BuildStep() {
                       : "Saving the draft first…"}
                 </p>
               ) : null}
-            </Stack>
+            </div>
             {busy ? (
-              <Stack gap={3}>
-                <ProgressBar label="Building binary" hideLabel size="small" />
-                <p className="cds--type-helper-text-01">
+              <div className="flex flex-col gap-2">
+                <IndeterminateBar label="Building binary" />
+                <p className="text-xs text-muted-foreground">
                   {docker
                     ? "Compiling three binaries (yours plus two Linux builds for the container). This usually takes 5–40 seconds."
                     : "Compiling the runtime with your spec. This usually takes 5–30 seconds."}
                 </p>
-              </Stack>
+              </div>
             ) : null}
             {buildError ? (
               <Callout kind="danger">
                 <strong>Build failed</strong>
-                {buildErrors.length ? <ErrorList errors={buildErrors} /> : <pre className="editor-pre cds--type-code-01">{buildError}</pre>}
+                {buildErrors.length ? <ErrorList errors={buildErrors} /> : <pre className="max-h-64 overflow-y-auto font-mono text-xs whitespace-pre-wrap [overflow-wrap:anywhere]">{buildError}</pre>}
               </Callout>
             ) : null}
             {result ? (
-              <InlineLoading
-                status="finished"
-                description={
-                  <>
-                    Downloaded <code>{result.filename}</code> · {(result.size / 1024 / 1024).toFixed(1)} MB · {result.label}
-                  </>
-                }
-              />
+              <p role="status" className="flex flex-wrap items-center gap-2 text-sm">
+                <CheckCircleIcon className="size-4 shrink-0" weight="fill" aria-hidden="true" />
+                <span>
+                  Downloaded <code className="font-mono text-xs">{result.filename}</code> · {(result.size / 1024 / 1024).toFixed(1)} MB · {result.label}
+                </span>
+              </p>
             ) : null}
-          </Stack>
+          </div>
         </Wide>
       </Section>
 
@@ -805,6 +830,7 @@ export function BuildStep() {
 
 function HowToRun({ t, docker, file, open }: { t: Target; docker: boolean; file: string; open: boolean }) {
   const { spec: s } = useEditor();
+  const [value, setValue] = useFollowOpen(open, "how-to-run");
   const win = t.os === "windows";
   const host = s.server.host === "0.0.0.0" || !s.server.host ? "127.0.0.1" : s.server.host;
   const base = `http://${host}:${s.server.port}/v1`;
@@ -875,38 +901,36 @@ function HowToRun({ t, docker, file, open }: { t: Target; docker: boolean; file:
   ].join("\n");
 
   return (
-    <Tile>
-      <Accordion>
-        <AccordionItem
-          open={open}
-          title={
-            <span className="cds--type-productive-heading-03">
-              How to run <span className="cds--type-helper-text-01"> · {t.label}</span>
+    <div className="border bg-card px-4">
+      <Accordion type="single" collapsible value={value} onValueChange={setValue}>
+        <AccordionItem value="how-to-run">
+          <AccordionTrigger className="py-4">
+            <span className="text-sm font-semibold">
+              How to run <span className="text-xs font-normal text-muted-foreground"> · {t.label}</span>
             </span>
-          }
-        >
-          <Stack gap={6}>
+          </AccordionTrigger>
+          <AccordionContent className="flex flex-col gap-6 pb-4 text-sm">
             {envs.length ? (
-              <Stack gap={3}>
-                <p className="cds--label">Environment variables this binary reads</p>
-                <UnorderedList>
+              <div className="flex flex-col gap-2">
+                <p className="text-xs text-muted-foreground">Environment variables this binary reads</p>
+                <ul className="list-disc space-y-1 pl-5">
                   {envs.map((e) => (
-                    <ListItem key={e.name}>
+                    <li key={e.name}>
                       <code>{e.name}</code> {e.why}
-                    </ListItem>
+                    </li>
                   ))}
-                </UnorderedList>
-              </Stack>
+                </ul>
+              </div>
             ) : null}
-            <h3 className="cds--type-productive-heading-02">1. Start the server</h3>
+            <h3 className="text-sm font-semibold">1. Start the server</h3>
             <CodeBlock text={shell} lang={win ? "powershell" : "shell"} />
-            <h3 className="cds--type-productive-heading-02">2. Call it with curl</h3>
+            <h3 className="text-sm font-semibold">2. Call it with curl</h3>
             <CodeBlock text={curl} lang={win ? "powershell" : "shell"} />
-            <h3 className="cds--type-productive-heading-02">3. Or with the OpenAI Python SDK</h3>
+            <h3 className="text-sm font-semibold">3. Or with the OpenAI Python SDK</h3>
             <CodeBlock text={py} lang="python" />
             {docker ? (
               <>
-                <h3 className="cds--type-productive-heading-02">4. Or run it in Docker</h3>
+                <h3 className="text-sm font-semibold">4. Or run it in Docker</h3>
                 <Help>
                   Works with Docker Desktop and Docker Engine. Secrets are passed in at run time and never baked into the image. Memory and sessions
                   persist in the <code>{img}-data</code> volume.
@@ -919,9 +943,14 @@ function HowToRun({ t, docker, file, open }: { t: Target; docker: boolean; file:
             <Help>
               Any OpenAI-compatible client works: set the base URL to <code>{base}</code> and the model to <code>{s.server.modelId}</code>.
             </Help>
-          </Stack>
+          </AccordionContent>
         </AccordionItem>
       </Accordion>
-    </Tile>
+    </div>
   );
+}
+
+/** Progress with no known end: a thin pulsing bar. */
+function IndeterminateBar({ label }: { label: string }) {
+  return <div role="progressbar" aria-label={label} className="h-1 w-full animate-pulse bg-foreground" />;
 }

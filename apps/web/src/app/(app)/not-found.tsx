@@ -1,4 +1,4 @@
-import { LinkButton, Page, PageHeader } from "@/components/carbon";
+import { LinkButton, Page, PageHeader } from "@/components/page";
 
 /** A missing harness, deployment or page, inside the app shell. */
 export default function AppNotFound() {
@@ -11,7 +11,7 @@ export default function AppNotFound() {
         actions={
           <>
             <LinkButton href="/dashboard">Go to overview</LinkButton>
-            <LinkButton kind="tertiary" href="/harnesses">
+            <LinkButton variant="outline" href="/harnesses">
               Harnesses
             </LinkButton>
           </>

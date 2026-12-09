@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { publicAuthConfig } from "@/env";
 import { getSession } from "@/lib/session";
 import { safeNext } from "@/lib/safe-next";
-import { PageHeader } from "@/components/carbon";
+import { PageHeader } from "@/components/page";
 import { SignInForm } from "./sign-in-form";
 
 export const metadata: Metadata = { title: "Sign in" };

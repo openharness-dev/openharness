@@ -1,9 +1,16 @@
 "use client";
 import type { ReactNode } from "react";
 import type { Spec } from "@/lib/spec.generated";
-import { Tag } from "@carbon/react";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 import { Field, RadioCards, Section, Wide, useEditor } from "../fields";
 import { HOOK_EVENT_INFO } from "./hooks";
+
+// The diagram's boxes: a node, a hook point (dashed until a hook is
+// configured there), and the shaded planning / tool boxes.
+const NODE = "inline-flex flex-col gap-0.5 border border-muted-foreground bg-card px-3 py-2";
+const ROW = "flex flex-wrap items-center gap-2";
+const MUTED = "text-muted-foreground";
 
 /** The lifecycle of one request, with hook points and live numbers. */
 function LoopDiagram({ s }: { s: Spec }) {
@@ -15,57 +22,64 @@ function LoopDiagram({ s }: { s: Spec }) {
   const rules = (n: number) => (n ? `${n} rule${n === 1 ? "" : "s"}` : "none");
 
   const hook = (ev: string) => (
-    <span key={ev} className={`ld-node ld-hook${counts[ev] ? " ld-hook--active" : ""}`} title={HOOK_EVENT_INFO[ev]}>
-      <code>{ev}</code>
-      {counts[ev] ? (
-        <Tag size="sm" type="high-contrast">
-          {counts[ev]}
-        </Tag>
-      ) : null}
+    <span
+      key={ev}
+      className={cn(
+        NODE,
+        "flex-row items-center gap-2",
+        counts[ev] ? "border-solid border-foreground text-foreground" : "border-dashed text-muted-foreground",
+      )}
+      title={HOOK_EVENT_INFO[ev]}
+    >
+      <code className="font-mono text-xs">{ev}</code>
+      {counts[ev] ? <Badge>{counts[ev]}</Badge> : null}
     </span>
   );
   const node = (label: string, sub?: string, extra = "") => (
-    <span key={label} className={`ld-node${extra ? ` ${extra}` : ""}`}>
+    <span key={label} className={cn(NODE, extra)}>
       <span>{label}</span>
-      {sub ? <span className="ld-muted cds--type-code-01">{sub}</span> : null}
+      {sub ? <span className={cn(MUTED, "font-mono text-xs")}>{sub}</span> : null}
     </span>
   );
   const flow = (...items: (ReactNode | false)[]) =>
     items
       .filter(Boolean)
-      .flatMap((it, i) => (i ? [<span key={`a${i}`} className="ld-muted" aria-hidden="true">→</span>, it] : [it]));
+      .flatMap((it, i) => (i ? [<span key={`a${i}`} className={MUTED} aria-hidden="true">→</span>, it] : [it]));
 
   return (
-    <div className="loop-diagram cds--type-body-compact-01" role="img" aria-label="Agent loop lifecycle diagram">
-      <div className="ld-row">
+    <div className="flex flex-col gap-4 overflow-x-auto text-sm" role="img" aria-label="Agent loop lifecycle diagram">
+      <div className={ROW}>
         {flow(
           node("request"),
           node("input guardrails", rules(guardIn)),
           hook("turn_start"),
-          l.strategy === "plan_execute" && node("plan", "planning call", "ld-plan"),
-          <div key="loop" className={`ld-loop${l.strategy === "single_shot" ? " ld-loop--single" : ""}`}>
-            <span className="cds--type-code-01">
+          l.strategy === "plan_execute" && node("plan", "planning call", "bg-muted"),
+          <div
+            key="loop"
+            className={cn("flex flex-col gap-2 p-3", l.strategy === "single_shot" ? "border border-muted-foreground" : "border-2 border-foreground")}
+          >
+            <span className="font-mono text-xs">
               {l.strategy === "single_shot" ? "one model call" : `repeat ≤ ${l.maxSteps} steps · ≤ ${l.maxToolCalls} tool calls · ${l.timeBudgetSec}s`}
             </span>
-            <div className="ld-row">{flow(hook("pre_step"), node("model call", s.model.model || "model", "ld-model"))}</div>
+            <div className={ROW}>{flow(hook("pre_step"), node("model call", s.model.model || "model", "border-foreground"))}</div>
             {l.strategy !== "single_shot" ? (
-              <div className="ld-tools">
-                <span className="ld-muted cds--type-code-01">for each tool call{s.tools.parallel ? ` (≤${s.tools.maxParallel} in parallel)` : ""}</span>
-                <div className="ld-row">
+              <div className="flex flex-col gap-2 border border-muted-foreground bg-muted p-3">
+                <span className={cn(MUTED, "font-mono text-xs")}>for each tool call{s.tools.parallel ? ` (≤${s.tools.maxParallel} in parallel)` : ""}</span>
+                <div className={ROW}>
                   {flow(hook("pre_tool"), node("permission check", `${s.permissions.defaultPolicy} by default`), node("execute"), hook("post_tool"))}
                 </div>
               </div>
             ) : null}
           </div>,
-          l.selfCheck.enabled && node("self-check", `≤ ${l.selfCheck.maxRevisions} revision${l.selfCheck.maxRevisions === 1 ? "" : "s"}`, "ld-plan"),
+          l.selfCheck.enabled && node("self-check", `≤ ${l.selfCheck.maxRevisions} revision${l.selfCheck.maxRevisions === 1 ? "" : "s"}`, "bg-muted"),
           node("output guardrails", rules(guardOut)),
           hook("turn_end"),
           node("response"),
         )}
       </div>
-      <div className="ld-error">
+      <div className="flex flex-wrap items-center gap-3 border-t border-dashed pt-3">
         {hook("on_error")}
-        <span className="ld-muted cds--type-helper-text-01">
+        <span className="text-xs text-muted-foreground">
           fires on any model or tool error · on tool error: {l.onToolError} · at limits: {l.onMaxSteps}
         </span>
       </div>

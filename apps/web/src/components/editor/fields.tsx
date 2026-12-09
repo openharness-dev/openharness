@@ -4,29 +4,20 @@
 // editor context, which clones the spec, applies the change, then autosaves
 // and revalidates.
 import { createContext, useContext, useEffect, useId, useState, type ReactNode } from "react";
-import {
-  ActionableNotification,
-  Button,
-  Checkbox,
-  CheckboxGroup,
-  CodeSnippet,
-  Column,
-  Grid,
-  InlineNotification,
-  Layer,
-  NumberInput,
-  RadioTile,
-  Select,
-  SelectItem,
-  Slider,
-  Stack,
-  Tag,
-  TextArea,
-  TextInput,
-  Tile,
-  TileGroup,
-  Toggle,
-} from "@carbon/react";
+import { ArrowDownIcon, ArrowUpIcon, InfoIcon, PlusIcon, TrashIcon, WarningCircleIcon, WarningIcon } from "@phosphor-icons/react/ssr";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { CodeBlock as CopyBlock } from "@/components/code-block";
+import { cn } from "@/lib/utils";
 import type { BuiltinTool, Component, Spec } from "@/lib/spec.generated";
 import { getPath, isPlainObject, setPath } from "./spec-path";
 
@@ -113,30 +104,41 @@ type FieldProps = {
   dimNote?: string;
 };
 
-/** A full-width cell of a section's Carbon grid. */
+/** A full-width cell of a section's two-column grid. */
 export function Wide({ children }: { children: ReactNode }) {
-  return (
-    <Column sm={4} md={8} lg={16}>
-      {children}
-    </Column>
-  );
+  return <div className="min-w-0 md:col-span-2">{children}</div>;
 }
 
-/** A half-width cell of a section's Carbon grid (full width on phones). */
+/** A half-width cell of a section's two-column grid (full width on phones). */
 export function Half({ children }: { children: ReactNode }) {
-  return (
-    <Column sm={4} md={4} lg={8}>
-      {children}
-    </Column>
-  );
+  return <div className="min-w-0">{children}</div>;
 }
 
-/** Carbon helper text, for controls that have no helperText prop. */
+/** Helper text under a control. */
 export function Help({ id, children }: { id?: string; children: ReactNode }) {
   return (
-    <p className="cds--form__helper-text" id={id}>
+    <p className="text-xs text-muted-foreground" id={id}>
       {children}
     </p>
+  );
+}
+
+/** A label over its control, then the error (if any) or the helper text. */
+function Labelled({ id, label, help, err, children }: { id: string; label: string; help?: ReactNode; err: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      {children}
+      {err ? (
+        <p id={`${id}-note`} className="text-xs font-medium text-foreground">
+          {err}
+        </p>
+      ) : help ? (
+        <p id={`${id}-note`} className="text-xs text-muted-foreground">
+          {help}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -151,39 +153,38 @@ export function Field(p: FieldProps) {
   const wide = p.wide ?? (type === "textarea" || type === "json" || type === "lines");
   const Cell = wide ? Wide : Half;
   const dimNote = p.dim && p.dimNote ? <Help>{p.dimNote}</Help> : null;
-  // Units go in the label ("Request timeout (sec)"), Carbon's convention.
+  // Units go in the label ("Request timeout (sec)").
   const labelText = `${p.label}${p.suffix ? ` (${p.suffix})` : ""}${p.optionalTag ? " (optional)" : ""}`;
-  // What every Carbon control here shares: the label, the help (Carbon's
-  // helper text), the error (invalid/invalidText) and read-only mode.
+  // What every control here shares: its id, the spec path, read-only mode,
+  // the error state and the note (error or help) it is described by.
   const shared: Shared = {
     id,
     "data-path": p.path,
     disabled: readOnly,
-    labelText,
-    helperText: p.help,
-    invalid: Boolean(err),
-    invalidText: err,
-    placeholder: p.placeholder,
+    "aria-invalid": err ? true : undefined,
+    "aria-describedby": err || p.help ? `${id}-note` : undefined,
   };
+  const mono = p.mono ? "font-mono" : undefined;
 
   if (type === "toggle") {
-    // hideLabel puts the label beside the switch instead of On/Off.
+    // The label sits beside the switch.
     return (
       <Cell>
-        <Stack gap={3}>
-          <Toggle
-            id={id}
-            data-path={p.path}
-            labelText={p.label}
-            hideLabel
-            disabled={readOnly}
-            toggled={Boolean(value)}
-            onToggle={(on) => commit(on)}
-            aria-describedby={p.help ? `${id}-help` : undefined}
-          />
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center gap-2">
+            <Switch
+              id={id}
+              data-path={p.path}
+              disabled={readOnly}
+              checked={Boolean(value)}
+              onCheckedChange={(on) => commit(on)}
+              aria-describedby={p.help ? `${id}-help` : undefined}
+            />
+            <Label htmlFor={id}>{p.label}</Label>
+          </div>
           {p.help ? <Help id={`${id}-help`}>{p.help}</Help> : null}
           {dimNote}
-        </Stack>
+        </div>
       </Cell>
     );
   }
@@ -193,47 +194,68 @@ export function Field(p: FieldProps) {
     case "text":
     case "url":
       control = (
-        <TextInput
-          {...shared}
-          type={type}
-          autoComplete="off"
-          spellCheck={false}
-          value={(value as string) ?? ""}
-          onChange={(e) => {
-            check(e.target.value);
-            commit(p.omitEmpty && e.target.value === "" ? undefined : e.target.value);
-          }}
-          onBlur={(e) => check(e.target.value)}
-        />
+        <Labelled id={id} label={labelText} help={p.help} err={err}>
+          <Input
+            {...shared}
+            placeholder={p.placeholder}
+            type={type}
+            className={mono}
+            autoComplete="off"
+            spellCheck={false}
+            value={(value as string) ?? ""}
+            onChange={(e) => {
+              check(e.target.value);
+              commit(p.omitEmpty && e.target.value === "" ? undefined : e.target.value);
+            }}
+            onBlur={(e) => check(e.target.value)}
+          />
+        </Labelled>
       );
       break;
     case "textarea":
       control = (
-        <TextArea
-          {...shared}
-          rows={p.rows ?? 4}
-          spellCheck={!p.mono}
-          value={(value as string) ?? ""}
-          onChange={(e) => {
-            check(e.target.value);
-            commit(p.omitEmpty && e.target.value === "" ? undefined : e.target.value);
-          }}
-        />
+        <Labelled id={id} label={labelText} help={p.help} err={err}>
+          <Textarea
+            {...shared}
+            placeholder={p.placeholder}
+            className={mono}
+            rows={p.rows ?? 4}
+            spellCheck={!p.mono}
+            value={(value as string) ?? ""}
+            onChange={(e) => {
+              check(e.target.value);
+              commit(p.omitEmpty && e.target.value === "" ? undefined : e.target.value);
+            }}
+          />
+        </Labelled>
       );
       break;
     case "number":
-      control = <NumberField shared={shared} p={p} value={value as number | null} commit={commit} setErr={setErr} />;
+      control = (
+        <Labelled id={id} label={labelText} help={p.help} err={err}>
+          <NumberField shared={shared} p={p} value={value as number | null} commit={commit} setErr={setErr} />
+        </Labelled>
+      );
       break;
     case "select": {
       const list = opts(p.options ?? []);
       const cur = value == null ? "" : String(value);
       if (!list.some((o) => o.value === cur)) list.push({ value: cur, label: cur === "" ? "(none)" : `${cur} (custom)` });
       control = (
-        <Select {...shared} value={cur} onChange={(e) => commit(p.omitEmpty && e.target.value === "" ? undefined : e.target.value)}>
-          {list.map((o) => (
-            <SelectItem key={o.value} value={o.value} text={o.label} />
-          ))}
-        </Select>
+        <Labelled id={id} label={labelText} help={p.help} err={err}>
+          <NativeSelect
+            {...shared}
+            className="w-full"
+            value={cur}
+            onChange={(e) => commit(p.omitEmpty && e.target.value === "" ? undefined : e.target.value)}
+          >
+            {list.map((o) => (
+              <NativeSelectOption key={o.value} value={o.value}>
+                {o.label}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </Labelled>
       );
       break;
     }
@@ -241,35 +263,48 @@ export function Field(p: FieldProps) {
     case "lines":
     case "args":
     case "json":
-      control = <TextShape type={type} shared={shared} p={p} value={value} commit={commit} setErr={setErr} />;
-      break;
-    case "slider":
       control = (
-        <>
-          <Slider
-            id={id}
-            labelText={labelText}
-            disabled={readOnly}
-            min={p.min ?? 0}
-            max={p.max ?? 1}
-            step={p.step ?? 0.05}
-            value={Number(value ?? 0)}
-            onChange={({ value: v }) => commit(v)}
-            aria-describedby={p.help ? `${id}-help` : undefined}
-          />
-          {p.help ? <Help id={`${id}-help`}>{p.help}</Help> : null}
-        </>
+        <Labelled id={id} label={labelText} help={p.help} err={err}>
+          <TextShape type={type} shared={shared} p={p} value={value} commit={commit} setErr={setErr} />
+        </Labelled>
       );
       break;
+    case "slider": {
+      const v = Number(value ?? 0);
+      control = (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={id}>{labelText}</Label>
+          <div className="flex items-center gap-3">
+            <input
+              id={id}
+              type="range"
+              className="h-4 w-full min-w-0 accent-foreground disabled:opacity-50"
+              disabled={readOnly}
+              min={p.min ?? 0}
+              max={p.max ?? 1}
+              step={p.step ?? 0.05}
+              value={v}
+              onChange={(e) => commit(Number(e.target.value))}
+              aria-describedby={p.help ? `${id}-help` : undefined}
+            />
+            <output htmlFor={id} className="w-10 text-right font-mono text-xs tabular-nums">
+              {v}
+            </output>
+          </div>
+          {p.help ? <Help id={`${id}-help`}>{p.help}</Help> : null}
+        </div>
+      );
+      break;
+    }
   }
 
   return (
     <Cell>
-      {dimNote || type === "slider" ? (
-        <Stack gap={3}>
+      {dimNote ? (
+        <div className="flex flex-col gap-2">
           {control}
           {dimNote}
-        </Stack>
+        </div>
       ) : (
         control
       )}
@@ -281,11 +316,8 @@ type Shared = {
   id: string;
   "data-path": string;
   disabled: boolean;
-  labelText: string;
-  helperText?: ReactNode;
-  invalid: boolean;
-  invalidText: string;
-  placeholder?: string;
+  "aria-invalid"?: boolean;
+  "aria-describedby"?: string;
 };
 
 /** Numbers keep their own text while typing ("1.", "", "-"). */
@@ -326,23 +358,18 @@ function NumberField({
     setSeen(n);
     commit(n);
   };
-  const { labelText, ...rest } = shared;
   return (
-    <NumberInput
-      {...rest}
-      label={labelText}
+    <Input
+      {...shared}
+      placeholder={p.placeholder}
       type="number"
-      allowEmpty
       inputMode={p.float ? "decimal" : "numeric"}
       min={p.min}
       max={p.max}
       step={p.step ?? 1}
       value={text}
-      onChange={(e, state) => {
-        // Typing gives the input's own text; the steppers give a number.
-        const target = e.target;
-        apply(target instanceof HTMLInputElement ? target.value : String(state.value));
-      }}
+      // Typing and the browser's steppers both give the input's own text.
+      onChange={(e) => apply(e.target.value)}
     />
   );
 }
@@ -405,11 +432,14 @@ function TextShape({
     setSeen(JSON.stringify(r.v ?? null));
     commit(r.v);
   };
+  const mono = p.mono || type !== "csv" ? "font-mono" : undefined;
   if (type === "csv") {
     return (
-      <TextInput
+      <Input
         {...shared}
+        placeholder={p.placeholder}
         type="text"
+        className={p.mono ? "font-mono" : undefined}
         autoComplete="off"
         spellCheck={false}
         value={text}
@@ -418,8 +448,10 @@ function TextShape({
     );
   }
   return (
-    <TextArea
+    <Textarea
       {...shared}
+      placeholder={p.placeholder}
+      className={mono}
       rows={p.rows ?? (type === "args" ? 2 : type === "lines" ? 3 : 4)}
       spellCheck={false}
       value={text}
@@ -430,7 +462,8 @@ function TextShape({
 
 export type TileOption = { value: string; title: string; desc: string; tag?: boolean };
 
-/** Carbon radio tiles with a title, an optional value tag and a description. */
+/** Radio cards: one bordered card per option with a title, an optional
+ *  value tag and a description; the chosen card is outlined in ink. */
 export function RadioTiles({
   name,
   label,
@@ -448,29 +481,47 @@ export function RadioTiles({
   onChange: (v: string) => void;
   options: TileOption[];
 }) {
+  const labelId = `${name}-label`;
+  const helpId = `${name}-help`;
   return (
     <Wide>
-      <TileGroup legend={label} name={name} valueSelected={value} disabled={disabled} onChange={(v) => onChange(String(v))}>
-        <Stack gap={3}>
-          {help ? <Help>{help}</Help> : null}
+      <div className="flex flex-col gap-2">
+        <p id={labelId} className="text-xs leading-none">
+          {label}
+        </p>
+        {help ? <Help id={helpId}>{help}</Help> : null}
+        <RadioGroup
+          name={name}
+          value={value}
+          disabled={disabled}
+          onValueChange={(v) => onChange(String(v))}
+          aria-labelledby={labelId}
+          aria-describedby={help ? helpId : undefined}
+          className={cn("grid gap-2", options.length >= 3 ? "lg:grid-cols-3" : "sm:grid-cols-2")}
+        >
           {options.map((o) => (
-            <RadioTile key={o.value} id={`${name}-${o.value}`} value={o.value} disabled={disabled}>
-              <Stack as="span" gap={2}>
-                <span className="cds--type-heading-compact-01">
+            <Label
+              key={o.value}
+              htmlFor={`${name}-${o.value}`}
+              className="cursor-pointer items-start gap-3 border bg-background p-3 leading-normal hover:bg-muted has-data-[state=checked]:border-foreground has-data-[state=checked]:bg-muted has-disabled:cursor-not-allowed"
+            >
+              <RadioGroupItem id={`${name}-${o.value}`} value={o.value} disabled={disabled} className="mt-0.5" />
+              <span className="flex min-w-0 flex-col gap-1">
+                <span className="text-sm font-medium">
                   {o.title}
                   {o.tag ? (
                     <>
                       {" "}
-                      <code>{o.value}</code>
+                      <code className="font-mono text-xs">{o.value}</code>
                     </>
                   ) : null}
                 </span>
-                <span className="cds--type-body-compact-01">{o.desc}</span>
-              </Stack>
-            </RadioTile>
+                <span className="text-xs text-muted-foreground">{o.desc}</span>
+              </span>
+            </Label>
           ))}
-        </Stack>
-      </TileGroup>
+        </RadioGroup>
+      </div>
     </Wide>
   );
 }
@@ -502,51 +553,54 @@ export function CheckGroup({
   const list = opts(options);
   return (
     <Wide>
-      <CheckboxGroup legendText={label} helperText={help}>
+      <div role="group" aria-labelledby={`${gid}-label`} aria-describedby={help ? `${gid}-help` : undefined} className="flex flex-col gap-2">
+        <p id={`${gid}-label`} className="text-xs leading-none">
+          {label}
+        </p>
         {list.length === 0 ? (
-          <p className="cds--type-body-compact-01">{emptyText ?? "Nothing to choose from yet."}</p>
+          <p className="text-sm text-muted-foreground">{emptyText ?? "Nothing to choose from yet."}</p>
         ) : (
-          list.map((o) => (
-            <Checkbox
-              key={o.value}
-              id={`${gid}-${o.value}`}
-              labelText={<code>{o.label}</code>}
-              disabled={readOnly}
-              checked={cur.has(o.value)}
-              onChange={(_, { checked }) => {
-                const next = (value ?? []).filter((v) => v !== o.value);
-                if (checked) next.push(o.value);
-                set(next);
-              }}
-            />
-          ))
+          <div className="grid gap-2 sm:grid-cols-2">
+            {list.map((o) => (
+              <div key={o.value} className="flex items-center gap-2">
+                <Checkbox
+                  id={`${gid}-${o.value}`}
+                  disabled={readOnly}
+                  checked={cur.has(o.value)}
+                  onCheckedChange={(c) => {
+                    const next = (value ?? []).filter((v) => v !== o.value);
+                    if (c === true) next.push(o.value);
+                    set(next);
+                  }}
+                />
+                <Label htmlFor={`${gid}-${o.value}`}>
+                  <code className="font-mono">{o.label}</code>
+                </Label>
+              </div>
+            ))}
+          </div>
         )}
-      </CheckboxGroup>
+        {help ? <Help id={`${gid}-help`}>{help}</Help> : null}
+      </div>
     </Wide>
   );
 }
 
-/** A section of a step: a Carbon tile with a heading, then its fields on
- *  Carbon's grid (Half and Wide cells). Layer gives the fields the next
- *  field colour so they stand out on the tile. */
+/** A section of a step: a card with a heading, an optional note on the
+ *  right and a description, then its fields on a two-column grid (Half and
+ *  Wide cells). */
 export function Section({ title, desc, right, children }: { title?: string; desc?: ReactNode; right?: ReactNode; children: ReactNode }) {
   return (
-    <Tile>
-      <Layer>
-        <Grid narrow withRowGap>
-          {title || desc || right ? (
-            <Wide>
-              <Stack gap={3}>
-                {title ? <h2 className="cds--type-productive-heading-03">{title}</h2> : null}
-                {right}
-                {desc ? <p className="cds--type-body-long-01">{desc}</p> : null}
-              </Stack>
-            </Wide>
-          ) : null}
-          {children}
-        </Grid>
-      </Layer>
-    </Tile>
+    <Card>
+      {title || desc || right ? (
+        <CardHeader>
+          {title ? <h2 className="text-sm font-semibold">{title}</h2> : null}
+          {desc ? <CardDescription className="text-sm">{desc}</CardDescription> : null}
+          {right ? <CardAction>{right}</CardAction> : null}
+        </CardHeader>
+      ) : null}
+      <CardContent className="grid gap-4 text-sm md:grid-cols-2">{children}</CardContent>
+    </Card>
   );
 }
 
@@ -554,7 +608,7 @@ export function Section({ title, desc, right, children }: { title?: string; desc
 export function StepLink({ step, children }: { step: string; children: ReactNode }) {
   const { goTo } = useEditor();
   return (
-    <Button kind="ghost" size="sm" onClick={() => goTo(step)}>
+    <Button type="button" variant="ghost" size="sm" onClick={() => goTo(step)}>
       {children}
     </Button>
   );
@@ -563,31 +617,26 @@ export function StepLink({ step, children }: { step: string; children: ReactNode
 export const NAME_RE = /^[a-zA-Z0-9_-]{1,64}$/;
 export const nameCheck = (v: string) => (NAME_RE.test(v ?? "") ? "" : "Use letters, digits, - or _");
 
-const CALLOUT_KIND = { info: "info", warn: "warning", danger: "error" } as const;
+const CALLOUT_ICON = { info: InfoIcon, warn: WarningIcon, danger: WarningCircleIcon } as const;
 
 export function Callout({ kind, children }: { kind: "info" | "warn" | "danger"; children: ReactNode }) {
+  const Icon = CALLOUT_ICON[kind];
   return (
-    <InlineNotification kind={CALLOUT_KIND[kind]} lowContrast hideCloseButton role={kind === "danger" ? "alert" : "status"}>
-      <div>{children}</div>
-    </InlineNotification>
+    <Alert role={kind === "danger" ? "alert" : "status"} className={cn("text-sm", kind === "danger" && "border-foreground")}>
+      <Icon />
+      <AlertDescription className="flex min-w-0 flex-col gap-2 text-sm text-foreground">{children}</AlertDescription>
+    </Alert>
   );
 }
 
 export function CodeBlock({ text, lang, wrap, label }: { text: string; lang?: string; wrap?: boolean; label?: string }) {
   return (
-    <Stack gap={3}>
-      {lang ? <span className="cds--label">{lang}</span> : null}
-      <CodeSnippet
-        type="multi"
-        wrapText={wrap}
-        feedback="Copied"
-        copyButtonDescription="Copy"
-        maxCollapsedNumberOfRows={60}
-        aria-label={label ?? (lang ? `${lang} code` : "Code")}
-      >
+    <div role="group" aria-label={label ?? (lang ? `${lang} code` : "Code")} className="flex min-w-0 flex-col gap-2">
+      {lang ? <span className="text-xs text-muted-foreground">{lang}</span> : null}
+      <CopyBlock className={cn("[&_pre]:max-h-[48rem] [&_pre]:overflow-y-auto", wrap && "[&_pre]:whitespace-pre-wrap [&_pre]:[overflow-wrap:anywhere]")}>
         {text}
-      </CodeSnippet>
-    </Stack>
+      </CopyBlock>
+    </div>
   );
 }
 
@@ -677,82 +726,84 @@ export function ListEditor<T>({
   };
   return (
     <Wide>
-      <Stack gap={5}>
+      <div className="flex flex-col gap-4">
         {title || help ? (
-          <Stack gap={3}>
+          <div className="flex flex-col gap-2">
             {title ? (
-              <Stack orientation="horizontal" gap={3}>
-                <h3 className="cds--type-productive-heading-02">{title}</h3>
-                <Tag size="sm" type="gray">
-                  {list.length}
-                </Tag>
-              </Stack>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm font-semibold">{title}</h3>
+                <Badge variant="secondary">{list.length}</Badge>
+              </div>
             ) : null}
             {help ? <Help>{help}</Help> : null}
-          </Stack>
+          </div>
         ) : null}
-        {list.length === 0 ? <p className="cds--type-body-compact-01">{empty}</p> : null}
+        {list.length === 0 ? <p className="text-sm text-muted-foreground">{empty}</p> : null}
         {list.map((item, i) => (
-          <Tile key={keys[i]}>
-            <Layer>
-              <Stack gap={5}>
-                <Stack gap={3}>
-                  <p className="cds--type-heading-compact-01">
-                    <span className="cds--type-label-01">{String(i + 1).padStart(2, "0")}</span> {itemLabel(item, i)}
-                  </p>
-                  {readOnly ? null : (
-                    <Stack orientation="horizontal" gap={3}>
-                      {reorder ? (
-                        <>
-                          <Button kind="tertiary" size="sm" aria-label={`Move ${noun} ${i + 1} up`} disabled={i === 0} onClick={() => move(i, i - 1)}>
-                            ↑
-                          </Button>
-                          <Button
-                            kind="tertiary"
-                            size="sm"
-                            aria-label={`Move ${noun} ${i + 1} down`}
-                            disabled={i === list.length - 1}
-                            onClick={() => move(i, i + 1)}
-                          >
-                            ↓
-                          </Button>
-                        </>
-                      ) : null}
-                      <Button kind="danger--tertiary" size="sm" aria-label={`Remove ${noun} ${i + 1}`} onClick={() => remove(i)}>
-                        Remove
+          <div key={keys[i]} className="flex flex-col gap-4 border bg-background p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="min-w-0 text-sm font-medium break-words">
+                <span className="font-mono text-xs text-muted-foreground tabular-nums">{String(i + 1).padStart(2, "0")}</span> {itemLabel(item, i)}
+              </p>
+              {readOnly ? null : (
+                <div className="flex flex-wrap items-center gap-1">
+                  {reorder ? (
+                    <>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon-sm"
+                        aria-label={`Move ${noun} ${i + 1} up`}
+                        title={`Move ${noun} ${i + 1} up`}
+                        disabled={i === 0}
+                        onClick={() => move(i, i - 1)}
+                      >
+                        <ArrowUpIcon />
                       </Button>
-                    </Stack>
-                  )}
-                </Stack>
-                <Grid narrow withRowGap>
-                  {renderItem(item, i, `${path}.${i}`)}
-                </Grid>
-              </Stack>
-            </Layer>
-          </Tile>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon-sm"
+                        aria-label={`Move ${noun} ${i + 1} down`}
+                        title={`Move ${noun} ${i + 1} down`}
+                        disabled={i === list.length - 1}
+                        onClick={() => move(i, i + 1)}
+                      >
+                        <ArrowDownIcon />
+                      </Button>
+                    </>
+                  ) : null}
+                  <Button type="button" variant="outline" size="sm" aria-label={`Remove ${noun} ${i + 1}`} onClick={() => remove(i)}>
+                    <TrashIcon data-icon="inline-start" />
+                    Remove
+                  </Button>
+                </div>
+              )}
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">{renderItem(item, i, `${path}.${i}`)}</div>
+          </div>
         ))}
         {removed ? (
-          <ActionableNotification
-            inline
-            kind="info"
-            lowContrast
-            hideCloseButton
-            hasFocus={false}
-            role="status"
-            subtitle={`Removed ${removed.label || noun}.`}
-            actionButtonLabel="Undo"
-            onActionButtonClick={undo}
-          />
+          <div role="status" className="flex flex-wrap items-center justify-between gap-2 border bg-muted px-3 py-2 text-sm">
+            <span className="flex items-center gap-2">
+              <InfoIcon className="size-4 shrink-0" aria-hidden="true" />
+              Removed {removed.label || noun}.
+            </span>
+            <Button type="button" variant="outline" size="sm" onClick={undo}>
+              Undo
+            </Button>
+          </div>
         ) : null}
         {readOnly ? null : (
-          <Stack orientation="horizontal" gap={3}>
-            <Button kind="tertiary" size="sm" onClick={() => mutate((a) => void a.push(newItem()))}>
-              + {addLabel}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => mutate((a) => void a.push(newItem()))}>
+              <PlusIcon data-icon="inline-start" />
+              {addLabel}
             </Button>
             {extraActions}
-          </Stack>
+          </div>
         )}
-      </Stack>
+      </div>
     </Wide>
   );
 }
