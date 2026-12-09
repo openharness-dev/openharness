@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { Button, Checkbox } from "@carbon/react";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import { Alert, Field, NAVIGATING, useAction } from "@/components/form";
 
@@ -42,12 +43,10 @@ export function TwoFactorForm() {
             className="code"
           />
         )}
-        <label className="check">
-          <input type="checkbox" name="trust" /> Trust this device for 30 days
-        </label>
-        <button className="btn block" disabled={pending}>
+        <Checkbox id="trust" name="trust" labelText="Trust this device for 30 days" />
+        <Button type="submit" className="block" disabled={pending}>
           {pending ? "Checking…" : "Verify"}
-        </button>
+        </Button>
       </form>
       <p className="auth-alt">
         <button type="button" className="linklike" onClick={() => setBackup(!backup)}>

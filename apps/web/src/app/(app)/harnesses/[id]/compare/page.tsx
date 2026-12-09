@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { diffLines, stableJson } from "@/lib/diff";
 import { SECTIONS, type HarnessDetail, type Version } from "@/lib/harness-types";
 import { requireOrg } from "@/lib/session";
+import { Breadcrumb, BreadcrumbItem, Button, Select, SelectItem } from "@/components/carbon";
 
 export const metadata: Metadata = { title: "Compare versions" };
 
@@ -61,34 +62,31 @@ export default async function ComparePage({
 
   return (
     <main className="page wide">
-      <p className="crumbs">
-        <Link href="/harnesses">Harnesses</Link> / <Link href={`/harnesses/${id}`}>{h.name}</Link> /
-      </p>
+      <Breadcrumb className="crumbs">
+        <BreadcrumbItem>
+          <Link href="/harnesses">Harnesses</Link>
+        </BreadcrumbItem>
+        <BreadcrumbItem>
+          <Link href={`/harnesses/${id}`}>{h.name}</Link>
+        </BreadcrumbItem>
+      </Breadcrumb>
       <h1 className="page-title">
         {label(from)} → {label(to)}
       </h1>
       <Form className="form-row compare-pick" action={`/harnesses/${id}/compare`}>
-        <label className="field">
-          <span>From</span>
-          <select name="from" defaultValue={String(from)}>
-            {options.map((o) => (
-              <option key={String(o)} value={String(o)}>
-                {label(o)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span>To</span>
-          <select name="to" defaultValue={String(to)}>
-            {options.map((o) => (
-              <option key={String(o)} value={String(o)}>
-                {label(o)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button className="btn secondary">Compare</button>
+        <Select id="compare-from" labelText="From" name="from" defaultValue={String(from)}>
+          {options.map((o) => (
+            <SelectItem key={String(o)} value={String(o)} text={label(o)} />
+          ))}
+        </Select>
+        <Select id="compare-to" labelText="To" name="to" defaultValue={String(to)}>
+          {options.map((o) => (
+            <SelectItem key={String(o)} value={String(o)} text={label(o)} />
+          ))}
+        </Select>
+        <Button type="submit" kind="tertiary">
+          Compare
+        </Button>
       </Form>
 
       <p className="page-sub">

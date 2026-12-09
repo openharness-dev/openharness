@@ -2,11 +2,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Button, Select, SelectItem, Table, TableBody, TableCell, TableRow } from "@carbon/react";
 import { Alert, useAction } from "@/components/form";
 import { AWS_REGIONS, INSTANCE_TYPES, statusPill, type Connection, type Deployment } from "@/lib/deploy-types";
 import { ENVIRONMENTS, type EnvName } from "@/lib/harness-types";
 import { createDeployment } from "../../deployments/actions";
 import { NewKey } from "../../deployments/[id]/controls";
+import { StatusTag } from "@/components/carbon";
 
 /**
  * Deploy an environment's current version into a connected AWS account, and
@@ -80,58 +82,66 @@ export function DeployPanel({
             });
           }}
         >
-          <select name="environment" aria-label="Environment">
+          <Select id={`${harnessId}-deploy-env`} name="environment" hideLabel labelText="Environment">
             {envs.map((e) => (
-              <option key={e} value={e}>
-                {e} (v{environments[e]})
-              </option>
+              <SelectItem key={e} value={e} text={`${e} (v${environments[e]})`} />
             ))}
-          </select>
-          <select name="connection" aria-label="AWS account" value={connectionId} onChange={(e) => setConnectionId(e.target.value)}>
+          </Select>
+          <Select
+            id={`${harnessId}-deploy-connection`}
+            name="connection"
+            hideLabel
+            labelText="AWS account"
+            value={connectionId}
+            onChange={(e) => setConnectionId(e.target.value)}
+          >
             {verified.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name} ({c.accountId})
-              </option>
+              <SelectItem key={c.id} value={c.id} text={`${c.name} (${c.accountId})`} />
             ))}
-          </select>
-          <select name="region" aria-label="Region" key={conn?.id} defaultValue={conn?.defaultRegion}>
+          </Select>
+          <Select
+            id={`${harnessId}-deploy-region`}
+            name="region"
+            hideLabel
+            labelText="Region"
+            key={conn?.id}
+            defaultValue={conn?.defaultRegion}
+          >
             {Array.from(new Set([conn?.defaultRegion ?? "us-east-1", ...AWS_REGIONS])).map((r) => (
-              <option key={r}>{r}</option>
+              <SelectItem key={r} value={r} text={r} />
             ))}
-          </select>
-          <select name="instanceType" aria-label="Instance type" defaultValue="t4g.small">
+          </Select>
+          <Select id={`${harnessId}-deploy-instance`} name="instanceType" hideLabel labelText="Instance type" defaultValue="t4g.small">
             {INSTANCE_TYPES.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.label}
-              </option>
+              <SelectItem key={t.value} value={t.value} text={t.label} />
             ))}
-          </select>
-          <button className="btn" disabled={pending}>
+          </Select>
+          <Button type="submit" disabled={pending}>
             {pending ? "Queuing…" : "Deploy"}
-          </button>
+          </Button>
         </form>
       )}
 
       {deployments.length ? (
         <div className="table-card">
-          <table className="table">
-            <tbody>
+          <Table>
+            <TableBody>
               {deployments.map((d) => (
-                <tr key={d.id}>
-                  <td>
+                <TableRow key={d.id}>
+                  <TableCell>
                     <Link href={`/deployments/${d.id}`} className="strong-link">
                       {d.environment}
                     </Link>{" "}
                     <span className="mono muted small">v{d.version}</span>
-                  </td>
-                  <td>
-                    <span className={`pill ${statusPill[d.status]}`}>{d.status}</span>
-                  </td>
-                  <td className="mono small">{d.status === "active" ? d.endpointUrl : d.slug}</td>
-                </tr>
+                  </TableCell>
+                  <TableCell>
+                    <StatusTag tone={statusPill[d.status]}>{d.status}</StatusTag>
+                  </TableCell>
+                  <TableCell className="mono small">{d.status === "active" ? d.endpointUrl : d.slug}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       ) : null}
     </section>

@@ -1,6 +1,19 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import {
+  Button,
+  Checkbox,
+  CodeSnippet,
+  Select,
+  SelectItem,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@carbon/react";
 import { Alert, useAction } from "@/components/form";
 import { LocalTime } from "@/components/local-time";
 import { BUILD_TARGETS, type BuildLink, type BuildRecord } from "@/lib/harness-types";
@@ -106,26 +119,27 @@ export function BuildsPanel({
             run(async () => onLink(await untilBuilt(() => buildVersion(id, version, target, f.get("docker") === "on"), lifetime.signal)));
           }}
         >
-          <select name="version" aria-label="Version to build" defaultValue={versions[0]}>
+          <Select id={`${id}-build-version`} name="version" hideLabel labelText="Version to build" defaultValue={versions[0]}>
             {versions.map((n) => (
-              <option key={n} value={n}>
-                v{n}
-              </option>
+              <SelectItem key={n} value={n} text={`v${n}`} />
             ))}
-          </select>
-          <select name="target" aria-label="Platform" value={target} onChange={(e) => setTarget(e.target.value)}>
+          </Select>
+          <Select
+            id={`${id}-build-target`}
+            name="target"
+            hideLabel
+            labelText="Platform"
+            value={target}
+            onChange={(e) => setTarget(e.target.value)}
+          >
             {BUILD_TARGETS.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.label}
-              </option>
+              <SelectItem key={t.value} value={t.value} text={t.label} />
             ))}
-          </select>
-          <label className="check">
-            <input type="checkbox" name="docker" /> Docker bundle
-          </label>
-          <button className="btn" disabled={pending}>
+          </Select>
+          <Checkbox id={`${id}-build-docker`} name="docker" labelText="Docker bundle" />
+          <Button type="submit" disabled={pending}>
             {pending ? "Building… (first builds take a minute)" : "Build & download"}
-          </button>
+          </Button>
         </form>
       ) : versions.length === 0 ? (
         <p className="empty">Save a version first; builds are made from versions, not the draft.</p>
@@ -139,57 +153,57 @@ export function BuildsPanel({
             until <LocalTime iso={last.expiresAt} />)
           </p>
           <p className="small">Check it before you run it:</p>
-          <pre className="verify">
+          <CodeSnippet type="multi" feedback="Copied" className="verify-snippet">
             {`curl -fsSLO ${window.location.origin}/signing-key.pub\nminisign -Vm ${last.build.filename} -p signing-key.pub\nshasum -a 256 ${last.build.filename}   # ${last.build.sha256}`}
-          </pre>
+          </CodeSnippet>
         </div>
       ) : null}
 
       {builds.length ? (
         <div className="table-card">
-          <table className="table">
-            <thead>
-              <tr>
-                <th scope="col">Build</th>
-                <th scope="col">SHA-256</th>
-                <th scope="col">Built</th>
-                <th scope="col">
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableHeader>Build</TableHeader>
+                <TableHeader>SHA-256</TableHeader>
+                <TableHeader>Built</TableHeader>
+                <TableHeader>
                   <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
+                </TableHeader>
+              </TableRow>
+            </TableHead>
+            <TableBody>
               {builds.map((b) => (
-                <tr key={b.id}>
-                  <td>
+                <TableRow key={b.id}>
+                  <TableCell>
                     <span className="mono">{b.version == null ? "draft" : `v${b.version}`}</span> {targetLabel(b)}
                     <div className="muted small">
                       {b.filename} · {size(b.size)}
                     </div>
-                  </td>
-                  <td className="mono small" title={b.sha256}>
+                  </TableCell>
+                  <TableCell className="mono small" title={b.sha256}>
                     {b.sha256.slice(0, 16)}…
-                  </td>
-                  <td className="muted">
+                  </TableCell>
+                  <TableCell className="muted">
                     <LocalTime iso={b.createdAt} />
                     {b.createdBy ? ` · ${b.createdBy}` : ""}
-                  </td>
-                  <td className="actions">
+                  </TableCell>
+                  <TableCell className="actions">
                     {canBuild ? (
-                      <button
-                        type="button"
-                        className="btn secondary small"
+                      <Button
+                        kind="tertiary"
+                        size="sm"
                         disabled={pending}
                         onClick={() => run(async () => onLink(await buildLink(id, b.id)))}
                       >
                         Download again
-                      </button>
+                      </Button>
                     ) : null}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       ) : null}
     </section>

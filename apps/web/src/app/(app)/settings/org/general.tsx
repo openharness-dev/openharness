@@ -1,5 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
+import { Button } from "@carbon/react";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import { Alert, Field, NAVIGATING, useAction, useConfirm } from "@/components/form";
 import { switchOrg } from "../../actions";
@@ -23,9 +24,9 @@ export function GeneralSection({ orgId, name }: { orgId: string; name: string })
         }}
       >
         <Field label="Organization name" name="name" defaultValue={name} required maxLength={60} />
-        <button className="btn secondary" disabled={pending}>
+        <Button type="submit" kind="tertiary" disabled={pending}>
           {pending ? "Saving…" : "Save"}
-        </button>
+        </Button>
       </form>
       <div className="mt">
         <Alert>{error}</Alert>
@@ -66,9 +67,9 @@ export function NewOrgSection() {
       >
         <Field label="Name" name="name" required maxLength={60} />
         <Field label="URL name" name="slug" placeholder="acme" maxLength={40} hint="Lowercase letters, numbers and dashes." />
-        <button className="btn secondary" disabled={pending}>
+        <Button type="submit" kind="tertiary" disabled={pending}>
           {pending ? "Creating…" : "Create"}
-        </button>
+        </Button>
       </form>
       <div className="mt">
         <Alert>{error}</Alert>
@@ -86,9 +87,9 @@ export function LeaveSection({ orgId, orgName }: { orgId: string; orgName: strin
       <h2>Leave {orgName}</h2>
       <p>You&apos;ll lose access until someone invites you again. The last owner can&apos;t leave.</p>
       <Alert>{error}</Alert>
-      <button
+      <Button
         type="button"
-        className="btn danger"
+        kind="danger--tertiary"
         disabled={pending}
         onClick={async () => {
           const ok = await confirm({
@@ -107,7 +108,7 @@ export function LeaveSection({ orgId, orgName }: { orgId: string; orgName: strin
         }}
       >
         {pending ? "Leaving…" : "Leave organization"}
-      </button>
+      </Button>
     </section>
   );
 }

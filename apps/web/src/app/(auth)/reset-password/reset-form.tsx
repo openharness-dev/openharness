@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { Button } from "@carbon/react";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import { Alert, Field, useAction } from "@/components/form";
 
@@ -35,9 +36,9 @@ export function ResetForm({ token }: { token: string }) {
       <Alert>{error}</Alert>
       <Field label="New password" name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={128} hint="At least 12 characters." />
       <Field label="Confirm" name="confirm" type="password" autoComplete="new-password" required minLength={12} maxLength={128} />
-      <button className="btn block" disabled={pending}>
+      <Button type="submit" className="block" disabled={pending}>
         {pending ? "Saving…" : "Change password"}
-      </button>
+      </Button>
     </form>
   );
 }

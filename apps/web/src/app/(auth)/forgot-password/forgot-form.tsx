@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { Button } from "@carbon/react";
 import { authClient } from "@/lib/auth-client";
 import { Alert, Field, useAction } from "@/components/form";
 import { captchaHeaders, Turnstile } from "@/components/turnstile";
@@ -40,9 +41,9 @@ export function ForgotForm({ siteKey, nonce }: { siteKey?: string; nonce?: strin
     >
       <Field label="Email" name="email" type="email" autoComplete="email" required />
       <Turnstile siteKey={siteKey} nonce={nonce} onToken={setCaptcha} resetKey={error ?? done} />
-      <button className="btn block" disabled={pending || (Boolean(siteKey) && !captcha)}>
+      <Button type="submit" className="block" disabled={pending || (Boolean(siteKey) && !captcha)}>
         {pending ? "Sending…" : "Send reset link"}
-      </button>
+      </Button>
     </form>
   );
 }

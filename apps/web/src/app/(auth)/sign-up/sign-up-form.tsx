@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { Button } from "@carbon/react";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import type { PublicAuthConfig } from "@/env";
 import { Alert, Field, useAction } from "@/components/form";
@@ -56,9 +57,9 @@ export function SignUpForm({ config, next, nonce }: { config: PublicAuthConfig; 
           hint="At least 12 characters. Passwords found in known data breaches are refused."
         />
         <Turnstile siteKey={config.turnstileSiteKey} nonce={nonce} onToken={setCaptcha} resetKey={error} />
-        <button className="btn block" disabled={pending || (Boolean(config.turnstileSiteKey) && !captcha)}>
+        <Button type="submit" className="block" disabled={pending || (Boolean(config.turnstileSiteKey) && !captcha)}>
           {pending ? "Creating account…" : "Create account"}
-        </button>
+        </Button>
       </form>
       {config.github || config.google ? (
         <>

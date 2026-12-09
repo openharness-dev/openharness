@@ -5,6 +5,19 @@ import { api } from "@/lib/api";
 import { statusPill, type DeploymentDetail } from "@/lib/deploy-types";
 import { can, requireOrg } from "@/lib/session";
 import { LocalTime } from "@/components/local-time";
+import { Alert } from "@/components/form";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  CodeSnippet,
+  StatusTag,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/carbon";
 import { AutoRefresh, DestroyButton, KeysPanel, RetryButton } from "./controls";
 
 export const metadata: Metadata = { title: "Deployment" };
@@ -18,7 +31,7 @@ export default async function DeploymentPage({ params }: { params: Promise<{ id:
   if (!res.ok) {
     return (
       <main className="page">
-        <p className="alert error">Couldn&apos;t load this deployment: {res.message}</p>
+        <Alert>Couldn&apos;t load this deployment: {res.message}</Alert>
       </main>
     );
   }
@@ -32,11 +45,17 @@ export default async function DeploymentPage({ params }: { params: Promise<{ id:
 
   return (
     <main className="page">
-      <p className="crumbs">
-        <Link href="/deployments">Deployments</Link> / <Link href={`/harnesses/${d.harnessId}`}>{d.harnessName}</Link> /
-      </p>
+      <Breadcrumb className="crumbs">
+        <BreadcrumbItem>
+          <Link href="/deployments">Deployments</Link>
+        </BreadcrumbItem>
+        <BreadcrumbItem>
+          <Link href={`/harnesses/${d.harnessId}`}>{d.harnessName}</Link>
+        </BreadcrumbItem>
+      </Breadcrumb>
       <h1 className="page-title">
-        {d.harnessName} <span className="pill muted">{d.environment}</span> <span className={`pill ${statusPill[d.status]}`}>{d.status}</span>
+        {d.harnessName} <StatusTag tone="muted">{d.environment}</StatusTag>{" "}
+        <StatusTag tone={statusPill[d.status]}>{d.status}</StatusTag>
       </h1>
       <p className="page-sub">
         v{d.version} on {d.instanceType} in {d.region} ({d.connectionName})
@@ -61,9 +80,9 @@ export default async function DeploymentPage({ params }: { params: Promise<{ id:
             ({d.region}). OpenHarness created it empty and never reads it. Set the value{needed.length > 1 ? "s" : ""} in the AWS
             console (Secrets Manager → {secretName} → Retrieve secret value → Edit), or:
           </p>
-          <pre className="verify">{`aws secretsmanager put-secret-value --region ${d.region} \
-  --secret-id ${secretName} \
-  --secret-string '${secretExample}'`}</pre>
+          <CodeSnippet type="multi" feedback="Copied" className="verify-snippet">{`aws secretsmanager put-secret-value --region ${d.region} \\
+  --secret-id ${secretName} \\
+  --secret-string '${secretExample}'`}</CodeSnippet>
           <p className="muted small">
             The agent picks it up within 5 minutes.{" "}
             {d.heartbeat?.ready === false ? "Right now it reports not ready, most likely because a key is missing." : null}
@@ -73,9 +92,13 @@ export default async function DeploymentPage({ params }: { params: Promise<{ id:
 
       <section className="card section">
         <h2>Endpoint</h2>
-        {d.endpointUrl ? <p className="mono">{d.endpointUrl}</p> : null}
+        {d.endpointUrl ? (
+          <CodeSnippet type="single" feedback="Copied" className="verify-snippet">
+            {d.endpointUrl}
+          </CodeSnippet>
+        ) : null}
         {d.status === "active" ? (
-          <pre className="verify">{`curl ${d.endpointUrl}/chat/completions \\\n  -H "Authorization: Bearer $OPENHARNESS_API_KEY" -H "Content-Type: application/json" \\\n  -d '{"model":"agent","messages":[{"role":"user","content":"hi"}]}'`}</pre>
+          <CodeSnippet type="multi" feedback="Copied" className="verify-snippet">{`curl ${d.endpointUrl}/chat/completions \\\n  -H "Authorization: Bearer $OPENHARNESS_API_KEY" -H "Content-Type: application/json" \\\n  -d '{"model":"agent","messages":[{"role":"user","content":"hi"}]}'`}</CodeSnippet>
         ) : (
           <p className="muted">
             {d.status === "pending" || d.status === "provisioning"
@@ -108,30 +131,30 @@ export default async function DeploymentPage({ params }: { params: Promise<{ id:
           <p className="empty">No traffic reported yet. Agents report counts every minute: never prompts or replies.</p>
         ) : (
           <div className="table-card">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">Day (UTC)</th>
-                  <th scope="col">Requests</th>
-                  <th scope="col">Errors</th>
-                  <th scope="col">Tokens in / out</th>
-                  <th scope="col">p95</th>
-                </tr>
-              </thead>
-              <tbody>
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeader>Day (UTC)</TableHeader>
+                  <TableHeader>Requests</TableHeader>
+                  <TableHeader>Errors</TableHeader>
+                  <TableHeader>Tokens in / out</TableHeader>
+                  <TableHeader>p95</TableHeader>
+                </TableRow>
+              </TableHead>
+              <TableBody>
                 {d.usage.map((u) => (
-                  <tr key={u.day}>
-                    <td className="mono">{u.day}</td>
-                    <td>{u.requests.toLocaleString("en")}</td>
-                    <td>{u.errors.toLocaleString("en")}</td>
-                    <td>
+                  <TableRow key={u.day}>
+                    <TableCell className="mono">{u.day}</TableCell>
+                    <TableCell>{u.requests.toLocaleString("en")}</TableCell>
+                    <TableCell>{u.errors.toLocaleString("en")}</TableCell>
+                    <TableCell>
                       {u.tokensIn.toLocaleString("en")} / {u.tokensOut.toLocaleString("en")}
-                    </td>
-                    <td>{u.p95Ms == null ? "over 60 s" : `≤ ${u.p95Ms.toLocaleString("en")} ms`}</td>
-                  </tr>
+                    </TableCell>
+                    <TableCell>{u.p95Ms == null ? "over 60 s" : `≤ ${u.p95Ms.toLocaleString("en")} ms`}</TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
       </section>

@@ -4,6 +4,8 @@ import { api } from "@/lib/api";
 import { ENVIRONMENTS, type HarnessSummary } from "@/lib/harness-types";
 import { can, requireOrg } from "@/lib/session";
 import { LocalTime } from "@/components/local-time";
+import { Alert } from "@/components/form";
+import { StatusTag, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/carbon";
 import { NewHarnessForm } from "./new-harness-form";
 
 export const metadata: Metadata = { title: "Harnesses" };
@@ -21,7 +23,7 @@ export default async function HarnessesPage() {
       {canWrite ? <NewHarnessForm /> : null}
 
       {!res.ok ? (
-        <p className="alert error">Couldn&apos;t load harnesses: {res.message}</p>
+        <Alert>Couldn&apos;t load harnesses: {res.message}</Alert>
       ) : res.data.harnesses.length === 0 ? (
         <div className="card section">
           <h2>No harnesses yet</h2>
@@ -33,42 +35,42 @@ export default async function HarnessesPage() {
         </div>
       ) : (
         <div className="card table-card section">
-          <table className="table">
-            <thead>
-              <tr>
-                <th scope="col">Name</th>
-                <th scope="col">Latest</th>
-                <th scope="col">Environments</th>
-                <th scope="col">Edited</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableHeader>Name</TableHeader>
+                <TableHeader>Latest</TableHeader>
+                <TableHeader>Environments</TableHeader>
+                <TableHeader>Edited</TableHeader>
+              </TableRow>
+            </TableHead>
+            <TableBody>
               {res.data.harnesses.map((h) => (
-                <tr key={h.id}>
-                  <td>
+                <TableRow key={h.id}>
+                  <TableCell>
                     <Link href={`/harnesses/${h.id}`} className="strong-link">
                       {h.name}
                     </Link>
                     {h.description ? <div className="muted small">{h.description}</div> : null}
-                  </td>
-                  <td className="mono">{h.latestVersion ? `v${h.latestVersion}` : <span className="muted">draft</span>}</td>
-                  <td>
+                  </TableCell>
+                  <TableCell className="mono">{h.latestVersion ? `v${h.latestVersion}` : <span className="muted">draft</span>}</TableCell>
+                  <TableCell>
                     <span className="env-badges">
                       {ENVIRONMENTS.filter((e) => h.environments[e]).map((e) => (
-                        <span key={e} className="pill muted">
+                        <StatusTag key={e} tone="muted">
                           {e} v{h.environments[e]}
-                        </span>
+                        </StatusTag>
                       ))}
                     </span>
-                  </td>
-                  <td className="muted">
+                  </TableCell>
+                  <TableCell className="muted">
                     <LocalTime iso={h.updatedAt} />
                     {h.updatedBy ? ` · ${h.updatedBy}` : ""}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
     </main>

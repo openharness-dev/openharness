@@ -4,8 +4,11 @@
  * and announce themselves once to screen readers.
  */
 
+import { SkeletonPlaceholder } from "@/components/carbon";
+
+/** One placeholder bar: a Carbon skeleton sized to the text it stands in for. */
 function Bar({ w = "100%", h = "0.9rem", className = "" }: { w?: string; h?: string; className?: string }) {
-  return <span className={`sk ${className}`} style={{ width: w, height: h }} />;
+  return <SkeletonPlaceholder className={className || undefined} style={{ width: w, height: h, maxWidth: "100%" }} />;
 }
 
 function Head({ wide = false }: { wide?: boolean }) {
@@ -24,10 +27,10 @@ function Rows({ n = 4 }: { n?: number }) {
       <Bar w="9rem" h="0.75rem" className="sk-gap-lg" />
       {Array.from({ length: n }, (_, i) => (
         <div className="sk-row" key={i}>
-          <span>
+          <div style={{ flex: 1 }}>
             <Bar w={`${55 - i * 7}%`} className="sk-gap-sm" />
             <Bar w="30%" h="0.7rem" />
-          </span>
+          </div>
           <Bar w="4.5rem" h="1.2rem" />
         </div>
       ))}

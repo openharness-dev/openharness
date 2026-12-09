@@ -1,9 +1,11 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Button, CodeSnippet, RadioTile, Select, SelectItem, TextInput, TileGroup } from "@carbon/react";
 import { Alert, Field, useAction, useConfirm } from "@/components/form";
 import { LocalTime } from "@/components/local-time";
 import { AWS_REGIONS, type Connection } from "@/lib/deploy-types";
+import { StatusTag } from "@/components/carbon";
 import { connectionTemplate, createConnection, deleteConnection, updateConnection, verifyConnection } from "../deployments/actions";
 
 type Provider = "aws" | "gcp" | "azure";
@@ -78,16 +80,20 @@ export function NewConnectionForm() {
   return (
     <section className="card section">
       <h2>Connect a cloud account</h2>
-      <fieldset className="provider-pick">
-        <legend className="sr-only">Cloud provider</legend>
+      <TileGroup<Provider>
+        name="provider"
+        className="provider-tiles"
+        aria-label="Cloud provider"
+        valueSelected={provider}
+        onChange={(p) => setProvider(p)}
+      >
         {(Object.keys(PROVIDERS) as Provider[]).map((p) => (
-          <label key={p} className="provider-option" data-checked={p === provider || undefined}>
-            <input type="radio" name="provider" value={p} checked={p === provider} onChange={() => setProvider(p)} />
+          <RadioTile key={p} id={`provider-${p}`} value={p} className="provider-option" data-checked={p === provider || undefined}>
             <span className="provider-name">{PROVIDERS[p].label}</span>
             <span className="provider-tag">{PROVIDERS[p].available ? "Available" : "Coming soon"}</span>
-          </label>
+          </RadioTile>
         ))}
-      </fieldset>
+      </TileGroup>
 
       <div className="connect-grid">
         {help.available ? (
@@ -109,18 +115,15 @@ export function NewConnectionForm() {
             <Alert kind="ok">{done}</Alert>
             <Field label="Name" name="name" required maxLength={64} placeholder="Production AWS" />
             <Field label="AWS account ID" name="accountId" required inputMode="numeric" placeholder="123456789012" />
-            <label className="field">
-              <span>Default region</span>
-              <select name="region" defaultValue="us-east-1">
-                {AWS_REGIONS.map((r) => (
-                  <option key={r}>{r}</option>
-                ))}
-              </select>
-            </label>
+            <Select id="new-connection-region" labelText="Default region" name="region" defaultValue="us-east-1">
+              {AWS_REGIONS.map((r) => (
+                <SelectItem key={r} value={r} text={r} />
+              ))}
+            </Select>
             <div>
-              <button className="btn" disabled={pending}>
+              <Button type="submit" disabled={pending}>
                 {pending ? "Adding…" : "Add connection"}
-              </button>
+              </Button>
             </div>
           </form>
         ) : (
@@ -182,7 +185,7 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
     <section className="card section">
       {dialog}
       <h2>
-        {c.name} <span className={`pill ${pill}`}>{c.status}</span>
+        {c.name} <StatusTag tone={pill}>{c.status}</StatusTag>
       </h2>
       <p className="muted small">
         AWS account <span className="mono">{c.accountId}</span> · default region {c.defaultRegion} · {c.deployments} live deployment
@@ -195,7 +198,7 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
         ) : null}
       </p>
       {c.roleArn ? <p className="mono small">{c.roleArn}</p> : null}
-      {c.status === "failed" && c.lastError ? <p className="alert error">{c.lastError}</p> : null}
+      {c.status === "failed" && c.lastError ? <Alert>{c.lastError}</Alert> : null}
       {regionBlocked && canManage && !editing ? (
         <p className="small">
           AWS refused this region for the account (often an organization policy that allows only some regions).{" "}
@@ -222,20 +225,17 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
           }}
         >
           <Field label="Name" name="name" required maxLength={64} defaultValue={c.name} />
-          <label className="field">
-            <span>Default region</span>
-            <select name="region" defaultValue={c.defaultRegion}>
-              {((AWS_REGIONS as readonly string[]).includes(c.defaultRegion) ? [...AWS_REGIONS] : [c.defaultRegion, ...AWS_REGIONS]).map((r) => (
-                <option key={r}>{r}</option>
-              ))}
-            </select>
-          </label>
-          <button className="btn" disabled={pending}>
+          <Select id={`${c.id}-region`} labelText="Default region" name="region" defaultValue={c.defaultRegion}>
+            {((AWS_REGIONS as readonly string[]).includes(c.defaultRegion) ? [...AWS_REGIONS] : [c.defaultRegion, ...AWS_REGIONS]).map((r) => (
+              <SelectItem key={r} value={r} text={r} />
+            ))}
+          </Select>
+          <Button type="submit" disabled={pending}>
             {pending ? (c.roleArn ? "Saving and checking…" : "Saving…") : "Save"}
-          </button>
-          <button type="button" className="btn secondary" disabled={pending} onClick={() => setEditing(false)}>
+          </Button>
+          <Button kind="tertiary" disabled={pending} onClick={() => setEditing(false)}>
             Cancel
-          </button>
+          </Button>
         </form>
       ) : null}
       <Alert>{error}</Alert>
@@ -244,9 +244,9 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
       {canManage && c.status !== "verified" ? (
         <ol className="steps">
           <li>
-            <button
-              type="button"
-              className="btn secondary small"
+            <Button
+              kind="tertiary"
+              size="sm"
               disabled={pending}
               onClick={() =>
                 run(async () => {
@@ -258,12 +258,12 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
               }
             >
               Download the CloudFormation template
-            </button>{" "}
+            </Button>{" "}
             and create a stack from it in account <span className="mono">{c.accountId}</span>: in the AWS console (CloudFormation → Create
             stack → Upload a template file), or with the AWS CLI:
-            <pre className="verify">
+            <CodeSnippet type="multi" feedback="Copied" className="verify-snippet">
               {`aws cloudformation deploy --template-file ${stack?.filename ?? "openharness-….yaml"} \\\n  --stack-name ${stack?.stackName ?? "openharness-…"} --capabilities CAPABILITY_NAMED_IAM`}
-            </pre>
+            </CodeSnippet>
             <span className="muted small">
               If the account already trusts {issuer.replace(/^https?:\/\//, "")} (another OpenHarness connection), set the parameter
               CreateOIDCProvider to false.
@@ -284,18 +284,19 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
                 });
               }}
             >
-              <input
+              <TextInput
+                id={`${c.id}-role-arn`}
                 name="roleArn"
                 required
-                aria-label="Role ARN"
+                hideLabel
+                labelText="Role ARN"
                 className="mono"
-                size={60}
                 placeholder={`arn:aws:iam::${c.accountId}:role/OpenHarnessDeployer-…`}
                 defaultValue={c.roleArn ?? ""}
               />
-              <button className="btn small" disabled={pending}>
+              <Button type="submit" size="sm" disabled={pending}>
                 {pending ? "Checking…" : "Verify"}
-              </button>
+              </Button>
             </form>
           </li>
         </ol>
@@ -304,14 +305,14 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
       {canManage ? (
         <div className="btn-row">
           {!editing ? (
-            <button type="button" className="btn secondary small" disabled={pending} onClick={() => setEditing(true)}>
+            <Button kind="tertiary" size="sm" disabled={pending} onClick={() => setEditing(true)}>
               Edit
-            </button>
+            </Button>
           ) : null}
           {c.status === "verified" ? (
-            <button
-              type="button"
-              className="btn secondary small"
+            <Button
+              kind="tertiary"
+              size="sm"
               disabled={pending}
               onClick={() =>
                 run(async () => {
@@ -322,11 +323,11 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
               }
             >
               {pending ? "Checking…" : "Check again"}
-            </button>
+            </Button>
           ) : null}
-          <button
-            type="button"
-            className="btn danger small"
+          <Button
+            kind="danger--tertiary"
+            size="sm"
             disabled={pending || c.deployments > 0}
             onClick={async () => {
               const ok = await confirm({
@@ -349,7 +350,7 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
             }}
           >
             Remove
-          </button>
+          </Button>
           {c.deployments > 0 ? <span className="row-status">Remove its deployments first.</span> : null}
         </div>
       ) : null}

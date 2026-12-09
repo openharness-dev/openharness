@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useTransition } from "react";
+import { Button } from "@carbon/react";
 
 /**
  * Shown inside the app shell when a page throws while rendering, so the
@@ -23,9 +24,8 @@ export default function AppError({ error, reset }: { error: Error & { digest?: s
           the reference below.
         </p>
         <div className="btn-row">
-          <button
+          <Button
             type="button"
-            className="btn"
             disabled={pending}
             onClick={() =>
               start(() => {
@@ -35,10 +35,10 @@ export default function AppError({ error, reset }: { error: Error & { digest?: s
             }
           >
             {pending ? "Retrying…" : "Try again"}
-          </button>
-          <Link className="btn secondary" href="/dashboard">
+          </Button>
+          <Button as={Link} kind="tertiary" href="/dashboard">
             Go to overview
-          </Link>
+          </Button>
         </div>
         {error.digest ? <p className="muted small mono mt">Reference {error.digest}</p> : null}
       </div>

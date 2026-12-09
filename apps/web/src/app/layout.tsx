@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers";
 import Script from "next/script";
 import { Inter } from "next/font/google";
 import { env } from "@/env";
+import "@/styles/carbon.scss";
 import "./globals.css";
 
 // Inter, downloaded at build time and served from our own domain.

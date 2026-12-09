@@ -1,6 +1,18 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import {
+  Button,
+  Select,
+  SelectItem,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  Tag,
+} from "@carbon/react";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import { ROLE_HELP, ROLE_LABELS, type Role } from "@/lib/permissions";
 import { Alert, Field, useAction, useConfirm } from "@/components/form";
@@ -38,28 +50,36 @@ export function MembersSection({
       <Alert>{error}</Alert>
       <Alert kind="ok">{done}</Alert>
       <div className="table-card">
-        <table className="table">
-          <thead>
-            <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Email</th>
-              <th scope="col">Role</th>
-              <th scope="col">
+        <Table>
+          <TableHead>
+            <TableRow>
+              <TableHeader scope="col">Name</TableHeader>
+              <TableHeader scope="col">Email</TableHeader>
+              <TableHeader scope="col">Role</TableHeader>
+              <TableHeader scope="col">
                 <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
+              </TableHeader>
+            </TableRow>
+          </TableHead>
+          <TableBody>
             {members.map((m) => (
-              <tr key={m.id}>
-                <td>
-                  {m.name} {m.userId === meId ? <span className="pill muted">You</span> : null}
-                </td>
-                <td className="muted">{m.email}</td>
-                <td>
+              <TableRow key={m.id}>
+                <TableCell>
+                  {m.name}{" "}
+                  {m.userId === meId ? (
+                    <Tag type="gray" size="sm">
+                      You
+                    </Tag>
+                  ) : null}
+                </TableCell>
+                <TableCell className="muted">{m.email}</TableCell>
+                <TableCell>
                   {editable(m) ? (
-                    <select
-                      aria-label={`Role for ${m.email}`}
+                    <Select
+                      id={`role-${m.id}`}
+                      size="sm"
+                      hideLabel
+                      labelText={`Role for ${m.email}`}
                       value={roles[m.id] ?? m.role}
                       disabled={pending}
                       onChange={(e) => {
@@ -80,20 +100,19 @@ export function MembersSection({
                       }}
                     >
                       {Array.from(new Set([m.role, ...assignable])).map((r) => (
-                        <option key={r} value={r}>
-                          {ROLE_LABELS[r]}
-                        </option>
+                        <SelectItem key={r} value={r} text={ROLE_LABELS[r]} />
                       ))}
-                    </select>
+                    </Select>
                   ) : (
                     ROLE_LABELS[m.role]
                   )}
-                </td>
-                <td className="actions">
+                </TableCell>
+                <TableCell className="actions">
                   {editable(m) ? (
-                    <button
+                    <Button
                       type="button"
-                      className="btn danger small"
+                      kind="danger--tertiary"
+                      size="sm"
                       disabled={pending}
                       onClick={async () => {
                         const ok = await confirm({
@@ -111,13 +130,13 @@ export function MembersSection({
                       }}
                     >
                       Remove
-                    </button>
+                    </Button>
                   ) : null}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </section>
   );
@@ -153,47 +172,43 @@ export function InviteSection({ orgId, invites, assignable }: { orgId: string; i
         <Alert kind="ok">{done}</Alert>
         <div className="form-row">
           <Field label="Email" name="email" type="email" required />
-          <label className="field">
-            <span>Role</span>
-            <select name="role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
-              {assignable.map((r) => (
-                <option key={r} value={r}>
-                  {ROLE_LABELS[r]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button className="btn" disabled={pending}>
+          <Select id="invite-role" name="role" labelText="Role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
+            {assignable.map((r) => (
+              <SelectItem key={r} value={r} text={ROLE_LABELS[r]} />
+            ))}
+          </Select>
+          <Button type="submit" disabled={pending}>
             {pending ? "Sending…" : "Send invite"}
-          </button>
+          </Button>
         </div>
         {role ? <p className="muted small role-help">{ROLE_HELP[role]}</p> : null}
       </form>
       {invites.length ? (
         <div className="table-card">
-          <table className="table">
-            <thead>
-              <tr>
-                <th scope="col">Pending</th>
-                <th scope="col">Role</th>
-                <th scope="col">Expires</th>
-                <th scope="col">
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableHeader scope="col">Pending</TableHeader>
+                <TableHeader scope="col">Role</TableHeader>
+                <TableHeader scope="col">Expires</TableHeader>
+                <TableHeader scope="col">
                   <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
+                </TableHeader>
+              </TableRow>
+            </TableHead>
+            <TableBody>
               {invites.map((i) => (
-                <tr key={i.id}>
-                  <td>{i.email}</td>
-                  <td>{ROLE_LABELS[i.role as Role] ?? i.role}</td>
-                  <td className="muted">
+                <TableRow key={i.id}>
+                  <TableCell>{i.email}</TableCell>
+                  <TableCell>{ROLE_LABELS[i.role as Role] ?? i.role}</TableCell>
+                  <TableCell className="muted">
                     <LocalTime iso={i.expiresAt} dateOnly />
-                  </td>
-                  <td className="actions">
-                    <button
+                  </TableCell>
+                  <TableCell className="actions">
+                    <Button
                       type="button"
-                      className="btn secondary small"
+                      kind="tertiary"
+                      size="sm"
                       disabled={pending}
                       onClick={() =>
                         run(async () => {
@@ -204,12 +219,12 @@ export function InviteSection({ orgId, invites, assignable }: { orgId: string; i
                       }
                     >
                       Cancel
-                    </button>
-                  </td>
-                </tr>
+                    </Button>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       ) : null}
     </section>
