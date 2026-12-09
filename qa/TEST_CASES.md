@@ -2249,8 +2249,10 @@ _Full stack (Env S: staging or local compose). AWS steps need a real AWS account
   1. Open Overview; follow each sidebar link.
   2. Open /deployments/connections.
   3. Open a harness's editor.
-  4. Repeat at 375 px: open the menu, follow a link.
-- **Expected:** Overview shows counts for harnesses, live deployments, cloud accounts and members, a setup checklist until every step is done, and recent harnesses, deployments, cloud accounts and (owner/admin) activity. The current section is marked in the sidebar; viewers don't see Audit log. The old connections address redirects to Cloud accounts. Beside the editor the sidebar shrinks to icons. On a phone the menu opens over the page and closes after a link.
+  4. Click Collapse sidebar; reload; open another page; click Expand.
+  5. On Cloud accounts pick AWS, Google Cloud, Azure.
+  6. Repeat at 375 px: open the menu, follow a link.
+- **Expected:** Overview shows counts for harnesses, live deployments, cloud accounts and members, a setup checklist until every step is done, and recent harnesses, deployments, cloud accounts and (owner/admin) activity. The current section is marked in the sidebar; viewers don't see Audit log. The old connections address redirects to Cloud accounts. Beside the editor the sidebar shrinks to icons until you choose; Collapse/Expand is remembered across pages and reloads. Picking a provider shows what the connection needs (auth, prerequisites, permissions); Google Cloud and Azure say coming soon and have no form. Pages fill the window width. On a phone the menu opens over the page and closes after a link.
 
 ### CLD-08 · Public OIDC documents
 `P0` · Functional · Env S
