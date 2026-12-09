@@ -19,6 +19,6 @@ export const authClient = createAuthClient({
 /** Better Auth error → one readable sentence. */
 export function errorMessage(error: { message?: string; statusText?: string; code?: string } | null | undefined): string {
   if (!error) return "Something went wrong. Try again.";
-  if (error.code === "EMAIL_NOT_VERIFIED") return "Verify your email first: we sent you a link when you signed up.";
+  if (error.code === "EMAIL_NOT_VERIFIED") return "Verify your email first: we just sent you a new link.";
   return error.message || error.statusText || "Something went wrong. Try again.";
 }
