@@ -89,7 +89,7 @@ The server's own address still answers directly, so this doesn't stop an attacke
 
 1. **DNS:** add an A record for `app.openharness.tech` pointing at the server (and keep the existing `openharness.prakhargurunani.com` if you want it to redirect).
    Accounts live on one origin, `SITE_URL`: sign-in cookies, passkeys and API tokens are tied to it. Requests on any other domain attached to `web` are redirected there (308, same path), so an old domain keeps working as a redirect. The app's own `/` goes to the dashboard (or sign-in).
-2. **Resource:** Docker Compose build pack, `docker-compose.yml`, branch `main` (production) or `staging`. Choose the **GitHub App** source, installed on the `openharness-dev` organization with access to this repo: that is what makes pushes deploy automatically (keep **Auto Deploy** on under Advanced). A resource added as a public repository has no webhook and only deploys when you click **Deploy**, unless you add the GitHub webhook from the resource's **Webhooks** tab to the repo by hand. After pulling a new version of the compose file, click **Reload Compose File**.
+2. **Resource:** Docker Compose build pack, `docker-compose.yml`, branch `main` (production) or `staging`. The compose file pulls prebuilt images from ghcr.io, and GitHub Actions starts each deploy once they are pushed (see [Prebuilt images](#prebuilt-images)), so turn **Auto Deploy** off under Advanced: a webhook deploy would start before the new images exist. After pulling a new version of the compose file, click **Reload Compose File**.
 3. **Domains:** only on the **`web`** service, port **3000**: `https://app.openharness.tech:3000` and `https://openharness.prakhargurunani.com:3000` (the port is the container port; visitors use plain HTTPS). Remove any domain still attached to the old `openharness` service.
 4. **Environment variables** (Coolify lists them after the compose file is loaded):
 
@@ -118,6 +118,25 @@ The server's own address still answers directly, so this doesn't stop an attacke
 6. **Deploy**, then open `https://app.openharness.tech`, create an account, click the link in the verification email, and open **Org → Audit log**: it should list "Created the organization". That one page exercises the web app, email, the database, the Go API and its token check.
 
 Health checks come from the Dockerfiles: `web` → `/healthz`, `api` → `/healthz` (liveness; `/readyz` also checks the database), `builder` and `preview` → `/healthz`.
+
+## Prebuilt images
+
+The server doesn't build anything. `.github/workflows/images.yml` builds the seven images (`web`, `migrate`, `api`, `worker`, `builder`, `builder-slim`, `preview`) on GitHub's runners for every push to `staging` or `main`, pushes them to `ghcr.io/openharness-dev/openharness-<name>` tagged `sha-<first 12 characters of the commit>` and the branch name, and then deploys:
+
+1. It sets `IMAGE_TAG=sha-<commit>` on the Coolify resource for that branch (`staging` → staging, `main` → production).
+2. It starts a Coolify deploy and waits for it to finish. Coolify pulls the images (`pull_policy: always`) and restarts the services; nothing compiles on the server.
+
+Setup, once per GitHub environment (`staging` and `production`):
+
+| Name | Kind | Value |
+|---|---|---|
+| `COOLIFY_TOKEN` | secret | a Coolify API token (Keys & Tokens → API tokens) with read, write and deploy access (read lets the workflow follow the deploy) |
+| `COOLIFY_URL` | variable | your Coolify address, e.g. `https://coolify.example.com` |
+| `COOLIFY_APP_UUID` | variable | the resource's UUID (in its URL in Coolify) |
+
+Without them the images are still pushed and the workflow notes that it deployed nothing. After the first run, make each `openharness-*` package **public** (the organization's Packages tab → package → Package settings → Change visibility): the server pulls without logging in. The images hold no secrets; every secret arrives as an environment variable at run time.
+
+**Rolling back:** set `IMAGE_TAG` in Coolify to an earlier `sha-…` tag (the package page lists them) and click **Deploy**. **Self-hosting from source** instead: `IMAGE_REGISTRY` points the compose file at another registry, or add the `build:` sections from `docker-compose.local.yml`.
 
 ## Cloud deployments (AWS)
 

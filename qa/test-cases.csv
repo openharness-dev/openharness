@@ -383,6 +383,10 @@ CLD-19,Cloud connections and deployments (web app),Builds on Cloudflare Containe
 3. `curl -X POST <worker>/compile` without the secret.
 4. Set BUILDER_TARGET=builder-slim, redeploy, build another version.
 5. Clear BUILDER_REMOTE_URL and BUILDER_TARGET, redeploy, build.","The builder log shows `remote build` with timings and the download verifies. The repeat build is served from the cache. Without the secret the Worker answers 404. The slim builder builds through the Worker. With the settings cleared, builds compile on the server again.",,,,,
+CLD-20,Cloud connections and deployments (web app),Deploys from prebuilt images,P0,Functional,D,"Staging: COOLIFY_TOKEN, COOLIFY_URL and COOLIFY_APP_UUID set in the GitHub environment; the ghcr.io packages public; Auto Deploy off in Coolify.","1. Push a commit to staging and watch the ""Images and deploy"" workflow.
+2. In Coolify, open the deployment log and the resource's IMAGE_TAG.
+3. Sign in and open a harness on staging.
+4. Set IMAGE_TAG to the previous sha- tag and click Deploy.","The workflow pushes seven images and finishes after Coolify reports the deploy finished. IMAGE_TAG is sha-<commit>; the log shows pulls, not builds. The app works. The rollback deploy runs the previous images.",,,,,
 PLAY-01,Test playground (builder),Start a test instance,P0,Functional,L,,1. Open Test → Start test instance.,Status 'Test instance running at /preview/<id>/v1'; chat box focused.,,,,,
 PLAY-02,Test playground (builder),Chat with streaming and activity,P0,Functional,L,,"1. Send '[[tool:calculator {""expression"":""2^10""}]]'.",Agent activity panel shows the tool call (activity is always streamed in previews); answer 'TOOL_RESULT: 1024'; trace id shown.,,,,,
 PLAY-03,Test playground (builder),Markdown rendering,P2,UI,L,,1. Send '[[say:**bold** and `code`]]' and a fenced code block.,"Bold, inline code and code blocks render; HTML is escaped.",,,,,

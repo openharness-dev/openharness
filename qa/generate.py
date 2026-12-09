@@ -600,6 +600,9 @@ tc("CLD-18", "Test instances on Cloudflare Containers", "P0", "Functional", "D",
 tc("CLD-19", "Builds on Cloudflare Containers", "P0", "Functional", "D", "Staging: the build Worker deployed; BUILDER_REMOTE_URL and BUILD_EDGE_SECRET set in Coolify.",
    ["Build a saved version for Linux x86-64 and download it; check it with minisign against /signing-key.pub.", "Build the same version for macOS arm64, then the first one again.", "`curl -X POST <worker>/compile` without the secret.", "Set BUILDER_TARGET=builder-slim, redeploy, build another version.", "Clear BUILDER_REMOTE_URL and BUILDER_TARGET, redeploy, build."],
    "The builder log shows `remote build` with timings and the download verifies. The repeat build is served from the cache. Without the secret the Worker answers 404. The slim builder builds through the Worker. With the settings cleared, builds compile on the server again.")
+tc("CLD-20", "Deploys from prebuilt images", "P0", "Functional", "D", "Staging: COOLIFY_TOKEN, COOLIFY_URL and COOLIFY_APP_UUID set in the GitHub environment; the ghcr.io packages public; Auto Deploy off in Coolify.",
+   ["Push a commit to staging and watch the \"Images and deploy\" workflow.", "In Coolify, open the deployment log and the resource's IMAGE_TAG.", "Sign in and open a harness on staging.", "Set IMAGE_TAG to the previous sha- tag and click Deploy."],
+   "The workflow pushes seven images and finishes after Coolify reports the deploy finished. IMAGE_TAG is sha-<commit>; the log shows pulls, not builds. The app works. The rollback deploy runs the previous images.")
 
 # =====================================================================
 section("PLAY", "Test playground (builder)", "Env L, fixtures running, a spec pointing at the mock (import qa-base).")

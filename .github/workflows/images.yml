@@ -1,0 +1,143 @@
+name: Images and deploy
+
+# Builds the stack's images on GitHub's runners, pushes them to ghcr.io and
+# then tells Coolify to deploy them, so the server only pulls and restarts.
+#   push to staging -> images tagged sha-<commit> and staging -> deploy staging
+#   push to main    -> images tagged sha-<commit> and main    -> deploy production
+# Run it by hand to rebuild and redeploy a branch.
+#
+# Setup (docs/DEPLOY.md, "Prebuilt images"), in each GitHub environment
+# ("staging", "production"):
+#   secret   COOLIFY_TOKEN     Coolify API token with read, write and deploy access
+#   variable COOLIFY_URL       e.g. https://coolify.example.com
+#   variable COOLIFY_APP_UUID  the Coolify resource for that environment
+# Without them the images are still pushed and the deploy step is skipped.
+# The ghcr.io packages must be public (the server pulls without logging in).
+
+on:
+  push:
+    branches: [staging, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io/${{ github.repository_owner }}
+
+jobs:
+  image:
+    name: Image (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { name: web,          context: apps/web, file: apps/web/Dockerfile,         target: runner }
+          - { name: migrate,      context: apps/web, file: apps/web/Dockerfile,         target: migrator }
+          - { name: api,          context: .,        file: services/api/Dockerfile,     target: "" }
+          - { name: worker,       context: .,        file: services/worker/Dockerfile,  target: "" }
+          - { name: builder,      context: .,        file: Dockerfile,                  target: builder }
+          - { name: builder-slim, context: .,        file: Dockerfile,                  target: builder-slim }
+          - { name: preview,      context: .,        file: Dockerfile,                  target: preview }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Tags
+        id: tags
+        run: |
+          image="$REGISTRY/openharness-${{ matrix.name }}"
+          echo "list=$image:sha-${GITHUB_SHA::12},$image:${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
+          platforms: linux/amd64
+          push: true
+          provenance: false
+          tags: ${{ steps.tags.outputs.list }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          build-args: |
+            VERSION=${{ github.ref_name }}
+            COMMIT=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,scope=${{ matrix.name }},mode=max
+
+  deploy:
+    name: Deploy (${{ github.ref_name == 'main' && 'production' || 'staging' }})
+    needs: image
+    if: github.ref_name == 'main' || github.ref_name == 'staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+    concurrency:
+      group: deploy-${{ github.ref_name }}
+      cancel-in-progress: false
+    env:
+      COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+      COOLIFY_URL: ${{ vars.COOLIFY_URL }}
+      APP: ${{ vars.COOLIFY_APP_UUID }}
+    steps:
+      - name: Check the Coolify settings
+        id: check
+        run: |
+          if [ -z "$COOLIFY_TOKEN" ] || [ -z "$COOLIFY_URL" ] || [ -z "$APP" ]; then
+            echo "::notice::Images pushed. COOLIFY_TOKEN, COOLIFY_URL or COOLIFY_APP_UUID is not set in this environment, so nothing was deployed."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Point the app at this commit's images
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          tag="sha-${GITHUB_SHA::12}"
+          body=$(jq -nc --arg v "$tag" '{key:"IMAGE_TAG",value:$v}')
+          api="${COOLIFY_URL%/}/api/v1/applications/$APP/envs"
+          code=$(curl -sS -o /tmp/out -w '%{http_code}' -X PATCH "$api" \
+            -H "Authorization: Bearer $COOLIFY_TOKEN" -H 'Content-Type: application/json' -d "$body")
+          if [ "$code" = 404 ]; then
+            body=$(jq -nc --arg v "$tag" '{key:"IMAGE_TAG",value:$v,is_preview:false}')
+            code=$(curl -sS -o /tmp/out -w '%{http_code}' -X POST "$api" \
+              -H "Authorization: Bearer $COOLIFY_TOKEN" -H 'Content-Type: application/json' -d "$body")
+          fi
+          case "$code" in 2*) echo "IMAGE_TAG=$tag";; *) echo "::error::Coolify answered HTTP $code"; head -c 300 /tmp/out; exit 1;; esac
+
+      - name: Deploy and wait
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          base="${COOLIFY_URL%/}/api/v1"
+          auth="Authorization: Bearer $COOLIFY_TOKEN"
+          id=$(curl -sS -f -X POST -H "$auth" "$base/deploy?uuid=$APP" | jq -r '.deployments[0].deployment_uuid')
+          [ -n "$id" ] && [ "$id" != null ] || { echo "::error::Coolify did not queue a deployment"; exit 1; }
+          echo "Coolify deployment $id"
+          for _ in $(seq 1 90); do
+            code=$(curl -sS -o /tmp/dep -w '%{http_code}' -H "$auth" "$base/deployments/$id")
+            if [ "$code" != 200 ]; then
+              echo "::error::Coolify answered HTTP $code when asked for the deployment's status. The token needs read access as well as write and deploy."
+              exit 1
+            fi
+            status=$(jq -r '.status // empty' /tmp/dep)
+            case "$status" in
+              finished) echo "Deployed sha-${GITHUB_SHA::12}"; exit 0;;
+              failed|cancelled*) echo "::error::Coolify deployment $status (see its log in Coolify)"; exit 1;;
+            esac
+            sleep 10
+          done
+          echo "::error::Coolify deployment still $status after 15 minutes"; exit 1

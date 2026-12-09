@@ -5,6 +5,7 @@ Notable changes to OpenHarness. The format follows [Keep a Changelog](https://ke
 ## [Unreleased]
 
 ### Changed
+- **Deploys use prebuilt images.** GitHub Actions builds the images, pushes them to ghcr.io and starts the Coolify deploy, so the server only pulls and restarts instead of compiling everything (deploys drop from about 11 minutes of server work to a pull). `docker-compose.local.yml` still builds from source. Setup in docs/DEPLOY.md, "Prebuilt images".
 - **The database can sleep between deploys.** The deploy worker used to poll Postgres every 2 seconds, which kept Neon's compute running around the clock (and would use up the free plan's hours in about 17 days). It now runs its job queue only while there is work: the API wakes it after queuing a job, and it stops 2 minutes after the queue empties.
 - Test instances on Cloudflare Containers stop an hour after they start, however busy, as well as after 30 idle minutes.
 - The web app forwards test-instance traffic when a request arrives instead of through a rewrite fixed at build time, so `PREVIEW_INTERNAL_URL` takes effect on redeploy. It no longer passes session cookies on to the test-instance service.
