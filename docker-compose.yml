@@ -8,11 +8,15 @@
 # Only `web` gets a domain in Coolify. Ports are `expose`d to the compose
 # network, never published on the host, so all traffic arrives through
 # Coolify's HTTPS proxy. Running locally? See docker-compose.local.yml.
+#
+# Images are built by .github/workflows/images.yml and pulled from ghcr.io,
+# so the server never compiles anything. IMAGE_TAG picks the version: the
+# workflow sets it to sha-<commit> before each deploy; `main` and `staging`
+# follow those branches. docker-compose.local.yml builds from source instead.
 services:
   migrate:
-    build:
-      context: apps/web
-      target: migrator
+    image: ${IMAGE_REGISTRY:-ghcr.io/openharness-dev}/openharness-migrate:${IMAGE_TAG:-main}
+    pull_policy: always
     environment:
       # Neon's direct (unpooled) connection string; migrations avoid the pooler.
       # Required: when empty, migrate exits non-zero and nothing after it starts.
@@ -25,9 +29,8 @@ services:
           memory: 256m
 
   api:
-    build:
-      context: .
-      dockerfile: services/api/Dockerfile
+    image: ${IMAGE_REGISTRY:-ghcr.io/openharness-dev}/openharness-api:${IMAGE_TAG:-main}
+    pull_policy: always
     expose:
       - "8080"
     environment:
@@ -63,11 +66,10 @@ services:
           memory: 256m
 
   builder:
-    build:
-      context: .
-      # builder (default): Go toolchain inside, compiles locally.
-      # builder-slim: ~20 MB, needs BUILDER_REMOTE_URL (edge/builder).
-      target: ${BUILDER_TARGET:-builder}
+    # builder (default): Go toolchain inside, compiles locally.
+    # builder-slim: ~20 MB, needs BUILDER_REMOTE_URL (edge/builder).
+    image: ${IMAGE_REGISTRY:-ghcr.io/openharness-dev}/openharness-${BUILDER_TARGET:-builder}:${IMAGE_TAG:-main}
+    pull_policy: always
     expose:
       - "7070"
     environment:
@@ -108,9 +110,8 @@ services:
   # AWS accounts (assuming their connection roles with 5-minute tokens from
   # the API). Pulumi state lives on its volume, encrypted with the passphrase.
   worker:
-    build:
-      context: .
-      dockerfile: services/worker/Dockerfile
+    image: ${IMAGE_REGISTRY:-ghcr.io/openharness-dev}/openharness-worker:${IMAGE_TAG:-main}
+    pull_policy: always
     expose:
       - "8090"
     environment:
@@ -148,9 +149,8 @@ services:
   # web can reach it. Set PREVIEW_RUNTIME=runsc once gVisor is installed on
   # the server (docs/DEPLOY.md) to run it in a gVisor sandbox.
   preview:
-    build:
-      context: .
-      target: preview
+    image: ${IMAGE_REGISTRY:-ghcr.io/openharness-dev}/openharness-preview:${IMAGE_TAG:-main}
+    pull_policy: always
     runtime: ${PREVIEW_RUNTIME:-runc}
     expose:
       - "7070"
@@ -176,9 +176,8 @@ services:
           pids: 256
 
   web:
-    build:
-      context: apps/web
-      target: runner
+    image: ${IMAGE_REGISTRY:-ghcr.io/openharness-dev}/openharness-web:${IMAGE_TAG:-main}
+    pull_policy: always
     expose:
       - "3000"
     environment:
