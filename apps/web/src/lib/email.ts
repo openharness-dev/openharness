@@ -17,7 +17,16 @@ export async function sendEmail({ to, subject, text }: Message): Promise<void> {
     return;
   }
   transport ??= nodemailer.createTransport(e.SMTP_URL);
-  await transport.sendMail({ from: e.EMAIL_FROM, to, subject, text });
+  // Log the outcome (recipient domain only) so a missing email can be traced.
+  const domain = to.split("@").pop();
+  try {
+    const info = await transport.sendMail({ from: e.EMAIL_FROM, to, subject, text });
+    console.info(JSON.stringify({ level: "info", msg: "email sent", to_domain: domain, subject, id: info.messageId, response: info.response }));
+  } catch (err) {
+    const x = err as { code?: string; responseCode?: number; response?: string; message?: string };
+    console.error(JSON.stringify({ level: "error", msg: "email failed", to_domain: domain, subject, code: x.code, responseCode: x.responseCode, response: x.response ?? x.message }));
+    throw err;
+  }
 }
 
 const footer = "\n\nIf you didn't ask for this, you can ignore this email.\n\nOpenHarness";
