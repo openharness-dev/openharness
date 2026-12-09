@@ -52,7 +52,7 @@ export function DeployPanel({
 
       {!canDeploy ? null : verified.length === 0 ? (
         <p className="empty">
-          <Link href="/deployments/connections">Connect an AWS account</Link> to deploy.
+          <Link href="/cloud-accounts">Connect an AWS account</Link> to deploy.
         </p>
       ) : envs.length === 0 ? (
         <p className="empty">

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Alert, Field, useAction } from "@/components/form";
 import { LocalTime } from "@/components/local-time";
 import { AWS_REGIONS, type Connection } from "@/lib/deploy-types";
-import { connectionTemplate, createConnection, deleteConnection, verifyConnection } from "../actions";
+import { connectionTemplate, createConnection, deleteConnection, verifyConnection } from "../deployments/actions";
 
 export function NewConnectionForm() {
   const router = useRouter();

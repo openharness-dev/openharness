@@ -5,12 +5,13 @@ Notable changes to OpenHarness. The format follows [Keep a Changelog](https://ke
 ## [Unreleased]
 
 ### Changed
+- **Sidebar navigation and a new overview.** Every section is in a sidebar on the left (on phones, behind a menu button), with the organization switcher, your account, the theme switch and Sign out. Cloud connections have their own section, **Cloud accounts** (`/cloud-accounts`; the old address redirects). The overview shows counts, a setup checklist, and recent harnesses, deployments, cloud accounts and activity.
 - **The server no longer runs test instances.** The `preview` service left `docker-compose.yml` (the Coolify deploy); test instances run on Cloudflare Containers, and the Test step says they are unavailable if `PREVIEW_INTERNAL_URL` isn't set. To run them on your own server, add `docker-compose.preview.yml`, which the local setup and CI include.
 - **Deploys use prebuilt images.** GitHub Actions builds the images, pushes them to ghcr.io and starts the Coolify deploy, so the server only pulls and restarts instead of compiling everything (deploys drop from about 11 minutes of server work to a pull). `docker-compose.local.yml` still builds from source. Setup in docs/DEPLOY.md, "Prebuilt images".
 - **The database can sleep between deploys.** The deploy worker used to poll Postgres every 2 seconds, which kept Neon's compute running around the clock (and would use up the free plan's hours in about 17 days). It now runs its job queue only while there is work: the API wakes it after queuing a job, and it stops 2 minutes after the queue empties.
 - Test instances on Cloudflare Containers stop an hour after they start, however busy, as well as after 30 idle minutes.
 - The web app forwards test-instance traffic when a request arrives instead of through a rewrite fixed at build time, so `PREVIEW_INTERNAL_URL` takes effect on redeploy. It no longer passes session cookies on to the test-instance service.
-- **Light/dark switch** in the app's top bar. It follows the system setting until you choose, then remembers your choice. On phones the menu has its own row, and Sign out is available there too.
+- **Light/dark switch** in the app. It follows the system setting until you choose, then remembers your choice.
 - **Everything requires an account.** The anonymous builder at `/build` is retired and redirects to Harnesses. The builder's open download endpoint is closed (410). Test instances and builder endpoints need a session. The public routes are listed in docs/DEPLOY.md.
 
 ### Fixed

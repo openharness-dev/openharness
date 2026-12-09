@@ -4,34 +4,9 @@ import { redirect } from "next/navigation";
 import { api } from "@/lib/api";
 import { can, requireOrg } from "@/lib/session";
 import { LocalTime } from "@/components/local-time";
+import { AUDIT_ACTIONS as ACTIONS, type AuditEvent } from "@/lib/audit-labels";
 
 export const metadata: Metadata = { title: "Audit log" };
-
-type AuditEvent = {
-  id: string;
-  action: string;
-  resource: string;
-  summary: string | null;
-  actorName: string | null;
-  ip: string | null;
-  at: string;
-};
-
-const ACTIONS: Record<string, string> = {
-  "org.create": "Created the organization",
-  "org.update": "Updated the organization",
-  "invitation.create": "Invited",
-  "invitation.cancel": "Cancelled an invitation for",
-  "invitation.accept": "Accepted an invitation:",
-  "member.role": "Changed a role:",
-  "member.remove": "Removed a member",
-  "harness.create": "Created harness",
-  "harness.update": "Updated a harness:",
-  "harness.delete": "Deleted harness",
-  "version.create": "Saved version",
-  "version.restore": "Restored",
-  "environment.promote": "Promoted",
-};
 
 export default async function AuditPage({ searchParams }: { searchParams: Promise<{ before?: string }> }) {
   const { org, role } = await requireOrg();
