@@ -83,6 +83,9 @@ function createAuth() {
     },
     emailVerification: {
       sendOnSignUp: true,
+      // An unverified account that signs in with the right password gets a
+      // fresh link (signing up again with the same address sends nothing).
+      sendOnSignIn: true,
       autoSignInAfterVerification: true,
       expiresIn: DAY,
       sendVerificationEmail: async ({ user, url }) => {
