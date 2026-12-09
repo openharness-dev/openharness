@@ -9,8 +9,8 @@ export default async function ResetPage({ searchParams }: { searchParams: Promis
   if (!token || error) {
     return (
       <>
-        <h1>Link expired</h1>
-        <p>This reset link is invalid or has expired.</p>
+        <h1>This link has expired</h1>
+        <p>Reset links work once, for an hour. Ask for a fresh one and try again.</p>
         <Link className="btn block" href="/forgot-password">
           Get a new link
         </Link>
@@ -20,7 +20,7 @@ export default async function ResetPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <h1>Choose a new password</h1>
-      <p>This signs you out on every other device.</p>
+      <p>Every other device is signed out, so only you hold the keys.</p>
       <ResetForm token={token} />
     </>
   );

@@ -22,7 +22,7 @@ function id(v: string) {
 export async function createConnection(name: string, accountId: string, defaultRegion: string): Promise<{ error?: string; id?: string }> {
   const res = await api<Connection>(`${await orgBase()}/connections`, { method: "POST", body: { name, accountId, defaultRegion } });
   if (!res.ok) return { error: res.message };
-  revalidatePath("/deployments/connections");
+  revalidatePath("/cloud-accounts");
   return { id: res.data.id };
 }
 
@@ -38,14 +38,14 @@ export async function verifyConnection(connectionId: string, roleArn: string): P
     timeoutMs: 30_000,
   });
   if (!res.ok) return { error: res.message };
-  revalidatePath("/deployments/connections");
+  revalidatePath("/cloud-accounts");
   return { connection: res.data };
 }
 
 export async function deleteConnection(connectionId: string): Promise<Result> {
   const res = await api(`${await orgBase()}/connections/${id(connectionId)}`, { method: "DELETE" });
   if (!res.ok) return { error: res.message };
-  revalidatePath("/deployments/connections");
+  revalidatePath("/cloud-accounts");
 }
 
 export async function createDeployment(

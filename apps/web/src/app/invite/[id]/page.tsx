@@ -41,17 +41,17 @@ export default async function InvitePage({ params }: { params: Promise<{ id: str
           <strong>{me.email}</strong>.
         </p>
         <Link className="btn block" href="/dashboard">
-          Go to your dashboard
+          Go to your overview
         </Link>
       </>
     );
   } else if (inv.status !== "pending" || inv.expiresAt < new Date()) {
     body = (
       <>
-        <h1>Invitation expired</h1>
+        <h1>This invitation has expired</h1>
         <p>Ask {inv.inviterName || "the person who invited you"} to send a new one.</p>
         <Link className="btn block" href="/dashboard">
-          Go to your dashboard
+          Go to your overview
         </Link>
       </>
     );
@@ -60,8 +60,8 @@ export default async function InvitePage({ params }: { params: Promise<{ id: str
       <>
         <h1>Join {inv.orgName}</h1>
         <p>
-          {inv.inviterName || "Someone"} invited you to join <strong>{inv.orgName}</strong> as{" "}
-          {isRole(inv.role) ? ROLE_LABELS[inv.role] : inv.role}.
+          {inv.inviterName || "Someone"} wants you on <strong>{inv.orgName}</strong> as{" "}
+          {isRole(inv.role) ? ROLE_LABELS[inv.role] : inv.role}. Build, test and ship agents together.
         </p>
         <InviteActions id={inv.id} />
       </>

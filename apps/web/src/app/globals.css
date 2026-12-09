@@ -21,7 +21,7 @@
   --mark: rgb(255 255 255 / 0.9);
   --corner: 14px;
   --corner-w: 3px;
-  --font: "Helvetica Neue", Helvetica, Inter, Arial, system-ui, sans-serif;
+  --font: var(--font-inter), Inter, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   color-scheme: light;
 }
@@ -132,11 +132,6 @@ a { color: inherit; }
 
 /* ---------------------------------------------------------------- app shell */
 
-.app-nav { display: flex; align-items: center; gap: 1.25rem; font-size: 0.92rem; font-weight: 600; }
-.app-nav a { text-decoration: none; }
-.app-nav a:hover, .app-nav a[aria-current="page"] { text-decoration: underline; text-underline-offset: 4px; }
-.org-switch { display: flex; align-items: center; gap: 0.5rem; }
-.org-switch select { max-width: 14rem; }
 .subnav { display: flex; gap: 1.25rem; border-bottom: 1px solid var(--border); margin: 0 0 1.5rem; font-size: 0.9rem; font-weight: 600; }
 .subnav a { padding: 0.6rem 0; text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .subnav a[aria-current="page"] { border-bottom-color: var(--text); }
@@ -212,8 +207,7 @@ input.code { font-family: var(--mono); letter-spacing: 0.3em; font-size: 1.2rem;
 .empty { color: var(--muted); font-size: 0.9rem; padding: 0.6rem 0; }
 
 @media (max-width: 640px) {
-  .topbar-nav, .app-nav { gap: 0.9rem; }
-  .app-nav .hide-sm { display: none; }
+  .topbar-nav { gap: 0.9rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
@@ -272,12 +266,119 @@ ul.events { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.4rem;
 :root[data-theme="dark"] .theme-toggle .sun { display: block; }
 :root[data-theme="dark"] .theme-toggle .moon { display: none; }
 
-/* Small screens: the app's menu gets its own row, scrolled sideways. The bar
-   scrolls away with the page, so it doesn't cover a third of a phone. */
-@media (max-width: 780px) {
-  .topbar:has(.app-nav) { position: static; height: auto; flex-wrap: wrap; row-gap: 0.5rem; padding-top: 0.6rem; padding-bottom: 0.6rem; }
-  .topbar .app-nav { order: 1; width: 100%; overflow-x: auto; white-space: nowrap; scrollbar-width: none; padding: 2px 0; }
-  .app-nav > * { flex: none; }
-  .app-nav .hide-sm { display: inline; }
-  .app-nav .org-switch select { max-width: 11rem; }
+/* ---------------------------------------------------------------- app shell
+   A fixed sidebar on the left with every section; on phones it folds into a
+   bar with a menu button. */
+
+.app-shell { --app-top: 0px; display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
+.app-shell:has(.sidebar[data-compact]) { grid-template-columns: 60px minmax(0, 1fr); }
+.app-main { min-width: 0; }
+.app-main .page { margin: 0; max-width: 960px; padding-top: 2.5rem; }
+.app-main .page.wide { max-width: 1180px; }
+
+.sidebar {
+  position: sticky; top: 0; height: 100vh; box-sizing: border-box;
+  display: flex; flex-direction: column;
+  background: var(--surface); border-right: 1px solid var(--border);
+}
+.sidebar-head { display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 1.1rem; border-bottom: 1px solid var(--border); flex: none; }
+.sidebar-toggle { display: none; width: 2.1rem; height: 2.1rem; padding: 0; place-items: center; border: 1px solid var(--border-strong); background: transparent; color: var(--text); cursor: pointer; }
+.sidebar-toggle svg { width: 16px; height: 16px; }
+.sidebar-body { flex: 1; display: flex; flex-direction: column; gap: 1.1rem; padding: 1rem 0.75rem; overflow-y: auto; min-height: 0; }
+.sidebar-label { display: block; margin: 0 0 0.35rem; padding: 0 0.6rem; font-size: 0.68rem; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.sidebar .org-switch { display: block; }
+.sidebar .org-switch select { max-width: none; font-weight: 600; font-size: 0.88rem; padding: 0.5rem 0.6rem; }
+.sidebar-nav { display: grid; gap: 1rem; }
+.sidebar-group { display: grid; gap: 1px; }
+.sidebar-nav a, .sidebar-user {
+  display: flex; align-items: center; gap: 0.65rem;
+  padding: 0.5rem 0.6rem; border: 1px solid transparent;
+  font-size: 0.9rem; font-weight: 550; text-decoration: none; color: var(--text-2);
+}
+.sidebar-nav a svg, .sidebar-user svg { width: 16px; height: 16px; flex: none; }
+.sidebar-nav a:hover, .sidebar-user:hover { background: var(--surface-2); color: var(--text); }
+.sidebar-nav a[aria-current="page"], .sidebar-user[aria-current="page"] {
+  background: var(--bg); color: var(--text); border-color: var(--border-strong);
+  box-shadow: inset 3px 0 0 var(--text);
+}
+.sidebar-foot { margin-top: auto; display: grid; gap: 0.6rem; padding-top: 0.9rem; border-top: 1px solid var(--border); }
+.sidebar-user span { display: grid; min-width: 0; }
+.sidebar-user strong { font-size: 0.88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-user small { font-size: 0.75rem; color: var(--muted); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-actions { display: flex; gap: 0.5rem; padding: 0 0.6rem; }
+.sidebar-actions .btn { flex: 1; }
+
+/* Compact (icons only) beside the full-width harness editor. */
+.sidebar[data-compact] .sidebar-head { padding: 0; justify-content: center; }
+.sidebar[data-compact] .brand span,
+.sidebar[data-compact] .sidebar-label,
+.sidebar[data-compact] .org-switch,
+.sidebar[data-compact] .sidebar-nav a span,
+.sidebar[data-compact] .sidebar-user span,
+.sidebar[data-compact] .sidebar-actions .btn { display: none; }
+.sidebar[data-compact] .sidebar-body { padding: 0.75rem 0.5rem; align-items: center; }
+.sidebar[data-compact] .sidebar-nav a, .sidebar[data-compact] .sidebar-user { justify-content: center; padding: 0.55rem; }
+.sidebar[data-compact] .sidebar-actions { padding: 0; justify-content: center; }
+
+@media (max-width: 860px) {
+  .app-shell, .app-shell:has(.sidebar[data-compact]) { --app-top: 56px; grid-template-columns: minmax(0, 1fr); }
+  .sidebar[data-compact] .sidebar-head { padding: 0 1.1rem; justify-content: space-between; }
+  .sidebar[data-compact] .brand span, .sidebar[data-compact] .sidebar-label, .sidebar[data-compact] .org-switch,
+  .sidebar[data-compact] .sidebar-nav a span, .sidebar[data-compact] .sidebar-actions .btn { display: revert; }
+  .sidebar[data-compact] .org-switch { display: block; }
+  .sidebar[data-compact] .sidebar-user span { display: grid; }
+  .sidebar[data-compact] .sidebar-body { align-items: stretch; padding: 1rem 0.75rem; }
+  .sidebar[data-compact] .sidebar-nav a, .sidebar[data-compact] .sidebar-user { justify-content: flex-start; padding: 0.5rem 0.6rem; }
+  .sidebar { position: sticky; z-index: 30; height: auto; border-right: 0; border-bottom: 1px solid var(--border); }
+  .sidebar-head { border-bottom: 0; }
+  .sidebar-toggle { display: inline-grid; }
+  .sidebar-body { display: none; }
+  .sidebar[data-open] .sidebar-body {
+    display: flex; position: absolute; top: 56px; left: 0; right: 0;
+    max-height: calc(100vh - 56px); background: var(--surface);
+    border-top: 1px solid var(--border); border-bottom: 1px solid var(--border-strong);
+  }
+  .app-main .page { padding-top: 1.75rem; }
+}
+
+/* ---------------------------------------------------------------- overview */
+
+.eyebrow { margin: 0 0 0.6rem; font-size: 0.72rem; font-weight: 650; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.dash-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem 2rem; flex-wrap: wrap; margin-bottom: 1.75rem; }
+.dash-head .page-sub { margin: 0; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+.stat { display: grid; gap: 0.3rem; padding: 1.1rem 1.25rem 1.2rem; text-decoration: none; }
+a.stat:hover { border-color: var(--border-strong); background-color: var(--surface-2); }
+.stat-label { font-size: 0.72rem; font-weight: 650; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+.stat-value { font: 700 2.4rem/1 var(--font); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.stat-note { font-size: 0.82rem; color: var(--text-2); }
+.stat-note.bad { color: var(--bad); font-weight: 600; }
+
+.setup-head, .panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.panel-head a { color: var(--muted); }
+.panel-head a:hover { color: var(--text); }
+.setup-progress { height: 4px; margin: 0.7rem 0 1rem; background: var(--bg); border: 1px solid var(--border); }
+.setup-progress span { display: block; height: 100%; background: var(--text); }
+.checklist { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.55rem 1.25rem; font-size: 0.9rem; }
+.checklist li { display: flex; align-items: center; gap: 0.6rem; }
+.checklist a { font-weight: 600; text-underline-offset: 3px; }
+.checklist li[data-done] { color: var(--muted); text-decoration: line-through; }
+.check-box { flex: none; width: 14px; height: 14px; border: 1.5px solid var(--border-strong); box-sizing: border-box; }
+.checklist li[data-done] .check-box { background: var(--text); border-color: var(--text); box-shadow: inset 0 0 0 2px var(--surface); }
+
+.panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; }
+.panel { display: flex; flex-direction: column; }
+.rows { list-style: none; margin: 0.6rem 0 0; padding: 0; }
+.rows li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.65rem 0; border-top: 1px solid var(--border); font-size: 0.9rem; }
+.rows li > div { min-width: 0; }
+.rows li:first-child { border-top: 0; }
+.rows .env-badges { justify-content: flex-end; align-items: center; }
+.activity li { align-items: flex-start; }
+
+@media (max-width: 1000px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .panels, .checklist { grid-template-columns: minmax(0, 1fr); }
+  .dash-head .btn-row { width: 100%; }
 }

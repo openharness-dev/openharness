@@ -16,7 +16,7 @@ export default async function HarnessesPage() {
   return (
     <main className="page">
       <h1 className="page-title">Harnesses</h1>
-      <p className="page-sub">Agents saved in {org.name}, with their versions and environments.</p>
+      <p className="page-sub">Every agent in {org.name}: drafted, versioned and promoted from dev to production.</p>
 
       {canWrite ? <NewHarnessForm /> : null}
 
@@ -27,8 +27,8 @@ export default async function HarnessesPage() {
           <h2>No harnesses yet</h2>
           <p>
             {canWrite
-              ? "Create one above, or open the builder from a harness to edit it with autosave."
-              : "Nobody in this organization has saved a harness yet."}
+              ? "Start one above. Every change autosaves, and versions lock in what works."
+              : "Nobody here has built a harness yet."}
           </p>
         </div>
       ) : (
