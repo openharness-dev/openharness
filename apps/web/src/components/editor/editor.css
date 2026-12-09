@@ -11,9 +11,9 @@
 .ed-banner > span { flex: 1 1 20rem; }
 .ed-banner-info { color: var(--text-2); border-bottom-color: var(--border); }
 
-.ed-layout { display: grid; grid-template-columns: var(--ed-side) minmax(0, 1fr); min-height: calc(100vh - 110px); }
+.ed-layout { display: grid; grid-template-columns: var(--ed-side) minmax(0, 1fr); min-height: calc(100vh - var(--app-top, 56px) - 54px); }
 .ed-layout.with-spec { grid-template-columns: var(--ed-side) minmax(0, 1fr) var(--ed-spec); }
-.ed-side { border-right: 1px solid var(--border); padding: 1rem 0.6rem; position: sticky; top: 56px; align-self: start; max-height: calc(100vh - 56px); overflow-y: auto; }
+.ed-side { border-right: 1px solid var(--border); padding: 1rem 0.6rem; position: sticky; top: var(--app-top, 56px); align-self: start; max-height: calc(100vh - var(--app-top, 56px)); overflow-y: auto; }
 .side-label { margin: 0.6rem 0.5rem 0.3rem; font: 600 0.7rem var(--font); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 .ed-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
 .ed-step-btn { width: 100%; display: grid; grid-template-columns: 1.8rem 1fr auto; align-items: center; gap: 0.3rem; padding: 0.45rem 0.5rem; border: 0; background: none; color: var(--text-2); font: inherit; font-size: 0.86rem; text-align: left; cursor: pointer; }
@@ -26,7 +26,8 @@
 .side-foot { margin: 1rem 0.5rem 0; }
 .err-text { color: var(--bad); }
 
-.ed-main { padding: 1.6rem clamp(1rem, 3vw, 2.2rem) 3rem; max-width: 980px; }
+.ed-main { padding: 1.6rem clamp(1rem, 3vw, 2.2rem) 3rem; min-width: 0; }
+.ed-main .why p, .ed-main > p { max-width: 75ch; }
 .ed-step-count { margin: 0; font-size: 0.75rem; color: var(--muted); }
 .ed-step-title { margin: 0.2rem 0 0.4rem; font-size: clamp(1.7rem, 3vw, 2.3rem); line-height: 1; letter-spacing: -0.025em; text-transform: uppercase; }
 .ed-step-title:focus { outline: none; }
@@ -114,7 +115,7 @@
 .code { margin: 0; padding: 1.6rem 0.9rem 0.8rem; background: var(--bg); border: 1px solid var(--border); font: 0.8rem/1.6 var(--mono); overflow-x: auto; }
 .prompt-preview { grid-column: 1 / -1; margin: 0; padding: 0.8rem 0.9rem; background: var(--bg); border: 1px dashed var(--border-strong); font-size: 0.8rem; line-height: 1.55; white-space: pre-wrap; max-height: 28rem; overflow: auto; }
 
-.ed-spec { border-left: 1px solid var(--border); position: sticky; top: 56px; align-self: start; max-height: calc(100vh - 56px); display: flex; flex-direction: column; }
+.ed-spec { border-left: 1px solid var(--border); position: sticky; top: var(--app-top, 56px); align-self: start; max-height: calc(100vh - var(--app-top, 56px)); display: flex; flex-direction: column; }
 .ed-spec-head { display: flex; justify-content: space-between; align-items: baseline; padding: 0.9rem 1rem 0.4rem; }
 .ed-spec pre { margin: 0; padding: 0 1rem 1rem; overflow: auto; font-size: 0.75rem; line-height: 1.5; }
 

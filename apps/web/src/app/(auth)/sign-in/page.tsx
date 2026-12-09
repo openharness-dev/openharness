@@ -15,8 +15,8 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <>
-      <h1>Sign in</h1>
-      <p>Welcome back. Your harnesses and orgs are waiting.</p>
+      <h1>Welcome back</h1>
+      <p>Every harness, version and deployment, exactly where you left it.</p>
       <SignInForm config={publicAuthConfig()} next={target} nonce={nonce} initialError={error ? "Sign-in with that provider failed. Try again." : undefined} />
     </>
   );

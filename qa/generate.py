@@ -548,7 +548,7 @@ tc("RUN-07", "Draining on shutdown", "P2", "Functional", "B", "OPENHARNESS_DRAIN
 section("CLD", "Cloud connections and deployments (web app)",
         "Full stack (Env S: staging or local compose). AWS steps need a real AWS account; the rest work without one.")
 tc("CLD-01", "Only owners and admins manage connections", "P0", "Security", "S", "Users with each role in one org.",
-   ["Open Deployments → Cloud connections as owner, admin, developer, viewer."],
+   ["Open Cloud accounts (sidebar) as owner, admin, developer, viewer."],
    "Owner/admin see 'Connect an AWS account'; developer and viewer see the list only.")
 tc("CLD-02", "Connect an AWS account", "P0", "Functional", "S", "A real AWS account; OIDC_SIGNING_KEY set; the site reachable from the internet.",
    ["Add a connection with the account id.", "Download the template; create the stack (console or CLI).", "Paste the RoleArn output and Verify."],
@@ -586,8 +586,11 @@ tc("CLD-15", "Download quota", "P0", "Functional", "S", "MAX_DOWNLOADABLE_HARNES
    ["Build harness A (editor Build step or a version).", "Build A again for another platform.", "Build harness B.", "Delete A; build B."],
    "A builds and downloads (twice). B: 'Your plan includes binary downloads for 1 harness…'. After deleting A, B builds.")
 tc("CLD-16", "Light/dark switch", "P2", "UI", "S", "Signed in; system theme dark.",
-   ["Click the switch in the top bar.", "Open another page; reload; sign out.", "Repeat at 375 px width."],
-   "The theme changes at once and stays on every page with no flash of the other one. On a phone the switch is reachable and the menu scrolls sideways.")
+   ["Click the switch at the bottom of the sidebar.", "Open another page; reload; sign out.", "Repeat at 375 px width (open the menu first)."],
+   "The theme changes at once and stays on every page with no flash of the other one. On a phone the switch is reachable from the menu.")
+tc("CLD-21", "Sidebar and overview", "P1", "UI", "S", "Signed in as owner; then as viewer. Some harnesses, a connection and a deployment help but aren't required.",
+   ["Open Overview; follow each sidebar link.", "Open /deployments/connections.", "Open a harness's editor.", "Click Collapse sidebar; reload; open another page; click Expand.", "On Cloud accounts pick AWS, Google Cloud, Azure.", "Repeat at 375 px: open the menu, follow a link."],
+   "Overview shows counts for harnesses, live deployments, cloud accounts and members, a setup checklist until every step is done, and recent harnesses, deployments, cloud accounts and (owner/admin) activity. The current section is marked in the sidebar; viewers don't see Audit log. The old connections address redirects to Cloud accounts. Beside the editor the sidebar shrinks to icons until you choose; Collapse/Expand is remembered across pages and reloads. Picking a provider shows what the connection needs (auth, prerequisites, permissions); Google Cloud and Azure say coming soon and have no form. Pages fill the window width. On a phone the menu opens over the page and closes after a link.")
 tc("CLD-08", "Public OIDC documents", "P0", "Functional", "S", "",
    ["`curl <site>/oidc/.well-known/openid-configuration`", "`curl <site>/oidc/jwks`"],
    "issuer is <site>/oidc, RS256 only; JWKS has one RSA key. Both public, no login.")
