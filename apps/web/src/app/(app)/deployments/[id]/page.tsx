@@ -10,10 +10,14 @@ import {
   Breadcrumb,
   BreadcrumbItem,
   CodeSnippet,
+  Page,
+  PageHeader,
+  Panel,
   StatusTag,
   Table,
   TableBody,
   TableCell,
+  TableContainer,
   TableHead,
   TableHeader,
   TableRow,
@@ -30,9 +34,9 @@ export default async function DeploymentPage({ params }: { params: Promise<{ id:
   if (!res.ok && res.status === 404) notFound();
   if (!res.ok) {
     return (
-      <main className="page">
+      <Page>
         <Alert>Couldn&apos;t load this deployment: {res.message}</Alert>
-      </main>
+      </Page>
     );
   }
   const d = res.data;
@@ -44,63 +48,76 @@ export default async function DeploymentPage({ params }: { params: Promise<{ id:
   const secretExample = JSON.stringify(Object.fromEntries(needed.map((n) => [n, "…"])));
 
   return (
-    <main className="page">
-      <Breadcrumb className="crumbs">
-        <BreadcrumbItem>
-          <Link href="/deployments">Deployments</Link>
-        </BreadcrumbItem>
-        <BreadcrumbItem>
-          <Link href={`/harnesses/${d.harnessId}`}>{d.harnessName}</Link>
-        </BreadcrumbItem>
-      </Breadcrumb>
-      <h1 className="page-title">
-        {d.harnessName} <StatusTag tone="muted">{d.environment}</StatusTag>{" "}
-        <StatusTag tone={statusPill[d.status]}>{d.status}</StatusTag>
-      </h1>
-      <p className="page-sub">
-        v{d.version} on {d.instanceType} in {d.region} ({d.connectionName})
-        {d.statusMessage && d.status !== "failed" ? ` · ${d.statusMessage}` : ""}
-      </p>
+    <Page>
+      <PageHeader
+        breadcrumb={
+          <Breadcrumb>
+            <BreadcrumbItem>
+              <Link href="/deployments">Deployments</Link>
+            </BreadcrumbItem>
+            <BreadcrumbItem>
+              <Link href={`/harnesses/${d.harnessId}`}>{d.harnessName}</Link>
+            </BreadcrumbItem>
+          </Breadcrumb>
+        }
+        title={
+          <>
+            {d.harnessName} <StatusTag tone="muted">{d.environment}</StatusTag>{" "}
+            <StatusTag tone={statusPill[d.status]}>{d.status}</StatusTag>
+          </>
+        }
+        description={
+          <>
+            v{d.version} on {d.instanceType} in {d.region} ({d.connectionName})
+            {d.statusMessage && d.status !== "failed" ? ` · ${d.statusMessage}` : ""}
+          </>
+        }
+      />
 
       {changing ? <AutoRefresh /> : null}
       {d.status === "failed" && canChange ? (
-        <section className="card section">
-          <h2>Deployment failed</h2>
-          <p>{d.statusMessage}</p>
-          <p className="muted small">Every step is safe to repeat: Retry continues from whatever already exists in your account.</p>
+        <Panel title="Deployment failed" description={d.statusMessage}>
+          <p className="cds--type-helper-text-01">
+            Every step is safe to repeat: Retry continues from whatever already exists in your account.
+          </p>
           <RetryButton deploymentId={d.id} />
-        </section>
+        </Panel>
       ) : null}
 
       {secretName && needed.length && live ? (
-        <section className="card section">
-          <h2>Your model keys</h2>
-          <p>
-            The agent reads {needed.join(", ")} from the secret <span className="mono">{secretName}</span> in your AWS account
-            ({d.region}). OpenHarness created it empty and never reads it. Set the value{needed.length > 1 ? "s" : ""} in the AWS
-            console (Secrets Manager → {secretName} → Retrieve secret value → Edit), or:
-          </p>
-          <CodeSnippet type="multi" feedback="Copied" className="verify-snippet">{`aws secretsmanager put-secret-value --region ${d.region} \\
+        <Panel
+          title="Your model keys"
+          description={
+            <>
+              The agent reads {needed.join(", ")} from the secret <code className="cds--type-code-01">{secretName}</code> in your AWS
+              account ({d.region}). OpenHarness created it empty and never reads it. Set the value{needed.length > 1 ? "s" : ""} in the AWS
+              console (Secrets Manager → {secretName} → Retrieve secret value → Edit), or:
+            </>
+          }
+        >
+          <CodeSnippet type="multi" feedback="Copied">{`aws secretsmanager put-secret-value --region ${d.region} \\
   --secret-id ${secretName} \\
   --secret-string '${secretExample}'`}</CodeSnippet>
-          <p className="muted small">
+          <p className="cds--type-helper-text-01">
             The agent picks it up within 5 minutes.{" "}
             {d.heartbeat?.ready === false ? "Right now it reports not ready, most likely because a key is missing." : null}
           </p>
-        </section>
+        </Panel>
       ) : null}
 
-      <section className="card section">
-        <h2>Endpoint</h2>
+      <Panel title="Endpoint">
         {d.endpointUrl ? (
-          <CodeSnippet type="single" feedback="Copied" className="verify-snippet">
+          <CodeSnippet type="single" feedback="Copied">
             {d.endpointUrl}
           </CodeSnippet>
         ) : null}
         {d.status === "active" ? (
-          <CodeSnippet type="multi" feedback="Copied" className="verify-snippet">{`curl ${d.endpointUrl}/chat/completions \\\n  -H "Authorization: Bearer $OPENHARNESS_API_KEY" -H "Content-Type: application/json" \\\n  -d '{"model":"agent","messages":[{"role":"user","content":"hi"}]}'`}</CodeSnippet>
+          <CodeSnippet
+            type="multi"
+            feedback="Copied"
+          >{`curl ${d.endpointUrl}/chat/completions \\\n  -H "Authorization: Bearer $OPENHARNESS_API_KEY" -H "Content-Type: application/json" \\\n  -d '{"model":"agent","messages":[{"role":"user","content":"hi"}]}'`}</CodeSnippet>
         ) : (
-          <p className="muted">
+          <p className="cds--type-body-long-01">
             {d.status === "pending" || d.status === "provisioning"
               ? "Serves requests once the deployment is active."
               : d.status === "failed"
@@ -108,7 +125,7 @@ export default async function DeploymentPage({ params }: { params: Promise<{ id:
                 : "Not serving."}
           </p>
         )}
-        <p className="muted small">
+        <p className="cds--type-helper-text-01">
           Last heartbeat:{" "}
           {d.lastHeartbeatAt ? (
             <>
@@ -121,17 +138,16 @@ export default async function DeploymentPage({ params }: { params: Promise<{ id:
             "none yet"
           )}
         </p>
-      </section>
+      </Panel>
 
       <KeysPanel deploymentId={d.id} keys={d.keys} canChange={canChange && live} />
 
-      <section className="card section">
-        <h2>Usage (last 30 days)</h2>
+      <Panel title="Usage (last 30 days)">
         {d.usage.length === 0 ? (
-          <p className="empty">No traffic reported yet. Agents report counts every minute: never prompts or replies.</p>
+          <p className="cds--type-body-long-01">No traffic reported yet. Agents report counts every minute: never prompts or replies.</p>
         ) : (
-          <div className="table-card">
-            <Table>
+          <TableContainer>
+            <Table aria-label="Usage (last 30 days)">
               <TableHead>
                 <TableRow>
                   <TableHeader>Day (UTC)</TableHeader>
@@ -144,7 +160,9 @@ export default async function DeploymentPage({ params }: { params: Promise<{ id:
               <TableBody>
                 {d.usage.map((u) => (
                   <TableRow key={u.day}>
-                    <TableCell className="mono">{u.day}</TableCell>
+                    <TableCell>
+                      <span className="cds--type-code-01">{u.day}</span>
+                    </TableCell>
                     <TableCell>{u.requests.toLocaleString("en")}</TableCell>
                     <TableCell>{u.errors.toLocaleString("en")}</TableCell>
                     <TableCell>
@@ -155,28 +173,38 @@ export default async function DeploymentPage({ params }: { params: Promise<{ id:
                 ))}
               </TableBody>
             </Table>
-          </div>
+          </TableContainer>
         )}
-      </section>
+      </Panel>
 
-      <section className="card section">
-        <h2>Events</h2>
-        {d.events.length === 0 ? <p className="empty">No events yet.</p> : null}
-        <ul className="events">
-          {d.events.map((e, i) => (
-            <li key={i}>
-              <span className="muted small">
-                <LocalTime iso={e.at} />
-              </span>{" "}
-              <strong>{e.kind.replaceAll("_", " ")}</strong>
-              {e.message ? ` ${e.message}` : ""}
-              {e.actor ? <span className="muted"> · {e.actor}</span> : null}
-            </li>
-          ))}
-        </ul>
-      </section>
+      <Panel title="Events">
+        {d.events.length === 0 ? (
+          <p className="cds--type-body-long-01">No events yet.</p>
+        ) : (
+          <TableContainer>
+            <Table aria-label="Events">
+              <TableBody>
+                {d.events.map((e, i) => (
+                  <TableRow key={i}>
+                    <TableCell>
+                      <span className="cds--type-label-01">
+                        <LocalTime iso={e.at} />
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <strong>{e.kind.replaceAll("_", " ")}</strong>
+                      {e.message ? ` ${e.message}` : ""}
+                      {e.actor ? <span className="cds--type-label-01"> · {e.actor}</span> : null}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        )}
+      </Panel>
 
       {canChange && live ? <DestroyButton deploymentId={d.id} name={d.slug} /> : null}
-    </main>
+    </Page>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { Button, Table, TableBody, TableCell, TableRow, Tag } from "@carbon/react";
+import { Button, Table, TableBody, TableCell, TableContainer, TableRow, Tag } from "@carbon/react";
+import { Panel } from "@/components/carbon";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import { Alert, useAction, useConfirm } from "@/components/form";
 import { LocalTime } from "@/components/local-time";
@@ -19,12 +20,11 @@ export function SessionsSection({ sessions, currentToken }: { sessions: Session[
   const { confirm, dialog } = useConfirm();
   const others = sessions.filter((s) => s.token !== currentToken);
   return (
-    <section className="card section">
+    <Panel title={<>Where you&apos;re signed in</>}>
       {dialog}
-      <h2>Where you&apos;re signed in</h2>
       <Alert>{error}</Alert>
       <Alert kind="ok">{done}</Alert>
-      <div className="table-card">
+      <TableContainer>
         <Table>
           <TableBody>
             {sessions.map((s) => (
@@ -37,11 +37,13 @@ export function SessionsSection({ sessions, currentToken }: { sessions: Session[
                     </Tag>
                   ) : null}
                 </TableCell>
-                <TableCell className="muted mono">{s.ipAddress}</TableCell>
-                <TableCell className="muted">
+                <TableCell>
+                  <span className="cds--type-code-01">{s.ipAddress}</span>
+                </TableCell>
+                <TableCell>
                   Since <LocalTime iso={s.createdAt} />
                 </TableCell>
-                <TableCell className="actions">
+                <TableCell>
                   {s.token !== currentToken ? (
                     <Button
                       type="button"
@@ -64,9 +66,9 @@ export function SessionsSection({ sessions, currentToken }: { sessions: Session[
             ))}
           </TableBody>
         </Table>
-      </div>
+      </TableContainer>
       {others.length ? (
-        <div className="btn-row mt">
+        <div>
           <Button
             type="button"
             kind="danger--tertiary"
@@ -90,6 +92,6 @@ export function SessionsSection({ sessions, currentToken }: { sessions: Session[
           </Button>
         </div>
       ) : null}
-    </section>
+    </Panel>
   );
 }

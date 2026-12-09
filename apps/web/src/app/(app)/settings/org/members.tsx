@@ -5,9 +5,11 @@ import {
   Button,
   Select,
   SelectItem,
+  Stack,
   Table,
   TableBody,
   TableCell,
+  TableContainer,
   TableHead,
   TableHeader,
   TableRow,
@@ -17,6 +19,7 @@ import { authClient, errorMessage } from "@/lib/auth-client";
 import { ROLE_HELP, ROLE_LABELS, type Role } from "@/lib/permissions";
 import { Alert, Field, useAction, useConfirm } from "@/components/form";
 import { LocalTime } from "@/components/local-time";
+import { Panel } from "@/components/carbon";
 
 type Member = { id: string; userId: string; role: Role; name: string; email: string };
 
@@ -44,12 +47,11 @@ export function MembersSection({
   const editable = (m: Member) => canManage && m.userId !== meId && (m.role !== "owner" || actorRole === "owner");
 
   return (
-    <section className="card section">
+    <Stack gap={5}>
       {dialog}
-      <h2>Members</h2>
       <Alert>{error}</Alert>
       <Alert kind="ok">{done}</Alert>
-      <div className="table-card">
+      <TableContainer title="Members">
         <Table>
           <TableHead>
             <TableRow>
@@ -57,7 +59,7 @@ export function MembersSection({
               <TableHeader scope="col">Email</TableHeader>
               <TableHeader scope="col">Role</TableHeader>
               <TableHeader scope="col">
-                <span className="sr-only">Actions</span>
+                <span className="cds--visually-hidden">Actions</span>
               </TableHeader>
             </TableRow>
           </TableHead>
@@ -72,7 +74,7 @@ export function MembersSection({
                     </Tag>
                   ) : null}
                 </TableCell>
-                <TableCell className="muted">{m.email}</TableCell>
+                <TableCell>{m.email}</TableCell>
                 <TableCell>
                   {editable(m) ? (
                     <Select
@@ -107,7 +109,7 @@ export function MembersSection({
                     ROLE_LABELS[m.role]
                   )}
                 </TableCell>
-                <TableCell className="actions">
+                <TableCell>
                   {editable(m) ? (
                     <Button
                       type="button"
@@ -137,8 +139,8 @@ export function MembersSection({
             ))}
           </TableBody>
         </Table>
-      </div>
-    </section>
+      </TableContainer>
+    </Stack>
   );
 }
 
@@ -149,11 +151,8 @@ export function InviteSection({ orgId, invites, assignable }: { orgId: string; i
   const { pending, error, done, run } = useAction();
   const [role, setRole] = useState<Role>(assignable.includes("developer") ? "developer" : assignable[0]);
   return (
-    <section className="card section">
-      <h2>Invite people</h2>
-      <p>They get an email with a link that works for 7 days, only for that email address.</p>
+    <Panel title="Invite people" description="They get an email with a link that works for 7 days, only for that email address.">
       <form
-        className="form"
         onSubmit={(e) => {
           e.preventDefault();
           const form = e.currentTarget;
@@ -168,23 +167,31 @@ export function InviteSection({ orgId, invites, assignable }: { orgId: string; i
           }, `Invitation sent to ${email}.`);
         }}
       >
-        <Alert>{error}</Alert>
-        <Alert kind="ok">{done}</Alert>
-        <div className="form-row">
+        <Stack gap={5}>
+          <Alert>{error}</Alert>
+          <Alert kind="ok">{done}</Alert>
           <Field label="Email" name="email" type="email" required />
-          <Select id="invite-role" name="role" labelText="Role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
+          <Select
+            id="invite-role"
+            name="role"
+            labelText="Role"
+            helperText={role ? ROLE_HELP[role] : undefined}
+            value={role}
+            onChange={(e) => setRole(e.target.value as Role)}
+          >
             {assignable.map((r) => (
               <SelectItem key={r} value={r} text={ROLE_LABELS[r]} />
             ))}
           </Select>
-          <Button type="submit" disabled={pending}>
-            {pending ? "Sending…" : "Send invite"}
-          </Button>
-        </div>
-        {role ? <p className="muted small role-help">{ROLE_HELP[role]}</p> : null}
+          <div>
+            <Button type="submit" disabled={pending}>
+              {pending ? "Sending…" : "Send invite"}
+            </Button>
+          </div>
+        </Stack>
       </form>
       {invites.length ? (
-        <div className="table-card">
+        <TableContainer>
           <Table>
             <TableHead>
               <TableRow>
@@ -192,7 +199,7 @@ export function InviteSection({ orgId, invites, assignable }: { orgId: string; i
                 <TableHeader scope="col">Role</TableHeader>
                 <TableHeader scope="col">Expires</TableHeader>
                 <TableHeader scope="col">
-                  <span className="sr-only">Actions</span>
+                  <span className="cds--visually-hidden">Actions</span>
                 </TableHeader>
               </TableRow>
             </TableHead>
@@ -201,10 +208,10 @@ export function InviteSection({ orgId, invites, assignable }: { orgId: string; i
                 <TableRow key={i.id}>
                   <TableCell>{i.email}</TableCell>
                   <TableCell>{ROLE_LABELS[i.role as Role] ?? i.role}</TableCell>
-                  <TableCell className="muted">
+                  <TableCell>
                     <LocalTime iso={i.expiresAt} dateOnly />
                   </TableCell>
-                  <TableCell className="actions">
+                  <TableCell>
                     <Button
                       type="button"
                       kind="tertiary"
@@ -225,8 +232,8 @@ export function InviteSection({ orgId, invites, assignable }: { orgId: string; i
               ))}
             </TableBody>
           </Table>
-        </div>
+        </TableContainer>
       ) : null}
-    </section>
+    </Panel>
   );
 }

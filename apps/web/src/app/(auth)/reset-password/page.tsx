@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { LinkButton } from "@/components/carbon";
+import { LinkButton, PageHeader } from "@/components/carbon";
+import { FullWidth } from "../full-width";
 import { ResetForm } from "./reset-form";
 
 export const metadata: Metadata = { title: "Choose a new password" };
@@ -9,18 +10,16 @@ export default async function ResetPage({ searchParams }: { searchParams: Promis
   if (!token || error) {
     return (
       <>
-        <h1>This link has expired</h1>
-        <p>Reset links work once, for an hour. Ask for a fresh one and try again.</p>
-        <LinkButton className="block" href="/forgot-password">
-          Get a new link
-        </LinkButton>
+        <PageHeader title="This link has expired" description="Reset links work once, for an hour. Ask for a fresh one and try again." />
+        <FullWidth>
+          <LinkButton href="/forgot-password">Get a new link</LinkButton>
+        </FullWidth>
       </>
     );
   }
   return (
     <>
-      <h1>Choose a new password</h1>
-      <p>Every other device is signed out, so only you hold the keys.</p>
+      <PageHeader title="Choose a new password" description="Every other device is signed out, so only you hold the keys." />
       <ResetForm token={token} />
     </>
   );

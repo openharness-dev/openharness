@@ -5,7 +5,22 @@
 // that gate saving a version.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Breadcrumb, BreadcrumbItem, Button } from "@carbon/react";
+import {
+  ActionableNotification,
+  Breadcrumb,
+  BreadcrumbItem,
+  Button,
+  CodeSnippet,
+  InlineLoading,
+  InlineNotification,
+  ListItem,
+  ProgressIndicator,
+  ProgressStep,
+  Stack,
+  Tag,
+  Tile,
+  UnorderedList,
+} from "@carbon/react";
 import { useConfirm } from "@/components/form";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Spec } from "@/lib/spec.generated";
@@ -269,204 +284,230 @@ export function HarnessEditor({
     readonly: "Read-only",
   };
 
+  const checkText = validationDown
+    ? "Couldn't check the spec right now. Retrying…"
+    : errors == null
+      ? "Checking spec…"
+      : errors.length
+        ? `${errors.length} problem${errors.length === 1 ? "" : "s"} to fix before saving a version.`
+        : "Spec is valid.";
+
   return (
     <EditorContext.Provider value={ctx}>
       <ShipProvider>
-      <div className="editor">
-        {dialog}
-        <div className="ed-bar">
-          <Breadcrumb noTrailingSlash className="crumbs">
-            <BreadcrumbItem>
-              <Link href="/harnesses">Harnesses</Link>
-            </BreadcrumbItem>
-            <BreadcrumbItem>
-              <Link href={`/harnesses/${harness.id}`}>{harness.name}</Link>
-            </BreadcrumbItem>
-            <BreadcrumbItem isCurrentPage>Editor</BreadcrumbItem>
-          </Breadcrumb>
-          <span className={`ed-status ed-status-${status}`}>
-            {statusText[status]}
-          </span>
-          <span className="ed-bar-actions">
-            <Button kind="tertiary" size="sm" aria-pressed={showSpec} onClick={() => setShowSpec(!showSpec)}>
-              Spec JSON
-            </Button>
-            <Button as={Link} kind="tertiary" size="sm" href={`/harnesses/${harness.id}`}>
-              Versions & environments
-            </Button>
-          </span>
-        </div>
+        <div className="editor">
+          {dialog}
+          <div className="editor-bar">
+            <Breadcrumb noTrailingSlash>
+              <BreadcrumbItem>
+                <Link href="/harnesses">Harnesses</Link>
+              </BreadcrumbItem>
+              <BreadcrumbItem>
+                <Link href={`/harnesses/${harness.id}`}>{harness.name}</Link>
+              </BreadcrumbItem>
+              <BreadcrumbItem isCurrentPage>Editor</BreadcrumbItem>
+            </Breadcrumb>
+            {status === "saving" ? (
+              <InlineLoading status="active" description={statusText[status]} />
+            ) : (
+              <Tag size="sm" type={status === "conflict" || status === "error" ? "outline" : "gray"}>
+                {statusText[status]}
+              </Tag>
+            )}
+            <Stack orientation="horizontal" gap={3}>
+              <Button kind="tertiary" size="sm" aria-pressed={showSpec} onClick={() => setShowSpec(!showSpec)}>
+                Spec JSON
+              </Button>
+              <Button as={Link} kind="tertiary" size="sm" href={`/harnesses/${harness.id}`}>
+                Versions & environments
+              </Button>
+            </Stack>
+          </div>
 
-        {status === "conflict" ? (
-          <div className="ed-banner" role="alert">
-            <span>{conflictBy} saved a newer draft while you were editing. Autosave is paused.</span>
-            <Button size="sm" onClick={() => window.location.reload()}>
-              Load their draft
-            </Button>
-            <Button
-              kind="tertiary"
-              size="sm"
-              onClick={async () => {
-                const ok = await confirm({
-                  title: "Overwrite their draft with yours?",
-                  body: <p>{conflictBy}&apos;s changes are lost unless they saved them as a version.</p>,
-                  confirmLabel: "Overwrite with mine",
-                  danger: true,
-                });
-                if (ok) void push(true);
-              }}
+          {status === "conflict" ? (
+            <InlineNotification
+              kind="error"
+              lowContrast
+              hideCloseButton
+              role="alert"
+              subtitle={`${conflictBy} saved a newer draft while you were editing. Autosave is paused.`}
             >
-              Overwrite with mine
-            </Button>
-          </div>
-        ) : status === "error" ? (
-          <div className="ed-banner" role="alert">
-            <span>Your changes are not saved: {saveError}</span>
-            <Button size="sm" onClick={() => void push(false)}>
-              Retry
-            </Button>
-          </div>
-        ) : status === "readonly" ? (
-          <div className="ed-banner ed-banner-info">
-            <span>Your role can view this harness but not change it.</span>
-          </div>
-        ) : null}
+              <Stack orientation="horizontal" gap={3}>
+                <Button size="sm" onClick={() => window.location.reload()}>
+                  Load their draft
+                </Button>
+                <Button
+                  kind="tertiary"
+                  size="sm"
+                  onClick={async () => {
+                    const ok = await confirm({
+                      title: "Overwrite their draft with yours?",
+                      body: <p>{conflictBy}&apos;s changes are lost unless they saved them as a version.</p>,
+                      confirmLabel: "Overwrite with mine",
+                      danger: true,
+                    });
+                    if (ok) void push(true);
+                  }}
+                >
+                  Overwrite with mine
+                </Button>
+              </Stack>
+            </InlineNotification>
+          ) : status === "error" ? (
+            <ActionableNotification
+              inline
+              kind="error"
+              lowContrast
+              hideCloseButton
+              hasFocus={false}
+              role="alert"
+              subtitle={`Your changes are not saved: ${saveError}`}
+              actionButtonLabel="Retry"
+              onActionButtonClick={() => void push(false)}
+            />
+          ) : status === "readonly" ? (
+            <InlineNotification kind="info" lowContrast hideCloseButton role="status" subtitle="Your role can view this harness but not change it." />
+          ) : null}
 
-        <div className={`ed-layout${showSpec ? " with-spec" : ""}`}>
-          <nav className="ed-side" aria-label="Harness components">
-            <p className="side-label">Components</p>
-            <ol className="ed-steps">
-              {steps.slice(0, catalog.components.length).map((s, i) => (
-                <StepButton key={s.id} n={i + 1} title={s.title} current={s.id === step.id} visited={visited.has(s.id)} errors={byStep[s.id]?.length ?? 0} onClick={() => goTo(s.id)} />
-              ))}
-            </ol>
-            <p className="side-label">Ship</p>
-            <ol className="ed-steps" start={catalog.components.length + 1}>
-              {SHIP_STEPS.map((s, i) => (
-                <StepButton key={s.id} n={catalog.components.length + i + 1} title={s.title} current={s.id === step.id} visited={visited.has(s.id)} errors={0} onClick={() => goTo(s.id)} />
-              ))}
-            </ol>
-            <p className={`small side-foot ${errors == null || validationDown ? "muted" : errors.length ? "err-text" : ""}`} role="status">
-              {validationDown
-                ? "Couldn't check the spec right now. Retrying…"
-                : errors == null
-                  ? "Checking spec…"
-                  : errors.length
-                    ? `${errors.length} problem${errors.length === 1 ? "" : "s"} to fix before saving a version.`
-                    : "Spec is valid."}
-            </p>
-          </nav>
-
-          <main className="ed-main" id="main">
-            <header className="ed-step-header">
-              <p className="ed-step-count mono">
-                Step {idx + 1} of {steps.length}
-              </p>
-              <h1 className="ed-step-title" id="ed-step-heading" tabIndex={-1}>
-                {step.title}
-              </h1>
-              {step.summary ? <p className="ed-step-summary">{step.summary}</p> : null}
-              {step.seam ? (
-                <p className="seam-chip">
-                  <span className="seam-label">Equivalent in DeepSeek Harness</span>
-                  <code>{step.seam}</code>
+          <div className={`editor-layout${showSpec ? " editor-layout--spec" : ""}`}>
+            <nav className="editor-steps" aria-label="Harness components">
+              <Stack gap={5}>
+                <p className="cds--type-label-01">Components</p>
+                <StepList
+                  steps={steps.slice(0, catalog.components.length)}
+                  start={1}
+                  currentId={step.id}
+                  visited={visited}
+                  byStep={byStep}
+                  onSelect={goTo}
+                />
+                <p className="cds--type-label-01">Ship</p>
+                <StepList steps={SHIP_STEPS} start={catalog.components.length + 1} currentId={step.id} visited={visited} byStep={{}} onSelect={goTo} />
+                <p className="cds--type-helper-text-01" role="status">
+                  {checkText}
                 </p>
-              ) : null}
-              {step.why ? (
-                <div className="why">
-                  <span className="why-label">Why it matters</span>
-                  <p>{step.why}</p>
-                </div>
-              ) : null}
-            </header>
+              </Stack>
+            </nav>
 
-            {stepErrors.length && step.id !== "build" ? (
-              <Callout kind="danger">
-                <strong>
-                  {stepErrors.length} problem{stepErrors.length === 1 ? "" : "s"} in this component
-                </strong>
-                <ul className="err-list">
-                  {stepErrors.map((e) => (
-                    <li key={e} className="mono small">
-                      {e}
-                    </li>
-                  ))}
-                </ul>
-              </Callout>
-            ) : null}
+            <div className="editor-main" id="main">
+              <Stack gap={7}>
+                <Stack gap={5}>
+                  <Stack gap={3}>
+                    <p className="cds--type-label-01">
+                      Step {idx + 1} of {steps.length}
+                    </p>
+                    <h1 className="cds--type-productive-heading-05" id="ed-step-heading" tabIndex={-1}>
+                      {step.title}
+                    </h1>
+                    {step.summary ? <p className="cds--type-body-long-02">{step.summary}</p> : null}
+                  </Stack>
+                  {step.seam ? (
+                    <p className="cds--type-body-compact-01">
+                      <span className="cds--type-label-01">Equivalent in DeepSeek Harness</span> <code>{step.seam}</code>
+                    </p>
+                  ) : null}
+                  {step.why ? (
+                    <Tile>
+                      <Stack gap={3}>
+                        <p className="cds--type-heading-compact-01">Why it matters</p>
+                        <p className="cds--type-body-long-01">{step.why}</p>
+                      </Stack>
+                    </Tile>
+                  ) : null}
+                </Stack>
 
-            <div className="ed-step-body">
-              {Body ? (
-                <Body />
-              ) : null}
+                {stepErrors.length && step.id !== "build" ? (
+                  <Callout kind="danger">
+                    <strong>
+                      {stepErrors.length} problem{stepErrors.length === 1 ? "" : "s"} in this component
+                    </strong>
+                    <UnorderedList>
+                      {stepErrors.map((e) => (
+                        <ListItem key={e}>
+                          <code>{e}</code>
+                        </ListItem>
+                      ))}
+                    </UnorderedList>
+                  </Callout>
+                ) : null}
+
+                <Stack gap={6}>{Body ? <Body /> : null}</Stack>
+
+                <Stack orientation="horizontal" gap={3}>
+                  {idx > 0 ? (
+                    <Button kind="secondary" onClick={() => goTo(steps[idx - 1].id)}>
+                      ← {steps[idx - 1].title}
+                    </Button>
+                  ) : null}
+                  {idx < steps.length - 1 ? (
+                    <Button onClick={() => goTo(steps[idx + 1].id)}>
+                      Next: {steps[idx + 1].title} →
+                    </Button>
+                  ) : null}
+                </Stack>
+              </Stack>
             </div>
 
-            <footer className="ed-step-nav">
-              {idx > 0 ? (
-                <Button kind="tertiary" onClick={() => goTo(steps[idx - 1].id)}>
-                  ← {steps[idx - 1].title}
-                </Button>
-              ) : (
-                <span />
-              )}
-              {idx < steps.length - 1 ? (
-                <Button onClick={() => goTo(steps[idx + 1].id)}>
-                  Next: {steps[idx + 1].title} →
-                </Button>
-              ) : (
-                <span />
-              )}
-            </footer>
-          </main>
-
-          {showSpec ? (
-            <aside className="ed-spec" aria-label="Spec JSON">
-              <div className="ed-spec-head">
-                <h2 className="ed-card-title">Spec JSON</h2>
-                <span className="muted small">live · read-only</span>
-              </div>
-              <pre className="mono" tabIndex={0}>
-                {JSON.stringify(spec, null, 2)}
-              </pre>
-            </aside>
-          ) : null}
+            {showSpec ? (
+              <aside className="editor-spec" aria-label="Spec JSON">
+                <Tile>
+                  <Stack gap={5}>
+                    <Stack gap={2}>
+                      <h2 className="cds--type-productive-heading-03">Spec JSON</h2>
+                      <p className="cds--type-helper-text-01">live · read-only</p>
+                    </Stack>
+                    <CodeSnippet type="multi" feedback="Copied" copyButtonDescription="Copy" maxCollapsedNumberOfRows={0} aria-label="Spec JSON">
+                      {JSON.stringify(spec, null, 2)}
+                    </CodeSnippet>
+                  </Stack>
+                </Tile>
+              </aside>
+            ) : null}
+          </div>
         </div>
-      </div>
       </ShipProvider>
     </EditorContext.Provider>
   );
 }
 
-function StepButton({
-  n,
-  title,
-  current,
+/** One group of steps as Carbon's vertical progress indicator. Steps are
+ *  marked done when visited (not by position), so the indicator's own
+ *  index-based marking is turned off (currentIndex -1) and each step says
+ *  whether it is current, visited or has problems. */
+function StepList({
+  steps,
+  start,
+  currentId,
   visited,
-  errors,
-  onClick,
+  byStep,
+  onSelect,
 }: {
-  n: number;
-  title: string;
-  current: boolean;
-  visited: boolean;
-  errors: number;
-  onClick: () => void;
+  steps: { id: string; title: string }[];
+  start: number;
+  currentId: string;
+  visited: Set<string>;
+  byStep: Record<string, string[]>;
+  onSelect: (id: string) => void;
 }) {
   return (
-    <li>
-      <button
-        type="button"
-        className={`ed-step-btn${current ? " current" : ""}${errors ? " has-errors" : ""}`}
-        aria-current={current ? "step" : undefined}
-        aria-label={`Step ${n}: ${title}${errors ? `, ${errors} problem${errors === 1 ? "" : "s"}` : ""}`}
-        onClick={onClick}
-      >
-        <span className="step-num mono">{String(n).padStart(2, "0")}</span>
-        <span className="step-title">{title}</span>
-        <span className="step-state" aria-hidden="true">
-          {errors ? <span className="err-badge">{errors}</span> : visited && !current ? "✓" : null}
-        </span>
-      </button>
-    </li>
+    <ProgressIndicator vertical currentIndex={-1} onChange={(i) => onSelect(steps[i].id)}>
+      {steps.map((s, i) => {
+        const n = start + i;
+        const current = s.id === currentId;
+        const errors = byStep[s.id]?.length ?? 0;
+        return (
+          <ProgressStep
+            key={s.id}
+            label={s.title}
+            secondaryLabel={errors ? `${errors} problem${errors === 1 ? "" : "s"}` : undefined}
+            current={current}
+            complete={visited.has(s.id) && !current}
+            invalid={errors > 0}
+            aria-current={current ? "step" : undefined}
+            aria-label={`Step ${n}: ${s.title}${errors ? `, ${errors} problem${errors === 1 ? "" : "s"}` : ""}`}
+          />
+        );
+      })}
+    </ProgressIndicator>
   );
 }

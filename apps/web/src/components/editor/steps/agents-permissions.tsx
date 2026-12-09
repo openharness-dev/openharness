@@ -1,9 +1,22 @@
 "use client";
 // Sub-agents, Permissions & sandbox, Guardrails.
 import { useState } from "react";
-import { Button, Select, SelectItem, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TextInput } from "@carbon/react";
+import {
+  Button,
+  Select,
+  SelectItem,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableHeader,
+  TableRow,
+  Tag,
+  TextInput,
+} from "@carbon/react";
 import type { GuardRule, SubagentSpec } from "@/lib/spec.generated";
-import { Callout, CheckGroup, Field, ListEditor, RadioCards, Section, nameCheck, useEditor } from "../fields";
+import { Callout, CheckGroup, Field, Half, ListEditor, RadioCards, Section, Wide, nameCheck, useEditor } from "../fields";
 
 export function SubagentsStep() {
   const { spec, catalog } = useEditor();
@@ -86,78 +99,90 @@ export function PermissionsStep() {
         />
       </Section>
       <Section title="Per-tool policy" desc="webhook = ask your approval endpoint before each call. MCP tools can be matched as mcp:<server> or by their tool name.">
-        <div className="field wide table-wrap">
-          <Table size="sm" className="policy-table">
-            <TableHead>
-              <TableRow>
-                <TableHeader scope="col">Tool</TableHeader>
-                <TableHeader scope="col">Kind</TableHeader>
-                <TableHeader scope="col">Policy</TableHeader>
-                <TableHeader scope="col">
-                  <span className="sr-only">Actions</span>
-                </TableHeader>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {rows.map((r) => (
-                <TableRow key={r.name} className={r.active ? "" : "inactive"}>
-                  <TableCell>
-                    <code>{r.name}</code>
-                    {!r.active ? <span className="muted small"> not enabled</span> : null}
-                  </TableCell>
-                  <TableCell className="muted small">{r.kind}</TableCell>
-                  <TableCell>
-                    <Select
-                      id={`policy-${r.name}`}
-                      size="sm"
-                      hideLabel
-                      labelText={`Policy for ${r.name}`}
-                      disabled={readOnly}
-                      value={pol[r.name] ?? ""}
-                      onChange={(e) => setPolicy(r.name, e.target.value)}
-                    >
-                      <SelectItem value="" text={`default (${pm.defaultPolicy})`} />
-                      <SelectItem value="allow" text="allow" />
-                      <SelectItem value="deny" text="deny" />
-                      <SelectItem value="webhook" text="webhook" />
-                    </Select>
-                  </TableCell>
-                  <TableCell className="actions">
-                    {r.custom && !readOnly ? (
-                      <Button kind="danger--tertiary" size="sm" onClick={() => setPolicy(r.name, "")}>
-                        Remove
-                      </Button>
-                    ) : null}
-                  </TableCell>
+        <Wide>
+          <TableContainer>
+            <Table size="sm">
+              <TableHead>
+                <TableRow>
+                  <TableHeader scope="col">Tool</TableHeader>
+                  <TableHeader scope="col">Kind</TableHeader>
+                  <TableHeader scope="col">Policy</TableHeader>
+                  <TableHeader scope="col">
+                    <span className="cds--visually-hidden">Actions</span>
+                  </TableHeader>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+              </TableHead>
+              <TableBody>
+                {rows.map((r) => (
+                  <TableRow key={r.name}>
+                    <TableCell>
+                      <code>{r.name}</code>
+                      {!r.active ? (
+                        <>
+                          {" "}
+                          <Tag as="span" size="sm" type="gray">
+                            not enabled
+                          </Tag>
+                        </>
+                      ) : null}
+                    </TableCell>
+                    <TableCell>{r.kind}</TableCell>
+                    <TableCell>
+                      <Select
+                        id={`policy-${r.name}`}
+                        size="sm"
+                        hideLabel
+                        labelText={`Policy for ${r.name}`}
+                        disabled={readOnly}
+                        value={pol[r.name] ?? ""}
+                        onChange={(e) => setPolicy(r.name, e.target.value)}
+                      >
+                        <SelectItem value="" text={`default (${pm.defaultPolicy})`} />
+                        <SelectItem value="allow" text="allow" />
+                        <SelectItem value="deny" text="deny" />
+                        <SelectItem value="webhook" text="webhook" />
+                      </Select>
+                    </TableCell>
+                    <TableCell>
+                      {r.custom && !readOnly ? (
+                        <Button kind="danger--tertiary" size="sm" onClick={() => setPolicy(r.name, "")}>
+                          Remove
+                        </Button>
+                      ) : null}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </Wide>
         {readOnly ? null : (
-          <div className="field wide inline-add">
-            <TextInput
-              id="custom-policy-tool"
-              size="sm"
-              hideLabel
-              labelText="Tool name for a custom policy"
-              className="mono"
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="mcp:github or a tool name"
-              value={custom}
-              onChange={(e) => setCustom(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  addCustom();
-                }
-              }}
-            />
-            <Button kind="tertiary" size="sm" onClick={addCustom}>
-              Add rule
-            </Button>
-          </div>
+          <>
+            <Half>
+              <TextInput
+                id="custom-policy-tool"
+                size="sm"
+                hideLabel
+                labelText="Tool name for a custom policy"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="mcp:github or a tool name"
+                value={custom}
+                onChange={(e) => setCustom(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addCustom();
+                  }
+                }}
+              />
+            </Half>
+            <Half>
+              <Button kind="tertiary" size="sm" onClick={addCustom}>
+                Add rule
+              </Button>
+            </Half>
+          </>
         )}
       </Section>
       <Section title="Approval & sandbox">

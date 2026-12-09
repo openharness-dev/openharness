@@ -1,7 +1,7 @@
 "use client";
-import { Checkbox } from "@carbon/react";
+import { Checkbox, Grid, Stack, Tag } from "@carbon/react";
 import type { BuiltinTool, HTTPTool, MCPServer } from "@/lib/spec.generated";
-import { Field, ListEditor, Section, StepLink, nameCheck, useEditor } from "../fields";
+import { Field, Help, ListEditor, Section, StepLink, Wide, nameCheck, useEditor } from "../fields";
 
 const PARAMS_TEMPLATE = { type: "object", properties: { query: { type: "string", description: "What to look up" } }, required: ["query"] };
 
@@ -11,54 +11,53 @@ function ToolRow({ bt }: { bt: BuiltinTool }) {
   const policy = spec.permissions.toolPolicies?.[bt.name] || spec.permissions.defaultPolicy;
   const id = `tool-${bt.name}`;
   return (
-    <div className={`tool-row${on ? " on" : ""}`}>
-      <div className="tool-row-main">
-        <Checkbox
-          id={id}
-          className="tool-check"
-          checked={on}
-          disabled={readOnly}
-          labelText={
-            <span className="tool-label">
-              <span className="tool-name mono">{bt.name}</span>
-              <span className={`risk risk-${bt.risk}`}>{bt.risk} risk</span>
-              <span className="tool-desc">{bt.description}</span>
-            </span>
-          }
-          onChange={(_, { checked }) =>
-            update((d) => {
-              const all = catalog.builtinTools.map((t) => t.name);
-              const list = d.tools.builtins.filter((x) => x !== bt.name);
-              if (checked) list.push(bt.name);
-              // Keep catalog order; unknown names (from imports) go last.
-              d.tools.builtins = all.filter((n) => list.includes(n)).concat(list.filter((n) => !all.includes(n)));
-            })
-          }
-        />
-        {on && policy !== "allow" ? (
-          <span className="tool-policy">
-            {policy} by <StepLink step="permissions">permissions</StepLink>
-          </span>
-        ) : null}
-      </div>
+    <Stack gap={3}>
+      <Checkbox
+        id={id}
+        checked={on}
+        disabled={readOnly}
+        labelText={
+          <>
+            <code>{bt.name}</code>{" "}
+            <Tag as="span" size="sm" type={bt.risk === "high" ? "outline" : "gray"}>
+              {bt.risk} risk
+            </Tag>
+          </>
+        }
+        helperText={bt.description}
+        onChange={(_, { checked }) =>
+          update((d) => {
+            const all = catalog.builtinTools.map((t) => t.name);
+            const list = d.tools.builtins.filter((x) => x !== bt.name);
+            if (checked) list.push(bt.name);
+            // Keep catalog order; unknown names (from imports) go last.
+            d.tools.builtins = all.filter((n) => list.includes(n)).concat(list.filter((n) => !all.includes(n)));
+          })
+        }
+      />
+      {on && policy !== "allow" ? (
+        <Help>
+          {policy} by <StepLink step="permissions">permissions</StepLink>
+        </Help>
+      ) : null}
       {on && bt.name === "shell" ? (
-        <div className="grid nested">
+        <Grid narrow withRowGap>
           <Field path="tools.shell.allowedCommands" label="Allowed commands" type="csv" mono help="First word of the command must be in this list. Empty = any command (only if permissions allow shell)." />
           <Field path="tools.shell.timeoutSec" label="Shell timeout" type="number" suffix="sec" min={0} />
-        </div>
+        </Grid>
       ) : null}
       {on && bt.name === "http_fetch" ? (
-        <div className="grid nested">
+        <Grid narrow withRowGap>
           <Field path="tools.fetch.allowedDomains" label="Allowed domains" type="csv" mono placeholder="en.wikipedia.org, docs.python.org" help="Empty = any domain. Subdomains of listed domains are allowed." />
           <Field path="tools.fetch.maxBytes" label="Max response size" type="number" suffix="bytes" min={0} />
-        </div>
+        </Grid>
       ) : null}
       {on && bt.name === "write_file" ? (
-        <div className="grid nested">
+        <Grid narrow withRowGap>
           <Field path="tools.files.readOnly" label="Workspace is read-only" type="toggle" help="When on, write_file refuses every write even though it is enabled." />
-        </div>
+        </Grid>
       ) : null}
-    </div>
+    </Stack>
   );
 }
 
@@ -69,11 +68,13 @@ export function ToolsStep() {
   return (
     <>
       <Section title="Built-in tools" desc="Shipped inside the runtime. Risky tools are confined to the workspace root set in Permissions.">
-        <div className="field wide tool-list">
-          {catalog.builtinTools.map((bt) => (
-            <ToolRow key={bt.name} bt={bt} />
-          ))}
-        </div>
+        <Wide>
+          <Stack gap={6}>
+            {catalog.builtinTools.map((bt) => (
+              <ToolRow key={bt.name} bt={bt} />
+            ))}
+          </Stack>
+        </Wide>
         {!has("write_file") && (has("read_file") || has("list_dir")) ? (
           <Field path="tools.files.readOnly" label="Workspace is read-only" type="toggle" help="Applies to file tools. Only matters once write_file is enabled." />
         ) : null}
@@ -158,7 +159,9 @@ export function ToolsStep() {
                     placeholder={'{\n  "GITHUB_TOKEN": "${GITHUB_TOKEN}"\n}'}
                     help="Extra env vars for the process; the binary's own environment is inherited. Reference secrets as ${NAME}."
                   />
-                  <p className="help field wide">The command must exist on the machine where the binary runs.</p>
+                  <Wide>
+                    <Help>The command must exist on the machine where the binary runs.</Help>
+                  </Wide>
                 </>
               ) : (
                 <>

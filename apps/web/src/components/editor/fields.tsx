@@ -5,17 +5,25 @@
 // and revalidates.
 import { createContext, useContext, useEffect, useId, useState, type ReactNode } from "react";
 import {
+  ActionableNotification,
   Button,
   Checkbox,
+  CheckboxGroup,
   CodeSnippet,
+  Column,
+  Grid,
   InlineNotification,
+  Layer,
   NumberInput,
   RadioTile,
   Select,
   SelectItem,
   Slider,
+  Stack,
+  Tag,
   TextArea,
   TextInput,
+  Tile,
   TileGroup,
   Toggle,
 } from "@carbon/react";
@@ -105,6 +113,33 @@ type FieldProps = {
   dimNote?: string;
 };
 
+/** A full-width cell of a section's Carbon grid. */
+export function Wide({ children }: { children: ReactNode }) {
+  return (
+    <Column sm={4} md={8} lg={16}>
+      {children}
+    </Column>
+  );
+}
+
+/** A half-width cell of a section's Carbon grid (full width on phones). */
+export function Half({ children }: { children: ReactNode }) {
+  return (
+    <Column sm={4} md={4} lg={8}>
+      {children}
+    </Column>
+  );
+}
+
+/** Carbon helper text, for controls that have no helperText prop. */
+export function Help({ id, children }: { id?: string; children: ReactNode }) {
+  return (
+    <p className="cds--form__helper-text" id={id}>
+      {children}
+    </p>
+  );
+}
+
 export function Field(p: FieldProps) {
   const id = useId();
   const { readOnly } = useEditor();
@@ -114,14 +149,10 @@ export function Field(p: FieldProps) {
   const commit = (v: unknown) => set(v, p.after as never);
   const check = (v: unknown) => setErr(p.validate ? p.validate(v as never) : "");
   const wide = p.wide ?? (type === "textarea" || type === "json" || type === "lines");
-  const cls = ["field", wide && "wide", p.dim && "dim"].filter(Boolean).join(" ");
-  const dimNote = p.dim && p.dimNote ? <p className="dim-note">{p.dimNote}</p> : null;
-  const labelText = (
-    <>
-      {p.label}
-      {p.optionalTag ? <span className="optional-tag">optional</span> : null}
-    </>
-  );
+  const Cell = wide ? Wide : Half;
+  const dimNote = p.dim && p.dimNote ? <Help>{p.dimNote}</Help> : null;
+  // Units go in the label ("Request timeout (sec)"), Carbon's convention.
+  const labelText = `${p.label}${p.suffix ? ` (${p.suffix})` : ""}${p.optionalTag ? " (optional)" : ""}`;
   // What every Carbon control here shares: the label, the help (Carbon's
   // helper text), the error (invalid/invalidText) and read-only mode.
   const shared: Shared = {
@@ -136,25 +167,24 @@ export function Field(p: FieldProps) {
   };
 
   if (type === "toggle") {
+    // hideLabel puts the label beside the switch instead of On/Off.
     return (
-      <div className={`${cls} toggle-field`}>
-        <Toggle
-          id={id}
-          data-path={p.path}
-          labelText={p.label}
-          hideLabel
-          disabled={readOnly}
-          toggled={Boolean(value)}
-          onToggle={(on) => commit(on)}
-          aria-describedby={p.help ? `${id}-help` : undefined}
-        />
-        {p.help ? (
-          <p className="help" id={`${id}-help`}>
-            {p.help}
-          </p>
-        ) : null}
-        {dimNote}
-      </div>
+      <Cell>
+        <Stack gap={3}>
+          <Toggle
+            id={id}
+            data-path={p.path}
+            labelText={p.label}
+            hideLabel
+            disabled={readOnly}
+            toggled={Boolean(value)}
+            onToggle={(on) => commit(on)}
+            aria-describedby={p.help ? `${id}-help` : undefined}
+          />
+          {p.help ? <Help id={`${id}-help`}>{p.help}</Help> : null}
+          {dimNote}
+        </Stack>
+      </Cell>
     );
   }
 
@@ -166,7 +196,6 @@ export function Field(p: FieldProps) {
         <TextInput
           {...shared}
           type={type}
-          className={p.mono ? "mono" : undefined}
           autoComplete="off"
           spellCheck={false}
           value={(value as string) ?? ""}
@@ -182,7 +211,6 @@ export function Field(p: FieldProps) {
       control = (
         <TextArea
           {...shared}
-          className={p.mono ? "mono" : undefined}
           rows={p.rows ?? 4}
           spellCheck={!p.mono}
           value={(value as string) ?? ""}
@@ -229,21 +257,23 @@ export function Field(p: FieldProps) {
             onChange={({ value: v }) => commit(v)}
             aria-describedby={p.help ? `${id}-help` : undefined}
           />
-          {p.help ? (
-            <p className="help" id={`${id}-help`}>
-              {p.help}
-            </p>
-          ) : null}
+          {p.help ? <Help id={`${id}-help`}>{p.help}</Help> : null}
         </>
       );
       break;
   }
 
   return (
-    <div className={cls}>
-      {control}
-      {dimNote}
-    </div>
+    <Cell>
+      {dimNote || type === "slider" ? (
+        <Stack gap={3}>
+          {control}
+          {dimNote}
+        </Stack>
+      ) : (
+        control
+      )}
+    </Cell>
   );
 }
 
@@ -251,7 +281,7 @@ type Shared = {
   id: string;
   "data-path": string;
   disabled: boolean;
-  labelText: ReactNode;
+  labelText: string;
   helperText?: ReactNode;
   invalid: boolean;
   invalidText: string;
@@ -303,13 +333,11 @@ function NumberField({
       label={labelText}
       type="number"
       allowEmpty
-      className={p.mono ? "mono" : undefined}
       inputMode={p.float ? "decimal" : "numeric"}
       min={p.min}
       max={p.max}
       step={p.step ?? 1}
       value={text}
-      decorator={p.suffix ? <span className="field-suffix">{p.suffix}</span> : undefined}
       onChange={(e, state) => {
         // Typing gives the input's own text; the steppers give a number.
         const target = e.target;
@@ -382,7 +410,6 @@ function TextShape({
       <TextInput
         {...shared}
         type="text"
-        className={p.mono ? "mono" : undefined}
         autoComplete="off"
         spellCheck={false}
         value={text}
@@ -393,7 +420,6 @@ function TextShape({
   return (
     <TextArea
       {...shared}
-      className="mono"
       rows={p.rows ?? (type === "args" ? 2 : type === "lines" ? 3 : 4)}
       spellCheck={false}
       value={text}
@@ -423,27 +449,29 @@ export function RadioTiles({
   options: TileOption[];
 }) {
   return (
-    <TileGroup
-      className="cds--tile-group field wide radio-cards"
-      legend={label}
-      name={name}
-      valueSelected={value}
-      disabled={disabled}
-      onChange={(v) => onChange(String(v))}
-    >
-      {help ? <p className="help">{help}</p> : null}
-      <div className={`rcards${options.length > 3 ? " rcards-4" : ""}`}>
-        {options.map((o) => (
-          <RadioTile key={o.value} id={`${name}-${o.value}`} value={o.value} disabled={disabled} className="rcard">
-            <span className="rcard-head">
-              <span className="rcard-title">{o.title}</span>
-              {o.tag ? <code className="rcard-tag">{o.value}</code> : null}
-            </span>
-            <span className="rcard-desc">{o.desc}</span>
-          </RadioTile>
-        ))}
-      </div>
-    </TileGroup>
+    <Wide>
+      <TileGroup legend={label} name={name} valueSelected={value} disabled={disabled} onChange={(v) => onChange(String(v))}>
+        <Stack gap={3}>
+          {help ? <Help>{help}</Help> : null}
+          {options.map((o) => (
+            <RadioTile key={o.value} id={`${name}-${o.value}`} value={o.value} disabled={disabled}>
+              <Stack as="span" gap={2}>
+                <span className="cds--type-heading-compact-01">
+                  {o.title}
+                  {o.tag ? (
+                    <>
+                      {" "}
+                      <code>{o.value}</code>
+                    </>
+                  ) : null}
+                </span>
+                <span className="cds--type-body-compact-01">{o.desc}</span>
+              </Stack>
+            </RadioTile>
+          ))}
+        </Stack>
+      </TileGroup>
+    </Wide>
   );
 }
 
@@ -473,19 +501,16 @@ export function CheckGroup({
   const cur = new Set(value ?? []);
   const list = opts(options);
   return (
-    <fieldset className="field wide check-group">
-      <legend className="label">{label}</legend>
-      {help ? <p className="help">{help}</p> : null}
-      {list.length === 0 ? (
-        <p className="muted small">{emptyText ?? "Nothing to choose from yet."}</p>
-      ) : (
-        <div className="checks">
-          {list.map((o) => (
+    <Wide>
+      <CheckboxGroup legendText={label} helperText={help}>
+        {list.length === 0 ? (
+          <p className="cds--type-body-compact-01">{emptyText ?? "Nothing to choose from yet."}</p>
+        ) : (
+          list.map((o) => (
             <Checkbox
               key={o.value}
               id={`${gid}-${o.value}`}
-              className="check"
-              labelText={<span className="mono">{o.label}</span>}
+              labelText={<code>{o.label}</code>}
               disabled={readOnly}
               checked={cur.has(o.value)}
               onChange={(_, { checked }) => {
@@ -494,35 +519,44 @@ export function CheckGroup({
                 set(next);
               }}
             />
-          ))}
-        </div>
-      )}
-    </fieldset>
+          ))
+        )}
+      </CheckboxGroup>
+    </Wide>
   );
 }
 
+/** A section of a step: a Carbon tile with a heading, then its fields on
+ *  Carbon's grid (Half and Wide cells). Layer gives the fields the next
+ *  field colour so they stand out on the tile. */
 export function Section({ title, desc, right, children }: { title?: string; desc?: ReactNode; right?: ReactNode; children: ReactNode }) {
   return (
-    <section className="ed-card">
-      {title || right ? (
-        <div className="ed-card-title-row">
-          {title ? <h2 className="ed-card-title">{title}</h2> : null}
-          {right}
-        </div>
-      ) : null}
-      {desc ? <p className="ed-card-desc">{desc}</p> : null}
-      <div className="grid">{children}</div>
-    </section>
+    <Tile>
+      <Layer>
+        <Grid narrow withRowGap>
+          {title || desc || right ? (
+            <Wide>
+              <Stack gap={3}>
+                {title ? <h2 className="cds--type-productive-heading-03">{title}</h2> : null}
+                {right}
+                {desc ? <p className="cds--type-body-long-01">{desc}</p> : null}
+              </Stack>
+            </Wide>
+          ) : null}
+          {children}
+        </Grid>
+      </Layer>
+    </Tile>
   );
 }
 
-/** A link-styled button that jumps to another step. */
+/** A ghost button that jumps to another step. */
 export function StepLink({ step, children }: { step: string; children: ReactNode }) {
   const { goTo } = useEditor();
   return (
-    <button type="button" className="linklike" onClick={() => goTo(step)}>
+    <Button kind="ghost" size="sm" onClick={() => goTo(step)}>
       {children}
-    </button>
+    </Button>
   );
 }
 
@@ -533,26 +567,27 @@ const CALLOUT_KIND = { info: "info", warn: "warning", danger: "error" } as const
 
 export function Callout({ kind, children }: { kind: "info" | "warn" | "danger"; children: ReactNode }) {
   return (
-    <InlineNotification
-      kind={CALLOUT_KIND[kind]}
-      lowContrast
-      hideCloseButton
-      role={kind === "danger" ? "alert" : "status"}
-      className={`oh-notification callout callout-${kind}`}
-    >
-      <div className="callout-body">{children}</div>
+    <InlineNotification kind={CALLOUT_KIND[kind]} lowContrast hideCloseButton role={kind === "danger" ? "alert" : "status"}>
+      <div>{children}</div>
     </InlineNotification>
   );
 }
 
-export function CodeBlock({ text, lang }: { text: string; lang?: string }) {
+export function CodeBlock({ text, lang, wrap, label }: { text: string; lang?: string; wrap?: boolean; label?: string }) {
   return (
-    <div className="code-wrap">
-      {lang ? <span className="code-lang">{lang}</span> : null}
-      <CodeSnippet type="multi" feedback="Copied" copyButtonDescription="Copy" maxCollapsedNumberOfRows={60} aria-label={lang ? `${lang} code` : "Code"}>
+    <Stack gap={3}>
+      {lang ? <span className="cds--label">{lang}</span> : null}
+      <CodeSnippet
+        type="multi"
+        wrapText={wrap}
+        feedback="Copied"
+        copyButtonDescription="Copy"
+        maxCollapsedNumberOfRows={60}
+        aria-label={label ?? (lang ? `${lang} code` : "Code")}
+      >
         {text}
       </CodeSnippet>
-    </div>
+    </Stack>
   );
 }
 
@@ -641,67 +676,83 @@ export function ListEditor<T>({
     setRemoved(null);
   };
   return (
-    <div className="field wide list-editor">
-      {title ? (
-        <div className="list-editor-head">
-          <h3 className="subhead">{title}</h3>
-          <span className="count-badge">{list.length}</span>
-        </div>
-      ) : null}
-      {help ? <p className="help">{help}</p> : null}
-      <div className="list">
-        {list.length === 0 ? <p className="list-empty">{empty}</p> : null}
+    <Wide>
+      <Stack gap={5}>
+        {title || help ? (
+          <Stack gap={3}>
+            {title ? (
+              <Stack orientation="horizontal" gap={3}>
+                <h3 className="cds--type-productive-heading-02">{title}</h3>
+                <Tag size="sm" type="gray">
+                  {list.length}
+                </Tag>
+              </Stack>
+            ) : null}
+            {help ? <Help>{help}</Help> : null}
+          </Stack>
+        ) : null}
+        {list.length === 0 ? <p className="cds--type-body-compact-01">{empty}</p> : null}
         {list.map((item, i) => (
-          <div className="list-item" key={keys[i]}>
-            <div className="list-item-head">
-              <span className="list-item-index mono">{String(i + 1).padStart(2, "0")}</span>
-              <span className="list-item-title">{itemLabel(item, i)}</span>
-              {readOnly ? null : (
-                <div className="list-item-actions">
-                  {reorder ? (
-                    <>
-                      <Button kind="tertiary" size="sm" aria-label={`Move ${noun} ${i + 1} up`} disabled={i === 0} onClick={() => move(i, i - 1)}>
-                        ↑
+          <Tile key={keys[i]}>
+            <Layer>
+              <Stack gap={5}>
+                <Stack gap={3}>
+                  <p className="cds--type-heading-compact-01">
+                    <span className="cds--type-label-01">{String(i + 1).padStart(2, "0")}</span> {itemLabel(item, i)}
+                  </p>
+                  {readOnly ? null : (
+                    <Stack orientation="horizontal" gap={3}>
+                      {reorder ? (
+                        <>
+                          <Button kind="tertiary" size="sm" aria-label={`Move ${noun} ${i + 1} up`} disabled={i === 0} onClick={() => move(i, i - 1)}>
+                            ↑
+                          </Button>
+                          <Button
+                            kind="tertiary"
+                            size="sm"
+                            aria-label={`Move ${noun} ${i + 1} down`}
+                            disabled={i === list.length - 1}
+                            onClick={() => move(i, i + 1)}
+                          >
+                            ↓
+                          </Button>
+                        </>
+                      ) : null}
+                      <Button kind="danger--tertiary" size="sm" aria-label={`Remove ${noun} ${i + 1}`} onClick={() => remove(i)}>
+                        Remove
                       </Button>
-                      <Button
-                        kind="tertiary"
-                        size="sm"
-                        aria-label={`Move ${noun} ${i + 1} down`}
-                        disabled={i === list.length - 1}
-                        onClick={() => move(i, i + 1)}
-                      >
-                        ↓
-                      </Button>
-                    </>
-                  ) : null}
-                  <Button kind="danger--tertiary" size="sm" aria-label={`Remove ${noun} ${i + 1}`} onClick={() => remove(i)}>
-                    Remove
-                  </Button>
-                </div>
-              )}
-            </div>
-            <div className="grid list-item-body">{renderItem(item, i, `${path}.${i}`)}</div>
-          </div>
+                    </Stack>
+                  )}
+                </Stack>
+                <Grid narrow withRowGap>
+                  {renderItem(item, i, `${path}.${i}`)}
+                </Grid>
+              </Stack>
+            </Layer>
+          </Tile>
         ))}
-      </div>
-      {removed ? (
-        <div className="list-undo" role="status">
-          <span>
-            Removed {removed.label || noun}.
-          </span>
-          <Button kind="tertiary" size="sm" onClick={undo}>
-            Undo
-          </Button>
-        </div>
-      ) : null}
-      {readOnly ? null : (
-        <div className="list-add">
-          <Button kind="tertiary" size="sm" onClick={() => mutate((a) => void a.push(newItem()))}>
-            + {addLabel}
-          </Button>
-          {extraActions}
-        </div>
-      )}
-    </div>
+        {removed ? (
+          <ActionableNotification
+            inline
+            kind="info"
+            lowContrast
+            hideCloseButton
+            hasFocus={false}
+            role="status"
+            subtitle={`Removed ${removed.label || noun}.`}
+            actionButtonLabel="Undo"
+            onActionButtonClick={undo}
+          />
+        ) : null}
+        {readOnly ? null : (
+          <Stack orientation="horizontal" gap={3}>
+            <Button kind="tertiary" size="sm" onClick={() => mutate((a) => void a.push(newItem()))}>
+              + {addLabel}
+            </Button>
+            {extraActions}
+          </Stack>
+        )}
+      </Stack>
+    </Wide>
   );
 }

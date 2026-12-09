@@ -11,7 +11,6 @@ export function Alert({ kind = "error", children }: { kind?: "error" | "ok" | "i
       lowContrast
       hideCloseButton
       role={kind === "error" ? "alert" : "status"}
-      className="oh-notification"
     >
       {children}
     </InlineNotification>
@@ -158,9 +157,8 @@ export function useConfirm() {
       }}
       onRequestClose={() => close(false)}
       onSecondarySubmit={() => close(false)}
-      className="oh-modal"
     >
-      {opts.body ? <div className="confirm-body">{opts.body}</div> : null}
+      {opts.body ? <div className="cds--type-body-long-01">{opts.body}</div> : null}
       {opts.typeToConfirm ? (
         <TextInput
           id={typeId}
@@ -169,7 +167,7 @@ export function useConfirm() {
           spellCheck={false}
           labelText={
             <>
-              Type <strong className="mono">{opts.typeToConfirm}</strong> to confirm
+              Type <strong className="cds--type-code-02">{opts.typeToConfirm}</strong> to confirm
             </>
           }
           value={typed}

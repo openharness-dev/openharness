@@ -6,7 +6,20 @@ import { api } from "@/lib/api";
 import { diffLines, stableJson } from "@/lib/diff";
 import { SECTIONS, type HarnessDetail, type Version } from "@/lib/harness-types";
 import { requireOrg } from "@/lib/session";
-import { Breadcrumb, BreadcrumbItem, Button, Select, SelectItem } from "@/components/carbon";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  Button,
+  CodeSnippet,
+  Column,
+  Grid,
+  Page,
+  PageHeader,
+  Panel,
+  Select,
+  SelectItem,
+  Stack,
+} from "@/components/carbon";
 
 export const metadata: Metadata = { title: "Compare versions" };
 
@@ -61,54 +74,59 @@ export default async function ComparePage({
   const options: Side[] = ["draft", ...h.versions.map((v) => v.number)];
 
   return (
-    <main className="page wide">
-      <Breadcrumb className="crumbs">
-        <BreadcrumbItem>
-          <Link href="/harnesses">Harnesses</Link>
-        </BreadcrumbItem>
-        <BreadcrumbItem>
-          <Link href={`/harnesses/${id}`}>{h.name}</Link>
-        </BreadcrumbItem>
-      </Breadcrumb>
-      <h1 className="page-title">
-        {label(from)} → {label(to)}
-      </h1>
-      <Form className="form-row compare-pick" action={`/harnesses/${id}/compare`}>
-        <Select id="compare-from" labelText="From" name="from" defaultValue={String(from)}>
-          {options.map((o) => (
-            <SelectItem key={String(o)} value={String(o)} text={label(o)} />
-          ))}
-        </Select>
-        <Select id="compare-to" labelText="To" name="to" defaultValue={String(to)}>
-          {options.map((o) => (
-            <SelectItem key={String(o)} value={String(o)} text={label(o)} />
-          ))}
-        </Select>
-        <Button type="submit" kind="tertiary">
-          Compare
-        </Button>
+    <Page>
+      <PageHeader
+        breadcrumb={
+          <Breadcrumb>
+            <BreadcrumbItem>
+              <Link href="/harnesses">Harnesses</Link>
+            </BreadcrumbItem>
+            <BreadcrumbItem>
+              <Link href={`/harnesses/${id}`}>{h.name}</Link>
+            </BreadcrumbItem>
+          </Breadcrumb>
+        }
+        title={`${label(from)} → ${label(to)}`}
+      />
+      <Form action={`/harnesses/${id}/compare`}>
+        <Stack gap={5}>
+          <Grid narrow>
+            <Column lg={4} md={4} sm={4}>
+              <Select id="compare-from" labelText="From" name="from" defaultValue={String(from)}>
+                {options.map((o) => (
+                  <SelectItem key={String(o)} value={String(o)} text={label(o)} />
+                ))}
+              </Select>
+            </Column>
+            <Column lg={4} md={4} sm={4}>
+              <Select id="compare-to" labelText="To" name="to" defaultValue={String(to)}>
+                {options.map((o) => (
+                  <SelectItem key={String(o)} value={String(o)} text={label(o)} />
+                ))}
+              </Select>
+            </Column>
+          </Grid>
+          <div>
+            <Button type="submit" kind="tertiary">
+              Compare
+            </Button>
+          </div>
+        </Stack>
       </Form>
 
-      <p className="page-sub">
+      <p className="cds--type-body-long-02">
         {changed.length === 0
           ? "No differences."
           : `${changed.length} of ${sections.length} sections changed: ${changed.map((s) => s.label).join(", ")}.`}
       </p>
 
       {changed.map((s) => (
-        <section key={s.key} className="card section diff">
-          <h2>{s.label}</h2>
-          <pre>
-            {s.lines.map((l, i) => (
-              <span key={i} className={`diff-${l.kind}`}>
-                {l.kind === "add" ? "+ " : l.kind === "del" ? "- " : "  "}
-                {l.text}
-                {"\n"}
-              </span>
-            ))}
-          </pre>
-        </section>
+        <Panel key={s.key} title={s.label}>
+          <CodeSnippet type="multi" feedback="Copied" maxCollapsedNumberOfRows={40}>
+            {s.lines.map((l) => `${l.kind === "add" ? "+ " : l.kind === "del" ? "- " : "  "}${l.text}`).join("\n")}
+          </CodeSnippet>
+        </Panel>
       ))}
-    </main>
+    </Page>
   );
 }

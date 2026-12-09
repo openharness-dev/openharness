@@ -1,214 +1,88 @@
-// Carbon (IBM's design system) themed to OpenHarness's own look: the grey
-// panel palette, black ink, red only for errors, Inter instead of IBM Plex.
-// Components come from @carbon/react; this file sets Carbon's tokens to our
-// colours, keeps Carbon's reset (Tailwind is gone) and loads only the
-// component styles the app uses. globals.css then reshapes a few components
-// to the app's existing look (square, outlined fields, centred buttons).
+// Carbon (IBM's design system), stock, in black and white. Carbon's White
+// theme (light) and Gray 100 (dark), changed in one way only: every colour
+// that isn't black, white or grey (Carbon's blue for interactive elements,
+// links, focus and primary buttons; the red, green and yellow status
+// colours) is replaced by the theme's ink. Everything else (type, spacing,
+// sizes, components, the UI shell, the grid) is Carbon's own.
 
 @use 'sass:map';
 @use '@carbon/react/scss/config' with (
   $prefix: 'cds',
+  // IBM Plex is loaded by next/font in layout.tsx under its real name.
   $css--font-face: false,
-  $css--reset: true,
 );
 @use '@carbon/react/scss/themes';
 
-// Our palette as Carbon tokens. Light = the grey industrial theme.
-$oh-light: map.merge(
+$ink-light: #161616;
+$ink-dark: #f4f4f4;
+
+$oh-white: map.merge(
   themes.$white,
   (
-    background: #d5d8db,
-    background-hover: #dadde0,
-    background-active: #cfd2d5,
-    background-selected: #cfd2d5,
-    background-inverse: #0b0b0b,
-    background-brand: #0b0b0b,
-    layer-01: #e2e4e6,
-    layer-02: #dadde0,
-    layer-03: #e2e4e6,
-    layer-hover-01: #dadde0,
-    layer-hover-02: #d5d8db,
-    layer-hover-03: #dadde0,
-    layer-active-01: #cfd2d5,
-    layer-active-02: #cfd2d5,
-    layer-selected-01: #cfd2d5,
-    layer-selected-02: #cfd2d5,
-    layer-selected-hover-01: #c7cacd,
-    layer-accent-01: #cfd2d5,
-    layer-accent-02: #cfd2d5,
-    layer-accent-hover-01: #c7cacd,
-    field-01: #d5d8db,
-    field-02: #d5d8db,
-    field-03: #d5d8db,
-    field-hover-01: #dadde0,
-    field-hover-02: #dadde0,
-    border-subtle-00: #b4b8bc,
-    border-subtle-01: #b4b8bc,
-    border-subtle-02: #b4b8bc,
-    border-subtle-03: #b4b8bc,
-    border-subtle-selected-01: #85898e,
-    border-strong-01: #85898e,
-    border-strong-02: #85898e,
-    border-strong-03: #85898e,
-    border-interactive: #0b0b0b,
-    border-inverse: #0b0b0b,
-    border-disabled: #b4b8bc,
-    text-primary: #0b0b0b,
-    text-secondary: #26282b,
-    text-helper: #5b5f64,
-    text-placeholder: #85898e,
-    text-on-color: #f4f4f4,
-    text-inverse: #f4f4f4,
-    text-error: #b42318,
-    text-disabled: rgba(11, 11, 11, 0.35),
-    link-primary: #0b0b0b,
-    link-primary-hover: #26282b,
-    link-secondary: #26282b,
-    link-visited: #0b0b0b,
-    link-inverse: #f4f4f4,
-    icon-primary: #0b0b0b,
-    icon-secondary: #26282b,
-    icon-on-color: #f4f4f4,
-    icon-inverse: #f4f4f4,
-    interactive: #0b0b0b,
-    focus: #0b0b0b,
-    focus-inset: #f4f4f4,
-    focus-inverse: #f4f4f4,
-    highlight: #cfd2d5,
-    overlay: rgba(11, 11, 11, 0.45),
-    toggle-off: #85898e,
-    skeleton-background: #dadde0,
-    skeleton-element: #b4b8bc,
-    support-error: #b42318,
-    support-success: #0b0b0b,
-    support-warning: #5b5f64,
-    support-info: #0b0b0b,
-    support-error-inverse: #ff6b5b,
-    support-success-inverse: #f2f2f2,
-    support-info-inverse: #f2f2f2,
-    notification-background-error: #e2e4e6,
-    notification-background-success: #e2e4e6,
-    notification-background-info: #e2e4e6,
-    notification-background-warning: #e2e4e6,
-    notification-action-hover: #dadde0,
-    button-primary: #0b0b0b,
-    button-primary-hover: #2a2b2d,
-    button-primary-active: #3a3c3f,
-    button-secondary: #26282b,
-    button-secondary-hover: #3a3c3f,
-    button-secondary-active: #4a4d51,
-    button-tertiary: #0b0b0b,
-    button-tertiary-hover: #0b0b0b,
-    button-tertiary-active: #26282b,
-    button-danger-primary: #b42318,
-    button-danger-secondary: #b42318,
-    button-danger-hover: #8f1c13,
-    button-danger-active: #6d150e,
-    button-separator: #b4b8bc,
-    button-disabled: #b4b8bc,
+    interactive: $ink-light,
+    focus: $ink-light,
+    border-interactive: $ink-light,
+    link-primary: $ink-light,
+    link-primary-hover: #393939,
+    link-secondary: #393939,
+    link-visited: $ink-light,
+    link-inverse: #ffffff,
+    icon-interactive: $ink-light,
+    background-brand: $ink-light,
+    highlight: #e0e0e0,
+    support-error: $ink-light,
+    support-success: $ink-light,
+    support-warning: $ink-light,
+    support-info: $ink-light,
+    support-caution-major: $ink-light,
+    support-caution-minor: $ink-light,
+    support-caution-undefined: $ink-light,
+    support-error-inverse: #ffffff,
+    support-success-inverse: #ffffff,
+    support-warning-inverse: #ffffff,
+    support-info-inverse: #ffffff,
+    text-error: $ink-light,
   )
 );
 
-// Dark = the same theme inverted.
-$oh-dark: map.merge(
+$oh-g100: map.merge(
   themes.$g100,
   (
-    background: #0e0e0e,
-    background-hover: #1b1b1b,
-    background-active: #222222,
-    background-selected: #222222,
-    background-inverse: #f2f2f2,
-    background-brand: #f2f2f2,
-    layer-01: #161616,
-    layer-02: #1b1b1b,
-    layer-03: #222222,
-    layer-hover-01: #1b1b1b,
-    layer-hover-02: #222222,
-    layer-hover-03: #2a2a2a,
-    layer-active-01: #2a2a2a,
-    layer-active-02: #2a2a2a,
-    layer-selected-01: #222222,
-    layer-selected-02: #2a2a2a,
-    layer-selected-hover-01: #2a2a2a,
-    layer-accent-01: #222222,
-    layer-accent-02: #2a2a2a,
-    layer-accent-hover-01: #2a2a2a,
-    field-01: #0e0e0e,
-    field-02: #0e0e0e,
-    field-03: #0e0e0e,
-    field-hover-01: #1b1b1b,
-    field-hover-02: #1b1b1b,
-    border-subtle-00: #2c2c2c,
-    border-subtle-01: #2c2c2c,
-    border-subtle-02: #2c2c2c,
-    border-subtle-03: #2c2c2c,
-    border-subtle-selected-01: #565656,
-    border-strong-01: #565656,
-    border-strong-02: #565656,
-    border-strong-03: #565656,
-    border-interactive: #f2f2f2,
-    border-inverse: #f2f2f2,
-    border-disabled: #2c2c2c,
-    text-primary: #f2f2f2,
-    text-secondary: #c8c8c8,
-    text-helper: #8b8b8b,
-    text-placeholder: #565656,
-    text-on-color: #0b0b0b,
-    text-inverse: #0b0b0b,
-    text-error: #ff6b5b,
-    text-disabled: rgba(242, 242, 242, 0.35),
-    link-primary: #f2f2f2,
-    link-primary-hover: #c8c8c8,
-    link-secondary: #c8c8c8,
-    link-visited: #f2f2f2,
-    link-inverse: #0b0b0b,
-    icon-primary: #f2f2f2,
-    icon-secondary: #c8c8c8,
-    icon-on-color: #0b0b0b,
-    icon-inverse: #0b0b0b,
-    interactive: #f2f2f2,
-    focus: #f2f2f2,
-    focus-inset: #0b0b0b,
-    focus-inverse: #0b0b0b,
-    highlight: #222222,
-    overlay: rgba(0, 0, 0, 0.6),
-    toggle-off: #565656,
-    skeleton-background: #1b1b1b,
-    skeleton-element: #2c2c2c,
-    support-error: #ff6b5b,
-    support-success: #f2f2f2,
-    support-warning: #8b8b8b,
-    support-info: #f2f2f2,
-    support-error-inverse: #b42318,
-    support-success-inverse: #0b0b0b,
-    support-info-inverse: #0b0b0b,
-    notification-background-error: #161616,
-    notification-background-success: #161616,
-    notification-background-info: #161616,
-    notification-background-warning: #161616,
-    notification-action-hover: #1b1b1b,
-    button-primary: #f2f2f2,
-    button-primary-hover: #d0d0d0,
-    button-primary-active: #b8b8b8,
-    button-secondary: #c8c8c8,
-    button-secondary-hover: #b8b8b8,
-    button-secondary-active: #a0a0a0,
-    button-tertiary: #f2f2f2,
-    button-tertiary-hover: #f2f2f2,
-    button-tertiary-active: #c8c8c8,
-    button-danger-primary: #ff6b5b,
-    button-danger-secondary: #ff6b5b,
-    button-danger-hover: #ff8a7d,
-    button-danger-active: #ff9f94,
-    button-separator: #2c2c2c,
-    button-disabled: #2c2c2c,
+    interactive: $ink-dark,
+    focus: #ffffff,
+    border-interactive: $ink-dark,
+    link-primary: $ink-dark,
+    link-primary-hover: #c6c6c6,
+    link-secondary: #c6c6c6,
+    link-visited: $ink-dark,
+    link-inverse: #161616,
+    icon-interactive: $ink-dark,
+    background-brand: $ink-dark,
+    highlight: #393939,
+    support-error: $ink-dark,
+    support-success: $ink-dark,
+    support-warning: $ink-dark,
+    support-info: $ink-dark,
+    support-caution-major: $ink-dark,
+    support-caution-minor: $ink-dark,
+    support-caution-undefined: $ink-dark,
+    support-error-inverse: #161616,
+    support-success-inverse: #161616,
+    support-warning-inverse: #161616,
+    support-info-inverse: #161616,
+    text-error: $ink-dark,
+    text-on-color: #161616,
+    icon-on-color: #161616,
   )
 );
 
-@use '@carbon/react/scss/theme' as theme with ($theme: $oh-light);
+@use '@carbon/react/scss/theme' as theme with ($theme: $oh-white);
 @use '@carbon/react/scss/reset';
+@use '@carbon/react/scss/type';
+@use '@carbon/react/scss/grid';
+@use '@carbon/react/scss/layer';
+@use '@carbon/react/scss/layout';
 
-// Only the components the app renders.
 @use '@carbon/react/scss/components/accordion';
 @use '@carbon/react/scss/components/breadcrumb';
 @use '@carbon/react/scss/components/button';
@@ -226,11 +100,13 @@ $oh-dark: map.merge(
 @use '@carbon/react/scss/components/number-input';
 @use '@carbon/react/scss/components/popover';
 @use '@carbon/react/scss/components/progress-bar';
+@use '@carbon/react/scss/components/progress-indicator';
 @use '@carbon/react/scss/components/radio-button';
 @use '@carbon/react/scss/components/select';
 @use '@carbon/react/scss/components/skeleton-styles';
 @use '@carbon/react/scss/components/slider';
 @use '@carbon/react/scss/components/stack';
+@use '@carbon/react/scss/components/structured-list';
 @use '@carbon/react/scss/components/tabs';
 @use '@carbon/react/scss/components/tag';
 @use '@carbon/react/scss/components/text-area';
@@ -240,62 +116,55 @@ $oh-dark: map.merge(
 @use '@carbon/react/scss/components/tooltip';
 @use '@carbon/react/scss/components/ui-shell';
 
+// Carbon's type classes (.cds--type-heading-05 etc.).
+@include type.type-classes();
 
-// Light tokens on :root (from the configured theme), dark on request or by
-// the system setting, mirroring globals.css.
-:root {
-  @include theme.theme($oh-light);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    @include theme.theme($oh-dark);
-  }
-}
-:root[data-theme='dark'] {
-  @include theme.theme($oh-dark);
-}
-
-// Component tokens (buttons, notifications, tags) live outside the theme map,
-// so set them to our palette directly, per theme.
-@mixin oh-component-tokens($ink, $ink-hover, $ink-active, $on-ink, $bad, $bad-hover, $bad-active, $surface, $surface-2, $border) {
+// Component tokens (buttons, notifications, tags) sit outside the theme
+// map; give them the same black-and-white treatment.
+@mixin oh-components($ink, $hover, $active, $layer, $layer-hover, $tag-bg, $tag-fg) {
   --cds-button-primary: #{$ink};
-  --cds-button-primary-hover: #{$ink-hover};
-  --cds-button-primary-active: #{$ink-active};
-  --cds-button-secondary: #{$ink-hover};
-  --cds-button-secondary-hover: #{$ink-active};
-  --cds-button-secondary-active: #{$ink-active};
+  --cds-button-primary-hover: #{$hover};
+  --cds-button-primary-active: #{$active};
   --cds-button-tertiary: #{$ink};
   --cds-button-tertiary-hover: #{$ink};
-  --cds-button-tertiary-active: #{$ink-hover};
-  --cds-button-danger-primary: #{$bad};
-  --cds-button-danger-secondary: #{$bad};
-  --cds-button-danger-hover: #{$bad-hover};
-  --cds-button-danger-active: #{$bad-active};
-  --cds-button-separator: #{$border};
-  --cds-button-disabled: #{$border};
-  --cds-notification-background-error: #{$surface};
-  --cds-notification-background-success: #{$surface};
-  --cds-notification-background-info: #{$surface};
-  --cds-notification-background-warning: #{$surface};
-  --cds-notification-action-hover: #{$surface-2};
-  --cds-tag-background-gray: transparent;
-  --cds-tag-color-gray: inherit;
-  --cds-tag-hover-gray: #{$surface-2};
-  --cds-tag-background-red: transparent;
-  --cds-tag-color-red: #{$bad};
-  --cds-tag-hover-red: #{$surface-2};
-  --cds-tag-border-gray: currentColor;
-  --cds-tag-border-red: currentColor;
-  --cds-text-on-color: #{$on-ink};
+  --cds-button-tertiary-active: #{$active};
+  --cds-button-danger-primary: #{$ink};
+  --cds-button-danger-secondary: #{$ink};
+  --cds-button-danger-hover: #{$hover};
+  --cds-button-danger-active: #{$active};
+  --cds-notification-background-error: #{$layer};
+  --cds-notification-background-success: #{$layer};
+  --cds-notification-background-info: #{$layer};
+  --cds-notification-background-warning: #{$layer};
+  --cds-notification-action-hover: #{$layer-hover};
+  @each $c in ('red', 'magenta', 'purple', 'blue', 'cyan', 'teal', 'green', 'cool-gray', 'warm-gray') {
+    --cds-tag-background-#{$c}: #{$tag-bg};
+    --cds-tag-color-#{$c}: #{$tag-fg};
+    --cds-tag-hover-#{$c}: #{$layer-hover};
+  }
 }
-:root {
-  @include oh-component-tokens(#0b0b0b, #2a2b2d, #3a3c3f, #f4f4f4, #b42318, #8f1c13, #6d150e, #e2e4e6, #dadde0, #b4b8bc);
+
+// Light on :root (and inside <Theme theme="white">); dark when chosen, by
+// the system setting, or inside <Theme theme="g100"> (the shell header).
+:root,
+.cds--white {
+  @include theme.theme($oh-white);
+  @include oh-components(#161616, #393939, #525252, #f4f4f4, #e8e8e8, #e0e0e0, #161616);
+}
+.cds--g100 {
+  @include theme.theme($oh-g100);
+  @include oh-components(#f4f4f4, #e0e0e0, #c6c6c6, #262626, #333333, #393939, #f4f4f4);
+  color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    @include oh-component-tokens(#f2f2f2, #d0d0d0, #b8b8b8, #0b0b0b, #ff6b5b, #ff8a7d, #ff9f94, #161616, #1b1b1b, #2c2c2c);
+    @include theme.theme($oh-g100);
+    @include oh-components(#f4f4f4, #e0e0e0, #c6c6c6, #262626, #333333, #393939, #f4f4f4);
+    color-scheme: dark;
   }
 }
 :root[data-theme='dark'] {
-  @include oh-component-tokens(#f2f2f2, #d0d0d0, #b8b8b8, #0b0b0b, #ff6b5b, #ff8a7d, #ff9f94, #161616, #1b1b1b, #2c2c2c);
+  @include theme.theme($oh-g100);
+  @include oh-components(#f4f4f4, #e0e0e0, #c6c6c6, #262626, #333333, #393939, #f4f4f4);
+  color-scheme: dark;
 }

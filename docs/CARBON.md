@@ -1,81 +1,99 @@
 # Carbon in the web app
 
-The web app (`apps/web`) builds its UI from IBM's Carbon design system,
-`@carbon/react`, themed to OpenHarness's own look: the grey panel palette,
-black ink, red only for errors, Inter, square shapes, and the corner-bracket
-panels. There is no Tailwind.
+The web app (`apps/web`) uses IBM's Carbon design system **as it ships**:
+Carbon's components, UI shell, grid, spacing and IBM Plex type. The only
+change is colour: Carbon's White (light) and Gray 100 (dark) themes with
+every non-grey colour (Carbon's blue, and the red/green/yellow status
+colours) replaced by black or white. There is no Tailwind and almost no
+custom CSS.
 
-- **Theme and component styles:** `src/styles/carbon.scss` sets Carbon's
-  tokens to our colours (light and dark) and loads only the component
-  styles we use. Add a component's styles there when you start using it
-  (`@use '@carbon/react/scss/components/<name>';`).
-- **Shapes:** the "Carbon" section at the end of `src/app/globals.css`
-  reshapes components to the app's look (outlined fields, compact centred
-  buttons, outlined uppercase tags, light table headers).
-- **Layout stays ours:** `.page`, `.page-title`, `.card.section`, `.form`,
-  `.form-row`, `.btn-row`, the dashboard and editor layouts are app CSS.
-  Carbon supplies the controls inside them.
+- **Theme:** `src/styles/carbon.scss` (tokens, reset, type classes, grid,
+  and the component styles we load; add `@use '@carbon/react/scss/components/<name>';`
+  when you use a new component).
+- **Shell:** `src/app/(app)/sidebar.tsx` is Carbon's UI shell (Header,
+  SideNav, Content). Public pages use `PublicHeader` (`components/topbar.tsx`).
+- **CSS:** `src/app/globals.css` is nearly empty on purpose. Don't add
+  styles for things Carbon has a component or token for. The few app-only
+  pieces (the editor's loop diagram, chat bubbles) use `var(--cds-*)`
+  tokens and Carbon spacing (`var(--cds-spacing-05)` etc.).
+
+## Page structure
+
+Use the helpers in `@/components/carbon` (they're Carbon Grid, Stack, Tile
+and type classes):
+
+```tsx
+<Page>
+  <PageHeader
+    breadcrumb={<Breadcrumb noTrailingSlash>…</Breadcrumb>}
+    title="Harnesses"
+    description="Every agent in your org…"
+    actions={<LinkButton href="/harnesses/new">New harness</LinkButton>}
+  />
+  <Panel title="Versions" description="…">
+    <TableContainer>…</TableContainer>
+  </Panel>
+</Page>
+```
+
+- `Page narrow` for forms and reading pages (10 of 16 columns).
+- Several tiles side by side: `<Grid narrow>` / `<Column lg={8} md={4} sm={4}>`.
+- Spacing between things: `<Stack gap={5}>` (Carbon's spacing scale:
+  3 = 8px, 5 = 16px, 7 = 32px); horizontal rows of buttons:
+  `<Stack orientation="horizontal" gap={3}>`.
+- Text: Carbon type classes, e.g. `className="cds--type-body-long-01"`,
+  `cds--type-label-01` (small/muted), `cds--type-productive-heading-03`,
+  `cds--type-code-02` (monospace). No custom font sizes.
+- Public pages (sign-in etc.) sit under the fixed header: wrap their
+  content in `<Content>`.
 
 ## Server and client components
 
 `@carbon/react` calls `createContext` as it loads, so **server components
-must not import it directly**: they import Carbon from `@/components/carbon`,
-a client module that re-exports the components (each becomes a client
-reference) and adds `LinkButton` and `StatusTag`. Add a component there when
-a server page needs one. Props must be serializable: strings, numbers,
-booleans and elements; no event handlers and no component props
-(`as={Link}`, `renderIcon={Icon}`).
+must not import it directly**: they import from `@/components/carbon`
+(client re-exports, plus `LinkButton`, `StatusTag`, `Page`, `PageHeader`,
+`Panel`). Add a re-export there when a server page needs another
+component. Props must be serializable: no handlers, no `as={Link}`, no
+`renderIcon={Icon}` from a server component.
 
-Client components (`"use client"`) import `@carbon/react` directly.
+Client components (`"use client"`) import `@carbon/react` and
+`@carbon/icons-react` directly.
 
-- A button that links somewhere, from a server component:
-  `<LinkButton href="/harnesses" kind="tertiary">All harnesses</LinkButton>`.
-  It navigates client-side with Next's `Link`.
-- A status tag: `<StatusTag tone="ok" | "bad" | "muted">` (a small `Tag`).
-- Carbon's `Button` defaults to `type="button"`: give submit buttons
-  `type="submit"`.
+Carbon's `Button` defaults to `type="button"`: give submit buttons
+`type="submit"`.
 
-## What to use
+## Components
 
-| Before | Carbon |
+| Need | Carbon |
 |---|---|
-| `<button className="btn">` | `<Button>` (kind `primary`) |
-| `.btn.secondary` | `<Button kind="tertiary">` |
-| `.btn.danger` | `<Button kind="danger--tertiary">` |
-| `.btn.danger-solid` | `<Button kind="danger">` |
-| `.btn.small` | `size="sm"` |
-| `.btn.block` | `className="block"` |
-| `<Link className="btn">` | `<LinkButton href>` |
-| `<Field>` (`@/components/form`) | already `TextInput` / `PasswordInput` |
-| `<label className="field"><span>X</span><select>` | `<Select id labelText="X"><SelectItem value text /></Select>` |
-| a select inside a table row | `<Select size="sm" hideLabel labelText="…">` |
-| `<textarea>` | `<TextArea id labelText>` |
-| checkbox | `<Checkbox id labelText checked onChange={(_, { checked }) => …}>` |
-| on/off switch | `<Toggle id labelText toggled onToggle>` |
-| number field | `<NumberInput id label value onChange>` |
-| range | `<Slider labelText min max step value onChange>` |
-| `<Alert>` / `.alert` | `<Alert>` (`@/components/form`, a Carbon `InlineNotification`) |
-| `table.table` | `Table`, `TableHead`, `TableRow`, `TableHeader`, `TableBody`, `TableCell` (keep the `.table-card` wrapper) |
-| `.pill.ok` / `.bad` / `.muted` | `<Tag type="high-contrast" / "red" / "gray" size="sm">` |
-| breadcrumb `.crumbs` | `<Breadcrumb noTrailingSlash><BreadcrumbItem><Link href>…</Link></BreadcrumbItem>…` |
-| copyable command or key | `<CodeSnippet type="single" / "multi" feedback="Copied">` |
-| busy text next to an action | `<InlineLoading description="Saving…" />` |
-| loading placeholders | `SkeletonText`, `SkeletonPlaceholder` |
-| progress | `<ProgressBar label value max>` |
-| `<details>` sections | `<Accordion><AccordionItem title>` |
-| confirmation | `useConfirm()` (`@/components/form`, a Carbon `Modal`) |
-
-Keep a custom element only when no Carbon component fits (the sidebar, the
-editor's step list and loop diagram, the dashboard tiles) and style it with
-the app's tokens.
+| Primary / secondary / danger action | `Button` kind `primary` / `tertiary` (outlined) or `secondary` / `danger` |
+| Link that looks like a button | `LinkButton` (server) or `Button as={Link}` (client) |
+| Inline text link | `CarbonLink` / `Link` from `@carbon/react` (`inline`) |
+| Text, password | `Field` (`@/components/form`) or `TextInput` / `PasswordInput` |
+| Select | `Select` + `SelectItem` (`size="sm" hideLabel` in table rows) |
+| Long text | `TextArea` |
+| Checkbox / switch / number / range | `Checkbox` / `Toggle` / `NumberInput` / `Slider` |
+| Choice cards | `TileGroup` + `RadioTile` |
+| Message | `Alert` (`@/components/form`) = `InlineNotification` |
+| Confirmation | `useConfirm()` (`@/components/form`) = `Modal` |
+| Table | `TableContainer` + `Table` parts (`DataTable` when sorting) |
+| List of rows with actions | `ContainedList` + `ContainedListItem`, or a table |
+| Status | `StatusTag` (`ok` / `bad` / `muted`) or `Tag` |
+| Copyable value or command | `CodeSnippet` (`single` / `multi` / `inline`) |
+| Breadcrumb | `Breadcrumb` + `BreadcrumbItem` (child: Next `Link`) |
+| Busy state | `InlineLoading`; page placeholders `SkeletonText` / `SkeletonPlaceholder` |
+| Progress | `ProgressBar` |
+| Collapsible section | `Accordion` + `AccordionItem` |
+| Steps | `ProgressIndicator` (vertical) |
+| Panel | `Panel` / `Tile` (`Layer` for a nested level) |
 
 ## Rules
 
 - Keep every user-visible string exactly as it is unless the change is the
   point; CI and QA cases look for some of them.
-- Keep behaviour: `useAction` pending/error/done states, pending labels,
-  `useConfirm` confirmations, aria attributes, focus handling.
-- Don't add Tailwind or new global CSS frameworks; component-specific tweaks
-  go in the Carbon section of `globals.css` (or `editor.css` for the
-  editor).
-- Carbon's own blue never appears: every colour comes from the theme.
+- Keep behaviour: `useAction` pending/error/done, pending labels,
+  `useConfirm`, aria attributes, focus handling, `name` attributes on form
+  fields (forms read FormData).
+- No `className` for styling except Carbon's own (`cds--type-*`) and the
+  few documented app-only pieces. No inline `style` for layout: use Grid,
+  Column and Stack.

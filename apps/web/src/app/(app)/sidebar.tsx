@@ -1,70 +1,61 @@
 "use client";
+// The app's frame: Carbon's UI shell. A Gray 100 header (menu button,
+// product name, theme switch, account, sign out) over a side nav with every
+// section and the organization switcher. On large screens the side nav is
+// always there (or a rail of icons, collapsed by the menu button and beside
+// the editor); on small ones the menu button opens it over the page.
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, useTransition, type ReactNode } from "react";
-import { Button, Select, SelectItem } from "@carbon/react";
+import { useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
+import {
+  Content,
+  Header,
+  HeaderGlobalAction,
+  HeaderGlobalBar,
+  HeaderMenuButton,
+  HeaderName,
+  InlineLoading,
+  Select,
+  SelectItem,
+  SideNav,
+  SideNavDivider,
+  SideNavItems,
+  SideNavLink,
+  SkipToContent,
+  Theme,
+} from "@carbon/react";
+import { Asleep, Catalog, Cloud, Dashboard, Deploy, Layers, Light, Logout, UserAvatar, UserMultiple } from "@carbon/icons-react";
 import { authClient } from "@/lib/auth-client";
-import { Brand } from "@/components/brand";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { switchOrg } from "./actions";
 
-type Item = { href: string; label: string; icon: ReactNode; exact?: boolean };
+type Item = { href: string; label: string; icon: typeof Dashboard; exact?: boolean };
 
-const stroke = { fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "square" as const };
-const icons = {
-  overview: (
-    <svg viewBox="0 0 16 16" {...stroke} aria-hidden="true">
-      <rect x="1.5" y="1.5" width="5.5" height="5.5" />
-      <rect x="9" y="1.5" width="5.5" height="5.5" />
-      <rect x="1.5" y="9" width="5.5" height="5.5" />
-      <rect x="9" y="9" width="5.5" height="5.5" />
-    </svg>
-  ),
-  harnesses: (
-    <svg viewBox="0 0 16 16" {...stroke} aria-hidden="true">
-      <path d="M8 1.5 14.5 5 8 8.5 1.5 5Z" />
-      <path d="M1.5 8 8 11.5 14.5 8M1.5 11 8 14.5 14.5 11" />
-    </svg>
-  ),
-  deployments: (
-    <svg viewBox="0 0 16 16" {...stroke} aria-hidden="true">
-      <rect x="1.5" y="2" width="13" height="4.5" />
-      <rect x="1.5" y="9.5" width="13" height="4.5" />
-      <path d="M4 4.25h1M4 11.75h1" />
-    </svg>
-  ),
-  cloud: (
-    <svg viewBox="0 0 16 16" {...stroke} aria-hidden="true">
-      <path d="M4.5 13h7.5a3 3 0 0 0 .4-6 4.2 4.2 0 0 0-8.1-.7A3.4 3.4 0 0 0 4.5 13Z" />
-    </svg>
-  ),
-  members: (
-    <svg viewBox="0 0 16 16" {...stroke} aria-hidden="true">
-      <circle cx="6" cy="5" r="2.6" />
-      <path d="M1.5 14c0-2.6 2-4.4 4.5-4.4s4.5 1.8 4.5 4.4" />
-      <path d="M10.5 2.6a2.6 2.6 0 0 1 0 4.8M12.5 9.9c1.3.6 2 1.9 2 4.1" />
-    </svg>
-  ),
-  audit: (
-    <svg viewBox="0 0 16 16" {...stroke} aria-hidden="true">
-      <rect x="2.5" y="1.5" width="11" height="13" />
-      <path d="M5 5h6M5 8h6M5 11h3.5" />
-    </svg>
-  ),
-  account: (
-    <svg viewBox="0 0 16 16" {...stroke} aria-hidden="true">
-      <circle cx="8" cy="5.5" r="3" />
-      <path d="M2 14.5c.6-2.8 3-4.5 6-4.5s5.4 1.7 6 4.5" />
-    </svg>
-  ),
+const subscribe = () => () => {};
+const LARGE = "(min-width: 1056px)";
+const subscribeLarge = (cb: () => void) => {
+  const m = window.matchMedia(LARGE);
+  m.addEventListener("change", cb);
+  return () => m.removeEventListener("change", cb);
 };
+
+/** The theme now in effect: the saved choice, else the system setting. */
+function useEffectiveTheme(saved?: "light" | "dark") {
+  const system = useSyncExternalStore(
+    subscribe,
+    () => (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"),
+    () => "light",
+  );
+  const [chosen, setChosen] = useState(saved);
+  return [chosen ?? system, setChosen] as const;
+}
 
 export function Sidebar({
   orgs,
   activeOrgId,
-  user,
   canAudit,
   savedCollapsed,
+  savedTheme,
+  children,
 }: {
   orgs: { id: string; name: string }[];
   activeOrgId: string;
@@ -72,131 +63,97 @@ export function Sidebar({
   canAudit: boolean;
   /** From the oh-sidebar cookie; undefined until the user chooses. */
   savedCollapsed?: boolean;
+  /** From the oh-theme cookie; undefined follows the system. */
+  savedTheme?: "light" | "dark";
+  children: ReactNode;
 }) {
   const path = usePathname();
   const router = useRouter();
   const [pending, start] = useTransition();
   const [switchError, setSwitchError] = useState<string>();
   const [signingOut, setSigningOut] = useState(false);
-  // The phone menu is open only on the page it was opened on, so following
-  // a link closes it.
+  // Small screens: the side nav opens over the page, only on the page it
+  // was opened on (following a link closes it).
   const [openOn, setOpenOn] = useState<string | null>(null);
   const open = openOn === path;
-
-  const groups: { label: string; items: Item[] }[] = [
-    { label: "", items: [{ href: "/dashboard", label: "Overview", icon: icons.overview }] },
-    { label: "Build", items: [{ href: "/harnesses", label: "Harnesses", icon: icons.harnesses }] },
-    {
-      label: "Run",
-      items: [
-        { href: "/deployments", label: "Deployments", icon: icons.deployments },
-        { href: "/cloud-accounts", label: "Cloud accounts", icon: icons.cloud },
-      ],
-    },
-    {
-      label: "Organization",
-      items: [
-        { href: "/settings/org", label: "Members", icon: icons.members, exact: true },
-        ...(canAudit ? [{ href: "/settings/org/audit", label: "Audit log", icon: icons.audit }] : []),
-      ],
-    },
-  ];
-  const isCurrent = (i: Item) =>
-    path === i.href || (!i.exact && path.startsWith(`${i.href}/`)) ? ("page" as const) : undefined;
-
-  // Icons only when the user chose it; until then, only beside the
-  // full-width harness editor. The choice is kept in a cookie the layout
-  // reads, so the server renders the same width (no jump on load).
+  // Large screens: a rail of icons when the user chose it, else only
+  // beside the full-width harness editor. Kept in a cookie the layout reads.
   const [collapsed, setCollapsed] = useState(savedCollapsed);
-  const compact = collapsed ?? /^\/harnesses\/[^/]+\/edit/.test(path);
-  const toggleCompact = () => {
-    const next = !compact;
+  const rail = collapsed ?? /^\/harnesses\/[^/]+\/edit/.test(path);
+  const [theme, setTheme] = useEffectiveTheme(savedTheme);
+  // Carbon's large breakpoint: the side nav is part of the layout there
+  // (expanded, or a rail); below it, it only opens over the page. Assume
+  // large when rendering on the server.
+  const large = useSyncExternalStore(subscribeLarge, () => window.matchMedia(LARGE).matches, () => true);
+  const expanded = large ? !rail : open;
+
+  const secure = () => (window.location.protocol === "https:" ? "; secure" : "");
+  const onMenu = () => {
+    if (!large) {
+      setOpenOn(open ? null : path);
+      return;
+    }
+    const next = !rail;
     setCollapsed(next);
-    const secure = window.location.protocol === "https:" ? "; secure" : "";
-    document.cookie = `oh-sidebar=${next ? "collapsed" : "expanded"}; path=/; max-age=31536000; samesite=lax${secure}`;
+    document.cookie = `oh-sidebar=${next ? "collapsed" : "expanded"}; path=/; max-age=31536000; samesite=lax${secure()}`;
+  };
+  const onTheme = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    document.cookie = `oh-theme=${next}; path=/; max-age=31536000; samesite=lax${secure()}`;
+    setTheme(next);
   };
 
+  const groups: Item[][] = [
+    [{ href: "/dashboard", label: "Overview", icon: Dashboard }],
+    [{ href: "/harnesses", label: "Harnesses", icon: Layers }],
+    [
+      { href: "/deployments", label: "Deployments", icon: Deploy },
+      { href: "/cloud-accounts", label: "Cloud accounts", icon: Cloud },
+    ],
+    [
+      { href: "/settings/org", label: "Members", icon: UserMultiple, exact: true },
+      ...(canAudit ? [{ href: "/settings/org/audit", label: "Audit log", icon: Catalog }] : []),
+    ],
+  ];
+  const isCurrent = (i: Item) => path === i.href || (!i.exact && path.startsWith(`${i.href}/`));
+
   return (
-    <aside className="sidebar" data-open={open || undefined} data-compact={compact || undefined}>
-      <div className="sidebar-head">
-        <Brand />
-        <button
-          type="button"
-          className="sidebar-toggle"
-          aria-expanded={open}
-          aria-controls="sidebar-body"
-          onClick={() => setOpenOn(open ? null : path)}
-        >
-          <span className="sr-only">Menu</span>
-          <svg viewBox="0 0 16 16" {...stroke} aria-hidden="true">
-            {open ? <path d="M3 3l10 10M13 3 3 13" /> : <path d="M2 4h12M2 8h12M2 12h12" />}
-          </svg>
-        </button>
-      </div>
-
-      <div className="sidebar-body" id="sidebar-body">
-        <div className="org-switch">
-          <Select
-            id="org-switch"
-            size="sm"
-            labelText={<span className="sidebar-label">Organization</span>}
-            value={activeOrgId}
-            disabled={pending}
-            onChange={(e) => {
-              const id = e.target.value;
-              setSwitchError(undefined);
-              start(async () => {
-                const err = await switchOrg(id);
-                if (err) setSwitchError(err);
-                else router.refresh();
-              });
-            }}
-          >
-            {orgs.map((o) => (
-              <SelectItem key={o.id} value={o.id} text={o.name} />
-            ))}
-          </Select>
-          {pending ? <small className="sidebar-note" role="status">Switching…</small> : null}
-          {switchError ? (
-            <small className="sidebar-note bad" role="alert">
-              {switchError}
-            </small>
-          ) : null}
-        </div>
-
-        <nav className="sidebar-nav" aria-label="Main">
-          {groups.map((g) => (
-            <div className="sidebar-group" key={g.label || "top"}>
-              {g.label ? <p className="sidebar-label">{g.label}</p> : null}
-              {g.items.map((i) => (
-                <Link key={i.href} href={i.href} aria-current={isCurrent(i)} title={compact ? i.label : undefined}>
-                  {i.icon}
-                  <span>{i.label}</span>
-                  <Pending />
-                </Link>
-              ))}
-            </div>
-          ))}
-        </nav>
-
-        <div className="sidebar-foot">
-          <Link
-            className="sidebar-user"
-            href="/settings/account"
-            aria-current={path.startsWith("/settings/account") ? "page" : undefined}
-          >
-            {icons.account}
-            <span>
-              <strong>{user.name || "Account"}</strong>
-              <small>{user.email}</small>
-            </span>
-          </Link>
-          <div className="sidebar-actions">
-            <Button
-              kind="tertiary"
-              size="sm"
-              disabled={signingOut}
+    <>
+      <Theme theme="g100">
+        <Header aria-label="OpenHarness">
+          <SkipToContent />
+          <HeaderMenuButton
+            aria-label={large ? (rail ? "Expand navigation" : "Collapse navigation") : open ? "Close menu" : "Open menu"}
+            isCollapsible
+            isActive={!large && open}
+            aria-expanded={expanded}
+            onClick={onMenu}
+          />
+          <HeaderName as={Link} href="/dashboard" prefix="">
+            OpenHarness
+          </HeaderName>
+          <HeaderGlobalBar>
+            <HeaderGlobalAction
+              aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+              tooltipAlignment="end"
+              onClick={onTheme}
+            >
+              {theme === "dark" ? <Light size={20} /> : <Asleep size={20} />}
+            </HeaderGlobalAction>
+            <HeaderGlobalAction
+              aria-label="Account"
+              tooltipAlignment="end"
+              isActive={path.startsWith("/settings/account")}
+              onClick={() => router.push("/settings/account")}
+            >
+              <UserAvatar size={20} />
+            </HeaderGlobalAction>
+            <HeaderGlobalAction
+              aria-label={signingOut ? "Signing out…" : "Sign out"}
+              tooltipAlignment="end"
               onClick={async () => {
+                if (signingOut) return;
                 setSigningOut(true);
                 try {
                   await authClient.signOut();
@@ -206,32 +163,78 @@ export function Sidebar({
                 }
               }}
             >
-              {signingOut ? "Signing out…" : "Sign out"}
-            </Button>
-            <ThemeToggle />
-          </div>
-          <button
-            type="button"
-            className="sidebar-collapse"
-            onClick={toggleCompact}
-            aria-pressed={compact}
-            title={compact ? "Expand sidebar" : "Collapse sidebar"}
-          >
-            <svg viewBox="0 0 16 16" {...stroke} aria-hidden="true">
-              <rect x="1.5" y="2" width="13" height="12" />
-              <path d="M5.5 2v12" />
-              {compact ? <path d="M8.5 6l2 2-2 2" /> : <path d="M11 6l-2 2 2 2" />}
-            </svg>
-            <span>{compact ? "Expand" : "Collapse sidebar"}</span>
-          </button>
-        </div>
-      </div>
-    </aside>
+              <Logout size={20} />
+            </HeaderGlobalAction>
+          </HeaderGlobalBar>
+        </Header>
+      </Theme>
+
+      <SideNav
+        aria-label="Main"
+        expanded={expanded}
+        isRail={large && rail}
+        onOverlayClick={() => setOpenOn(null)}
+        onSideNavBlur={() => setOpenOn(null)}
+      >
+        <SideNavItems>
+          {expanded ? (
+            <li className="cds--side-nav__item">
+              <div style={{ padding: "1rem 1rem 0.5rem" }}>
+                <Select
+                  id="org-switch"
+                  size="sm"
+                  labelText="Organization"
+                  value={activeOrgId}
+                  disabled={pending}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setSwitchError(undefined);
+                    start(async () => {
+                      const err = await switchOrg(id);
+                      if (err) setSwitchError(err);
+                      else router.refresh();
+                    });
+                  }}
+                  invalid={Boolean(switchError)}
+                  invalidText={switchError}
+                >
+                  {orgs.map((o) => (
+                    <SelectItem key={o.id} value={o.id} text={o.name} />
+                  ))}
+                </Select>
+                {pending ? <InlineLoading description="Switching…" /> : null}
+              </div>
+            </li>
+          ) : null}
+          {groups.map((g, gi) => (
+            <NavGroup key={gi} divider={gi > 0}>
+              {g.map((i) => (
+                <SideNavLink key={i.href} as={Link} href={i.href} renderIcon={i.icon} isActive={isCurrent(i)}>
+                  {i.label}
+                  <Pending />
+                </SideNavLink>
+              ))}
+            </NavGroup>
+          ))}
+        </SideNavItems>
+      </SideNav>
+
+      <Content id="main-content">{children}</Content>
+    </>
   );
 }
 
-/** A small spinner on the link that was just clicked, until its page loads. */
+function NavGroup({ divider, children }: { divider: boolean; children: ReactNode }) {
+  return (
+    <>
+      {divider ? <SideNavDivider /> : null}
+      {children}
+    </>
+  );
+}
+
+/** A small loading indicator on the link that was just clicked. */
 function Pending() {
   const { pending } = useLinkStatus();
-  return pending ? <i className="nav-pending" role="status" aria-label="Loading" /> : null;
+  return pending ? <InlineLoading aria-label="Loading" style={{ display: "inline-flex", width: "auto", marginInlineStart: "0.5rem", minBlockSize: 0 }} /> : null;
 }
