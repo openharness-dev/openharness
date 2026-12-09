@@ -96,7 +96,7 @@ export default async function Dashboard() {
       {doneCount < steps.length ? (
         <section className="card section setup">
           <div className="setup-head">
-            <h2>Get to your first deployment</h2>
+            <h2>From spec to live endpoint</h2>
             <span className="muted small mono">
               {doneCount}/{steps.length}
             </span>
@@ -133,7 +133,7 @@ export default async function Dashboard() {
           {!harnesses ? (
             <p className="alert error">Couldn&apos;t load harnesses.</p>
           ) : harnesses.length === 0 ? (
-            <p className="empty">No harnesses yet. {canWrite ? "Create one to get started." : ""}</p>
+            <p className="empty">No harnesses yet. {canWrite ? "Your first agent starts here." : ""}</p>
           ) : (
             <ul className="rows">
               {[...harnesses]

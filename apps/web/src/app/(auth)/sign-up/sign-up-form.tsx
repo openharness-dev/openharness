@@ -15,8 +15,8 @@ export function SignUpForm({ config, next, nonce }: { config: PublicAuthConfig; 
   if (sentTo) {
     return (
       <Alert kind="ok">
-        Check your inbox: we sent a verification link to <strong>{sentTo}</strong>. Open it to finish creating your
-        account. (No email? Check spam, or sign in later to get a new link.)
+        One step left. We sent a link to <strong>{sentTo}</strong>; open it and you&apos;re in. Nothing there? Check
+        spam, or sign in and we&apos;ll send a fresh one.
       </Alert>
     );
   }

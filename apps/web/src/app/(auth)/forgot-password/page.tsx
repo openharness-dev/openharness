@@ -10,7 +10,7 @@ export default async function ForgotPage() {
   return (
     <>
       <h1>Reset your password</h1>
-      <p>We&apos;ll email you a link to choose a new one.</p>
+      <p>Enter your email and we&apos;ll send a reset link. It works once, for an hour.</p>
       <ForgotForm siteKey={publicAuthConfig().turnstileSiteKey} nonce={nonce} />
     </>
   );

@@ -15,8 +15,8 @@ export default async function DeploymentsPage() {
     <main className="page">
       <h1 className="page-title">Deployments</h1>
       <p className="page-sub">
-        Agents running in {org.name}&apos;s own cloud accounts. Deploy from a harness page;{" "}
-        <Link href="/cloud-accounts">connect an AWS account</Link> first.
+        {org.name}&apos;s agents, live in your own cloud behind HTTPS endpoints you control. Ship one from any harness
+        page once you&apos;ve <Link href="/cloud-accounts">connected an AWS account</Link>.
       </p>
       {!res.ok ? (
         <p className="alert error">Couldn&apos;t load deployments: {res.message}</p>

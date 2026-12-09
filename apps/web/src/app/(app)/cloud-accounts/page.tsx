@@ -15,16 +15,16 @@ export default async function ConnectionsPage() {
     <main className="page">
       <h1 className="page-title">Cloud accounts</h1>
       <p className="page-sub">
-        A connection lets OpenHarness deploy agents into one of your AWS accounts. You create a role there that trusts only
-        5-minute tokens from OpenHarness for that connection, so no AWS keys are ever shared or stored.
+        Your agents run in AWS accounts you own. Each connection is a role that trusts only short-lived OpenHarness
+        tokens (5 minutes, that connection only), so no AWS keys are ever shared or stored.
       </p>
       {canManage ? <NewConnectionForm /> : null}
       {!res.ok ? (
         <p className="alert error">Couldn&apos;t load connections: {res.message}</p>
       ) : res.data.connections.length === 0 ? (
         <div className="card section">
-          <h2>No connections yet</h2>
-          <p>{canManage ? "Add your AWS account above." : "Ask an owner or admin of this organization to connect an AWS account."}</p>
+          <h2>No cloud accounts yet</h2>
+          <p>{canManage ? "Connect your AWS account above. It takes one CloudFormation stack." : "Ask an owner or admin of this organization to connect an AWS account."}</p>
         </div>
       ) : (
         res.data.connections.map((c) => <ConnectionCard key={c.id} connection={c} canManage={canManage} issuer={res.data.issuer} />)

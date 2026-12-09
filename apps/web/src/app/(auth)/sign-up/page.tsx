@@ -6,7 +6,7 @@ import { getSession } from "@/lib/session";
 import { safeNext } from "@/lib/safe-next";
 import { SignUpForm } from "./sign-up-form";
 
-export const metadata: Metadata = { title: "Create an account" };
+export const metadata: Metadata = { title: "Create your account" };
 
 export default async function SignUpPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const target = safeNext((await searchParams).next);
@@ -14,8 +14,8 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <>
-      <h1>Create an account</h1>
-      <p>Save harnesses, work with your team, and (soon) deploy to your own cloud.</p>
+      <h1>Build your agent</h1>
+      <p>Shape every part of the harness, test it live, then ship it to your own cloud. Free to start.</p>
       <SignUpForm config={publicAuthConfig()} next={target} nonce={nonce} />
     </>
   );
