@@ -7,7 +7,7 @@ import { captchaHeaders, Turnstile } from "@/components/turnstile";
 
 export function ForgotForm({ siteKey, nonce }: { siteKey?: string; nonce?: string }) {
   const [captcha, setCaptcha] = useState<string>();
-  const { pending, done, run } = useAction();
+  const { pending, error, done, run } = useAction({ clearAfter: 0 });
   if (done) {
     return (
       <>
@@ -39,8 +39,8 @@ export function ForgotForm({ siteKey, nonce }: { siteKey?: string; nonce?: strin
       }}
     >
       <Field label="Email" name="email" type="email" autoComplete="email" required />
-      <Turnstile siteKey={siteKey} nonce={nonce} onToken={setCaptcha} />
-      <button className="btn block" disabled={pending}>
+      <Turnstile siteKey={siteKey} nonce={nonce} onToken={setCaptcha} resetKey={error ?? done} />
+      <button className="btn block" disabled={pending || (Boolean(siteKey) && !captcha)}>
         {pending ? "Sending…" : "Send reset link"}
       </button>
     </form>

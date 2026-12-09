@@ -4,6 +4,8 @@
 // the revision it was based on, and is validated with the same Go checks
 // that gate saving a version.
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useConfirm } from "@/components/form";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Spec } from "@/lib/spec.generated";
 import { saveDraft, validateSpec } from "@/app/(app)/harnesses/actions";
@@ -61,6 +63,10 @@ export function HarnessEditor({
   const [saveError, setSaveError] = useState("");
   const [conflictBy, setConflictBy] = useState<string | null>(null);
   const [errors, setErrors] = useState<string[] | null>(null);
+  const [validationDown, setValidationDown] = useState(false);
+  const [validateTick, setValidateTick] = useState(0);
+  const router = useRouter();
+  const { confirm, dialog } = useConfirm();
   const [showSpec, setShowSpec] = useState(false);
   const [stepId, setStepId] = useState(catalog.components[0]?.id ?? "identity");
   const [visited, setVisited] = useState<Set<string>>(() => new Set([catalog.components[0]?.id ?? "identity"]));
@@ -133,14 +139,31 @@ export function HarnessEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spec]);
 
-  // Validate with the Go checks shortly after each edit.
+  // Validate with the Go checks shortly after each edit. Only the newest
+  // answer counts (an older, slower one can't overwrite it). If the checker
+  // can't be reached, say so and try again shortly instead of showing
+  // "Checking…" forever; building isn't blocked on it (the build re-checks).
+  const validateSeq = useRef(0);
   useEffect(() => {
+    const seq = ++validateSeq.current;
     const t = setTimeout(async () => {
       const res = await validateSpec(spec).catch(() => ({ error: "unreachable" }));
-      setErrors("errors" in res ? res.errors : null);
+      if (seq !== validateSeq.current) return;
+      if ("errors" in res) {
+        setErrors(res.errors);
+        setValidationDown(false);
+      } else {
+        setErrors([]);
+        setValidationDown(true);
+      }
     }, 600);
     return () => clearTimeout(t);
-  }, [spec]);
+  }, [spec, validateTick]);
+  useEffect(() => {
+    if (!validationDown) return;
+    const t = setTimeout(() => setValidateTick((n) => n + 1), 8000);
+    return () => clearTimeout(t);
+  }, [validationDown, validateTick]);
 
   // Warn before leaving with unsaved changes.
   useEffect(() => {
@@ -150,6 +173,50 @@ export function HarnessEditor({
     window.addEventListener("beforeunload", onLeave);
     return () => window.removeEventListener("beforeunload", onLeave);
   }, [status, harness.canWrite]);
+
+  // In-app links (breadcrumbs, the sidebar) don't trigger beforeunload, so
+  // catch them: save pending edits first, and ask before leaving if saving
+  // is failing or blocked by a conflict.
+  const statusRef = useRef(status);
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
+  useEffect(() => {
+    if (!harness.canWrite) return;
+    const onClick = async (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!a || a.target === "_blank" || a.hasAttribute("download")) return;
+      const url = new URL(a.href, window.location.href);
+      if (url.origin !== window.location.origin || url.pathname === window.location.pathname) return;
+      const st = statusRef.current;
+      const dirty = JSON.stringify(specRef.current) !== lastSaved.current;
+      if (st === "conflict" || st === "error") {
+        e.preventDefault();
+        e.stopPropagation();
+        const ok = await confirm({
+          title: "Leave without saving?",
+          body: <p>Your latest changes aren&apos;t saved{st === "conflict" ? " because someone else saved a newer draft" : ""}. They&apos;re lost if you leave.</p>,
+          confirmLabel: "Leave anyway",
+          danger: true,
+        });
+        if (ok) router.push(url.pathname + url.search + url.hash);
+        return;
+      }
+      if (dirty || st === "saving" || st === "unsaved") {
+        e.preventDefault();
+        e.stopPropagation();
+        await push(false);
+        // Wait for an in-flight save to settle (push returns early then).
+        for (let i = 0; i < 50 && inflight.current; i++) await new Promise((r) => setTimeout(r, 100));
+        if (statusRef.current === "saved" || JSON.stringify(specRef.current) === lastSaved.current) {
+          router.push(url.pathname + url.search + url.hash);
+        }
+      }
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [harness.canWrite, push, router, confirm]);
 
   const update = useCallback(
     (fn: (d: Spec) => void) => {
@@ -180,8 +247,10 @@ export function HarnessEditor({
       errors,
       harnessId: harness.id,
       saved: status === "saved" || status === "readonly",
+      status,
+      validationDown,
     }),
-    [spec, update, harness.canWrite, goTo, catalog, errors, harness.id, status],
+    [spec, update, harness.canWrite, goTo, catalog, errors, harness.id, status, validationDown],
   );
 
   // ------------------------------------------------------------ errors
@@ -203,11 +272,12 @@ export function HarnessEditor({
     <EditorContext.Provider value={ctx}>
       <ShipProvider>
       <div className="editor">
+        {dialog}
         <div className="ed-bar">
           <p className="crumbs">
             <Link href="/harnesses">Harnesses</Link> / <Link href={`/harnesses/${harness.id}`}>{harness.name}</Link> / Editor
           </p>
-          <span className={`ed-status ed-status-${status}`} role="status">
+          <span className={`ed-status ed-status-${status}`}>
             {statusText[status]}
           </span>
           <span className="ed-bar-actions">
@@ -229,8 +299,14 @@ export function HarnessEditor({
             <button
               type="button"
               className="btn secondary small"
-              onClick={() => {
-                if (confirm("Replace their draft with yours? Their changes are lost unless they saved a version.")) void push(true);
+              onClick={async () => {
+                const ok = await confirm({
+                  title: "Overwrite their draft with yours?",
+                  body: <p>{conflictBy}&apos;s changes are lost unless they saved them as a version.</p>,
+                  confirmLabel: "Overwrite with mine",
+                  danger: true,
+                });
+                if (ok) void push(true);
               }}
             >
               Overwrite with mine
@@ -263,8 +339,14 @@ export function HarnessEditor({
                 <StepButton key={s.id} n={catalog.components.length + i + 1} title={s.title} current={s.id === step.id} visited={visited.has(s.id)} errors={0} onClick={() => goTo(s.id)} />
               ))}
             </ol>
-            <p className={`small side-foot ${errors == null ? "muted" : errors.length ? "err-text" : ""}`}>
-              {errors == null ? "Checking spec…" : errors.length ? `${errors.length} problem${errors.length === 1 ? "" : "s"} to fix before saving a version.` : "Spec is valid."}
+            <p className={`small side-foot ${errors == null || validationDown ? "muted" : errors.length ? "err-text" : ""}`} role="status">
+              {validationDown
+                ? "Couldn't check the spec right now. Retrying…"
+                : errors == null
+                  ? "Checking spec…"
+                  : errors.length
+                    ? `${errors.length} problem${errors.length === 1 ? "" : "s"} to fix before saving a version.`
+                    : "Spec is valid."}
             </p>
           </nav>
 

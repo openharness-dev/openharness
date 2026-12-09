@@ -143,7 +143,7 @@ a.tile:hover { border-color: var(--border-strong); }
 
 /* ---------------------------------------------------------------- auth */
 
-.auth { min-height: calc(100vh - 56px); display: grid; place-items: center; padding: 2rem 1rem 4rem; }
+.auth { min-height: calc(100dvh - 56px); display: grid; place-items: center; padding: 2rem 1rem 4rem; }
 .auth-card { width: 100%; max-width: 420px; padding: 2rem 1.9rem; }
 .auth-card h1 { font-size: 1.6rem; line-height: 1.05; letter-spacing: -0.02em; text-transform: uppercase; margin: 0 0 0.4rem; }
 .auth-card > p { margin: 0 0 1.4rem; color: var(--text-2); font-size: 0.93rem; }
@@ -270,14 +270,14 @@ ul.events { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.4rem;
    A fixed sidebar on the left with every section; on phones it folds into a
    bar with a menu button. */
 
-.app-shell { --app-top: 0px; display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
+.app-shell { --app-top: 0px; display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100dvh; }
 .app-shell:has(.sidebar[data-compact]) { grid-template-columns: 60px minmax(0, 1fr); }
 .app-main { min-width: 0; }
 .app-main .page { margin: 0; max-width: none; padding: 2.5rem clamp(1rem, 3vw, 3rem) 4rem; }
 .app-main .page-sub, .app-main .section > p { max-width: 75ch; }
 
 .sidebar {
-  position: sticky; top: 0; height: 100vh; box-sizing: border-box;
+  position: sticky; top: 0; height: 100dvh; box-sizing: border-box;
   display: flex; flex-direction: column;
   background: var(--surface); border-right: 1px solid var(--border);
 }
@@ -341,7 +341,7 @@ ul.events { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.4rem;
   .sidebar-body { display: none; }
   .sidebar[data-open] .sidebar-body {
     display: flex; position: absolute; top: 56px; left: 0; right: 0;
-    max-height: calc(100vh - 56px); background: var(--surface);
+    max-height: calc(100dvh - 56px); background: var(--surface);
     border-top: 1px solid var(--border); border-bottom: 1px solid var(--border-strong);
   }
   .app-main .page { padding-top: 1.75rem; }
@@ -417,3 +417,61 @@ a.stat:hover { border-color: var(--border-strong); background-color: var(--surfa
 @media (max-width: 520px) {
   .provider-pick { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------------------------------------------------------------- loading and error states */
+
+.sk {
+  display: block; max-width: 100%;
+  background: linear-gradient(90deg, var(--border) 0%, color-mix(in srgb, var(--border) 45%, var(--surface)) 50%, var(--border) 100%);
+  opacity: 0.7;
+  background-size: 200% 100%;
+  animation: sk-shimmer 1.3s ease-in-out infinite;
+}
+.sk-gap-sm { margin-bottom: 0.35rem; }
+.sk-gap { margin-bottom: 0.6rem; }
+.sk-gap-lg { margin-bottom: 1.4rem; }
+.sk-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.75rem 0; border-top: 1px solid var(--border); }
+.sk-row:first-of-type { border-top: 0; }
+.sk-row > span:first-child { flex: 1; }
+@keyframes sk-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
+.state-card { max-width: 40rem; }
+.state-card .page-title { font-size: 1.8rem; }
+.state-card > p:not(.eyebrow) { color: var(--text-2); }
+.nav-pending { margin-left: auto; width: 10px; height: 10px; border: 1.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.7s linear infinite; flex: none; }
+.sidebar-nav a { position: relative; }
+.sidebar[data-compact] .nav-pending { position: absolute; margin: 0; top: 3px; right: 3px; width: 8px; height: 8px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------------------------------------------------------------- confirm dialog */
+
+.confirm-dialog { width: min(30rem, calc(100vw - 2rem)); max-height: calc(100dvh - 4rem); margin: auto; padding: 1.4rem 1.5rem; color: var(--text); }
+.confirm-dialog::backdrop { background: rgb(0 0 0 / 0.45); }
+.confirm-dialog h2 { margin: 0 0 0.6rem; font-size: 1.05rem; }
+.confirm-body { margin: 0 0 1rem; font-size: 0.9rem; color: var(--text-2); }
+.confirm-body p { margin: 0 0 0.5rem; }
+.confirm-dialog .field { margin-bottom: 1rem; }
+.confirm-actions { justify-content: flex-end; }
+.btn.danger-solid { background: var(--bad); border-color: var(--bad); color: #fff; }
+.btn.danger-solid:hover { background: color-mix(in srgb, var(--bad) 85%, #000); }
+
+/* ---------------------------------------------------------------- long values */
+
+.mono, code { overflow-wrap: anywhere; }
+pre code, pre.mono { overflow-wrap: normal; }
+.page-title { overflow-wrap: anywhere; }
+.btn { max-width: 100%; }
+.rows li > div { min-width: 0; overflow-wrap: anywhere; }
+.row-status { font-size: 0.8rem; color: var(--text-2); align-self: center; }
+.row-status.bad { color: var(--bad); }
+.new-key { display: grid; gap: 0.6rem; }
+.new-key p { margin: 0; }
+.key-value { display: block; padding: 0.55rem 0.7rem; background: var(--bg); border: 1px solid var(--border); font-size: 0.85rem; user-select: all; }
+.live-note { display: flex; align-items: center; gap: 0.45rem; margin: -1rem 0 1.5rem; }
+.live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text); animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.25; } }
+.problems:focus { outline: 2px solid var(--bad); outline-offset: 2px; }
+.sidebar-note { display: block; margin-top: 0.35rem; padding: 0 0.1rem; font-size: 0.75rem; color: var(--muted); }
+.sidebar-note.bad { color: var(--bad); }
+.sidebar[data-compact] .sidebar-note { display: none; }
+.role-help { margin: 0; }

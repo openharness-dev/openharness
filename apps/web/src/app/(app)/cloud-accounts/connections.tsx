@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Alert, Field, useAction } from "@/components/form";
+import { Alert, Field, useAction, useConfirm } from "@/components/form";
 import { LocalTime } from "@/components/local-time";
 import { AWS_REGIONS, type Connection } from "@/lib/deploy-types";
 import { connectionTemplate, createConnection, deleteConnection, verifyConnection } from "../deployments/actions";
@@ -71,7 +71,7 @@ const PROVIDERS: Record<Provider, ProviderHelp> = {
 
 export function NewConnectionForm() {
   const router = useRouter();
-  const { pending, error, run } = useAction();
+  const { pending, error, done, run } = useAction();
   const [provider, setProvider] = useState<Provider>("aws");
   const help = PROVIDERS[provider];
 
@@ -102,10 +102,11 @@ export function NewConnectionForm() {
                 if (res.error) return res.error;
                 form.reset();
                 router.refresh();
-              });
+              }, "Connection added. Finish it below: download its template, create the stack, then paste the role ARN.");
             }}
           >
             <Alert>{error}</Alert>
+            <Alert kind="ok">{done}</Alert>
             <Field label="Name" name="name" required maxLength={64} placeholder="Production AWS" />
             <Field label="AWS account ID" name="accountId" required inputMode="numeric" placeholder="123456789012" />
             <label className="field">
@@ -172,9 +173,11 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
   const { pending, error, done, run } = useAction();
   const [stack, setStack] = useState<{ filename: string; stackName: string }>();
   const pill = c.status === "verified" ? "ok" : c.status === "failed" ? "bad" : "muted";
+  const { confirm, dialog } = useConfirm();
 
   return (
     <section className="card section">
+      {dialog}
       <h2>
         {c.name} <span className={`pill ${pill}`}>{c.status}</span>
       </h2>
@@ -268,16 +271,26 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
                 }, "Checked.")
               }
             >
-              Check again
+              {pending ? "Checking…" : "Check again"}
             </button>
           ) : null}
           <button
             type="button"
             className="btn danger small"
             disabled={pending || c.deployments > 0}
-            title={c.deployments > 0 ? "Remove its deployments first" : undefined}
-            onClick={() => {
-              if (!confirm(`Remove the connection "${c.name}"? Delete its CloudFormation stack in AWS as well.`)) return;
+            onClick={async () => {
+              const ok = await confirm({
+                title: `Remove "${c.name}"?`,
+                body: (
+                  <p>
+                    OpenHarness stops using this account. Delete its CloudFormation stack in AWS as well, so the role it created
+                    goes away too.
+                  </p>
+                ),
+                confirmLabel: "Remove connection",
+                danger: true,
+              });
+              if (!ok) return;
               run(async () => {
                 const res = await deleteConnection(c.id);
                 if (res?.error) return res.error;
@@ -287,6 +300,7 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
           >
             Remove
           </button>
+          {c.deployments > 0 ? <span className="row-status">Remove its deployments first.</span> : null}
         </div>
       ) : null}
     </section>

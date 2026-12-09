@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Form from "next/form";
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
 import { diffLines, stableJson } from "@/lib/diff";
@@ -66,7 +67,7 @@ export default async function ComparePage({
       <h1 className="page-title">
         {label(from)} → {label(to)}
       </h1>
-      <form className="form-row compare-pick" method="get">
+      <Form className="form-row compare-pick" action={`/harnesses/${id}/compare`}>
         <label className="field">
           <span>From</span>
           <select name="from" defaultValue={String(from)}>
@@ -88,7 +89,7 @@ export default async function ComparePage({
           </select>
         </label>
         <button className="btn secondary">Compare</button>
-      </form>
+      </Form>
 
       <p className="page-sub">
         {changed.length === 0

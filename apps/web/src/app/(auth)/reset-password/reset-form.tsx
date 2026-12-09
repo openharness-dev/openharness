@@ -4,7 +4,7 @@ import { authClient, errorMessage } from "@/lib/auth-client";
 import { Alert, Field, useAction } from "@/components/form";
 
 export function ResetForm({ token }: { token: string }) {
-  const { pending, error, done, run } = useAction();
+  const { pending, error, done, run } = useAction({ clearAfter: 0 });
   if (done) {
     return (
       <>

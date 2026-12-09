@@ -45,6 +45,12 @@ const nextConfig: NextConfig = {
     // chats; the default 30 s would cut them off.
     proxyTimeout: 600_000,
   },
+  // Cloud connections moved to their own section. A config redirect is a
+  // real 308 (a redirect() in a page under a loading boundary streams a 200
+  // with a client-side redirect instead).
+  async redirects() {
+    return [{ source: "/deployments/connections", destination: "/cloud-accounts", permanent: true }];
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

@@ -1,8 +1,9 @@
 "use client";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import { ROLE_HELP, ROLE_LABELS, type Role } from "@/lib/permissions";
-import { Alert, Field, useAction } from "@/components/form";
+import { Alert, Field, useAction, useConfirm } from "@/components/form";
 import { LocalTime } from "@/components/local-time";
 
 type Member = { id: string; userId: string; role: Role; name: string; email: string };
@@ -23,14 +24,19 @@ export function MembersSection({
   actorRole: Role;
 }) {
   const router = useRouter();
-  const { pending, error, run } = useAction();
+  const { pending, error, done, run } = useAction();
+  const { confirm, dialog } = useConfirm();
+  // Roles picked here show at once; they revert if the change fails.
+  const [roles, setRoles] = useState<Record<string, Role>>({});
   // Admins can't change or remove owners; nobody changes their own role here.
   const editable = (m: Member) => canManage && m.userId !== meId && (m.role !== "owner" || actorRole === "owner");
 
   return (
     <section className="card section">
+      {dialog}
       <h2>Members</h2>
       <Alert>{error}</Alert>
+      <Alert kind="ok">{done}</Alert>
       <div className="table-card">
         <table className="table">
           <thead>
@@ -54,15 +60,23 @@ export function MembersSection({
                   {editable(m) ? (
                     <select
                       aria-label={`Role for ${m.email}`}
-                      value={m.role}
+                      value={roles[m.id] ?? m.role}
                       disabled={pending}
                       onChange={(e) => {
                         const role = e.target.value as Role;
+                        setRoles((r) => ({ ...r, [m.id]: role }));
                         run(async () => {
                           const { error } = await authClient.organization.updateMemberRole({ organizationId: orgId, memberId: m.id, role });
-                          if (error) return errorMessage(error);
+                          if (error) {
+                            setRoles((r) => {
+                              const next = { ...r };
+                              delete next[m.id];
+                              return next;
+                            });
+                            return errorMessage(error);
+                          }
                           router.refresh();
-                        });
+                        }, `${m.name || m.email} is now ${ROLE_LABELS[role]}.`);
                       }}
                     >
                       {Array.from(new Set([m.role, ...assignable])).map((r) => (
@@ -81,13 +95,19 @@ export function MembersSection({
                       type="button"
                       className="btn danger small"
                       disabled={pending}
-                      onClick={() => {
-                        if (!confirm(`Remove ${m.email} from this organization?`)) return;
+                      onClick={async () => {
+                        const ok = await confirm({
+                          title: `Remove ${m.name || m.email}?`,
+                          body: <p>{m.email} loses access to this organization at once. You can invite them again later.</p>,
+                          confirmLabel: "Remove member",
+                          danger: true,
+                        });
+                        if (!ok) return;
                         run(async () => {
                           const { error } = await authClient.organization.removeMember({ organizationId: orgId, memberIdOrEmail: m.id });
                           if (error) return errorMessage(error);
                           router.refresh();
-                        });
+                        }, `${m.email} was removed.`);
                       }}
                     >
                       Remove
@@ -108,6 +128,7 @@ type Invite = { id: string; email: string; role: string; expiresAt: string };
 export function InviteSection({ orgId, invites, assignable }: { orgId: string; invites: Invite[]; assignable: Role[] }) {
   const router = useRouter();
   const { pending, error, done, run } = useAction();
+  const [role, setRole] = useState<Role>(assignable.includes("developer") ? "developer" : assignable[0]);
   return (
     <section className="card section">
       <h2>Invite people</h2>
@@ -134,18 +155,19 @@ export function InviteSection({ orgId, invites, assignable }: { orgId: string; i
           <Field label="Email" name="email" type="email" required />
           <label className="field">
             <span>Role</span>
-            <select name="role" defaultValue="developer">
+            <select name="role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
               {assignable.map((r) => (
-                <option key={r} value={r} title={ROLE_HELP[r]}>
+                <option key={r} value={r}>
                   {ROLE_LABELS[r]}
                 </option>
               ))}
             </select>
           </label>
           <button className="btn" disabled={pending}>
-            Send invite
+            {pending ? "Sending…" : "Send invite"}
           </button>
         </div>
+        {role ? <p className="muted small role-help">{ROLE_HELP[role]}</p> : null}
       </form>
       {invites.length ? (
         <div className="table-card">

@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import QRCode from "qrcode";
 import { authClient, errorMessage } from "@/lib/auth-client";
-import { Alert, Field, useAction } from "@/components/form";
+import { Alert, Field, copyText, useAction, useConfirm } from "@/components/form";
 
 type Setup = { qr: string; secret: string; backupCodes: string[] };
 
@@ -12,6 +12,7 @@ export function TwoFactorSection({ enabled, hasPassword }: { enabled: boolean; h
   const [setup, setSetup] = useState<Setup>();
   const [codes, setCodes] = useState<string[]>();
   const { pending, error, done, run } = useAction();
+  const { confirm, dialog } = useConfirm();
 
   if (!hasPassword) {
     return (
@@ -24,6 +25,7 @@ export function TwoFactorSection({ enabled, hasPassword }: { enabled: boolean; h
 
   return (
     <section className="card section">
+      {dialog}
       <h2>
         Two-factor authentication <span className={`pill ${enabled ? "ok" : "muted"}`}>{enabled ? "On" : "Off"}</span>
       </h2>
@@ -51,7 +53,7 @@ export function TwoFactorSection({ enabled, hasPassword }: { enabled: boolean; h
         >
           <Field label="Confirm your password" name="password" type="password" required autoComplete="current-password" />
           <button className="btn" disabled={pending}>
-            Set up two-factor
+            {pending ? "Setting up…" : "Set up two-factor"}
           </button>
         </form>
       ) : null}
@@ -77,9 +79,9 @@ export function TwoFactorSection({ enabled, hasPassword }: { enabled: boolean; h
           <code className="mono">{setup.secret}</code>
           <p>2. Enter the 6-digit code it shows.</p>
           <div className="form-row">
-            <Field label="Code" name="code" inputMode="numeric" autoComplete="one-time-code" required className="code" />
+            <Field label="Code" name="code" inputMode="numeric" autoComplete="one-time-code" required className="code" autoFocus />
             <button className="btn" disabled={pending}>
-              Turn on
+              {pending ? "Checking…" : "Turn on"}
             </button>
             <button type="button" className="btn secondary" onClick={() => setSetup(undefined)}>
               Cancel
@@ -96,7 +98,8 @@ export function TwoFactorSection({ enabled, hasPassword }: { enabled: boolean; h
             const f = new FormData(e.currentTarget);
             const password = String(f.get("password"));
             const action = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value");
-            run(async () => {
+            const go = () =>
+              run(async () => {
               if (action === "codes") {
                 const { data, error } = await authClient.twoFactor.generateBackupCodes({ password });
                 if (error || !data) return errorMessage(error);
@@ -106,6 +109,15 @@ export function TwoFactorSection({ enabled, hasPassword }: { enabled: boolean; h
               const { error } = await authClient.twoFactor.disable({ password });
               if (error) return errorMessage(error);
               router.refresh();
+            });
+            if (action !== "disable") return void go();
+            void confirm({
+              title: "Turn off two-factor?",
+              body: <p>Signing in with your password will no longer ask for a code. Your backup codes stop working.</p>,
+              confirmLabel: "Turn off two-factor",
+              danger: true,
+            }).then((ok) => {
+              if (ok) void go();
             });
           }}
         >
@@ -123,6 +135,7 @@ export function TwoFactorSection({ enabled, hasPassword }: { enabled: boolean; h
 }
 
 function BackupCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
+  const [copy, setCopy] = useState<"idle" | "ok" | "failed">("idle");
   return (
     <div className="form mb">
       <Alert kind="info">
@@ -134,9 +147,10 @@ function BackupCodes({ codes, onDone }: { codes: string[]; onDone: () => void })
         ))}
       </div>
       <div className="btn-row">
-        <button type="button" className="btn secondary small" onClick={() => navigator.clipboard.writeText(codes.join("\n"))}>
-          Copy
+        <button type="button" className="btn secondary small" onClick={async () => setCopy((await copyText(codes.join("\n"))) ? "ok" : "failed")}>
+          {copy === "ok" ? "Copied" : "Copy"}
         </button>
+        {copy === "failed" ? <span className="row-status bad">Couldn&apos;t copy; select the codes and copy them by hand.</span> : null}
         <button type="button" className="btn small" onClick={onDone}>
           I&apos;ve saved them
         </button>

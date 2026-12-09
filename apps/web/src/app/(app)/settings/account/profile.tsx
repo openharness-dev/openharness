@@ -24,7 +24,7 @@ export function ProfileSection({ name }: { name: string }) {
       >
         <Field label="Name" name="name" defaultValue={name} required maxLength={80} autoComplete="name" />
         <button className="btn secondary" disabled={pending}>
-          Save
+          {pending ? "Saving…" : "Save"}
         </button>
       </form>
       <div className="mt">
@@ -36,7 +36,7 @@ export function ProfileSection({ name }: { name: string }) {
 }
 
 export function EmailSection({ email }: { email: string }) {
-  const { pending, error, done, run } = useAction();
+  const { pending, error, done, run } = useAction({ clearAfter: 0 });
   return (
     <section className="card section">
       <h2>Email</h2>
@@ -45,16 +45,18 @@ export function EmailSection({ email }: { email: string }) {
         className="form-row"
         onSubmit={(e) => {
           e.preventDefault();
-          const newEmail = String(new FormData(e.currentTarget).get("email")).trim();
+          const form = e.currentTarget;
+          const newEmail = String(new FormData(form).get("email")).trim();
           run(async () => {
             const { error } = await authClient.changeEmail({ newEmail, callbackURL: "/settings/account" });
             if (error) return errorMessage(error);
-          }, `Check ${email} for a link to approve the change.`);
+            form.reset();
+          }, `Check ${email} for a link to approve the change to ${newEmail}.`);
         }}
       >
         <Field label="New email" name="email" type="email" required autoComplete="email" />
         <button className="btn secondary" disabled={pending}>
-          Change email
+          {pending ? "Sending…" : "Change email"}
         </button>
       </form>
       <div className="mt">
@@ -105,7 +107,7 @@ export function PasswordSection({ hasPassword }: { hasPassword: boolean }) {
           <Field label="Current password" name="current" type="password" required autoComplete="current-password" />
           <Field label="New password" name="new" type="password" required minLength={12} maxLength={128} autoComplete="new-password" />
           <button className="btn secondary" disabled={pending}>
-            Change password
+            {pending ? "Changing…" : "Change password"}
           </button>
         </div>
       </form>
