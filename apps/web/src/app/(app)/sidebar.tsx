@@ -2,9 +2,10 @@
 // The app's frame: Carbon's UI shell without a header. One full-height side
 // nav holds everything: the OpenHarness mark and name at the top, the
 // organization switcher under it, the sections, then the theme switch, the
-// account menu and Carbon's collapse button at the bottom. On large screens
-// it is always there (or a rail of icons, collapsed by the footer button and
-// beside the editor); on small ones a menu button opens it over the page.
+// account menu and the collapse switch at the bottom. On large screens it is
+// always there (or a rail of icons, collapsed by that switch and beside the
+// editor; the rail never opens by itself on hover or focus); on small ones a
+// menu button opens it over the page.
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
@@ -14,7 +15,6 @@ import {
   InlineLoading,
   SideNav,
   SideNavDivider,
-  SideNavFooter,
   SideNavItems,
   SideNavLink,
   SideNavMenu,
@@ -30,6 +30,8 @@ import {
   Layers,
   Light,
   Menu,
+  SidePanelClose,
+  SidePanelOpen,
   Switcher as SwitcherIcon,
   UserAvatar,
   UserMultiple,
@@ -166,6 +168,9 @@ export function Sidebar({
         isChildOfHeader={false}
         expanded={expanded}
         isRail={large && rail}
+        // The rail stays a rail until the user opens it with the switch below.
+        addMouseListeners={false}
+        addFocusListeners={false}
         onOverlayClick={() => setOpenOn(null)}
         onSideNavBlur={() => setOpenOn(null)}
       >
@@ -249,10 +254,21 @@ export function Sidebar({
               {signingOut ? "Signing out…" : "Sign out"}
             </SideNavMenuItem>
           </SideNavMenu>
+          {large ? (
+            <SideNavLink
+              href="#"
+              renderIcon={rail ? SidePanelOpen : SidePanelClose}
+              aria-expanded={!rail}
+              aria-controls="side-nav"
+              onClick={(e: React.MouseEvent) => {
+                e.preventDefault();
+                toggleRail();
+              }}
+            >
+              {rail ? "Expand menu" : "Collapse menu"}
+            </SideNavLink>
+          ) : null}
         </SideNavItems>
-        {large ? (
-          <SideNavFooter expanded={!rail} onToggle={toggleRail} assistiveText={rail ? "Expand navigation" : "Collapse navigation"} />
-        ) : null}
       </SideNav>
 
       <Content id="main-content">{children}</Content>
