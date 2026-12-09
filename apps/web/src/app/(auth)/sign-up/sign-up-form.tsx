@@ -1,11 +1,12 @@
 "use client";
-import Link from "next/link";
+import NextLink from "next/link";
 import { useState } from "react";
-import { Button } from "@carbon/react";
+import { Button, Link, Stack } from "@carbon/react";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import type { PublicAuthConfig } from "@/env";
 import { Alert, Field, useAction } from "@/components/form";
 import { captchaHeaders, Turnstile } from "@/components/turnstile";
+import { FullWidth } from "../full-width";
 import { SocialButtons } from "../social-buttons";
 
 export function SignUpForm({ config, next, nonce }: { config: PublicAuthConfig; next: string; nonce?: string }) {
@@ -25,7 +26,6 @@ export function SignUpForm({ config, next, nonce }: { config: PublicAuthConfig; 
   return (
     <>
       <form
-        className="form"
         onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
@@ -43,34 +43,41 @@ export function SignUpForm({ config, next, nonce }: { config: PublicAuthConfig; 
           });
         }}
       >
-        <Alert>{error}</Alert>
-        <Field label="Name" name="name" autoComplete="name" required maxLength={80} />
-        <Field label="Email" name="email" type="email" autoComplete="email" required />
-        <Field
-          label="Password"
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          required
-          minLength={12}
-          maxLength={128}
-          hint="At least 12 characters. Passwords found in known data breaches are refused."
-        />
-        <Turnstile siteKey={config.turnstileSiteKey} nonce={nonce} onToken={setCaptcha} resetKey={error} />
-        <Button type="submit" className="block" disabled={pending || (Boolean(config.turnstileSiteKey) && !captcha)}>
-          {pending ? "Creating account…" : "Create account"}
-        </Button>
+        <Stack gap={6}>
+          <Alert>{error}</Alert>
+          <Field label="Name" name="name" autoComplete="name" required maxLength={80} />
+          <Field label="Email" name="email" type="email" autoComplete="email" required />
+          <Field
+            label="Password"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            required
+            minLength={12}
+            maxLength={128}
+            hint="At least 12 characters. Passwords found in known data breaches are refused."
+          />
+          <Turnstile siteKey={config.turnstileSiteKey} nonce={nonce} onToken={setCaptcha} resetKey={error} />
+          <FullWidth>
+            <Button type="submit" disabled={pending || (Boolean(config.turnstileSiteKey) && !captcha)}>
+              {pending ? "Creating account…" : "Create account"}
+            </Button>
+          </FullWidth>
+        </Stack>
       </form>
       {config.github || config.google ? (
         <>
-          <div className="divider">or</div>
-          <div className="form">
+          <p className="cds--type-label-01">or</p>
+          <Stack gap={3}>
             <SocialButtons config={config} next={next} />
-          </div>
+          </Stack>
         </>
       ) : null}
-      <p className="auth-alt">
-        Already have an account? <Link href="/sign-in">Sign in</Link>
+      <p className="cds--type-body-long-01">
+        Already have an account?{" "}
+        <Link as={NextLink} href="/sign-in" inline>
+          Sign in
+        </Link>
       </p>
     </>
   );

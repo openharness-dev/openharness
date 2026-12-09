@@ -5,6 +5,7 @@ import { ProfileSection, EmailSection, PasswordSection } from "./profile";
 import { TwoFactorSection } from "./two-factor";
 import { PasskeysSection } from "./passkeys";
 import { SessionsSection } from "./sessions";
+import { Page, PageHeader } from "@/components/carbon";
 
 export const metadata: Metadata = { title: "Account" };
 
@@ -17,9 +18,8 @@ export default async function AccountPage() {
   ]);
   const hasPassword = accounts.some((a) => a.providerId === "credential");
   return (
-    <main className="page">
-      <h1 className="page-title">Account</h1>
-      <p className="page-sub">{user.email}</p>
+    <Page narrow>
+      <PageHeader title="Account" description={user.email} />
       <ProfileSection name={user.name} />
       <EmailSection email={user.email} />
       <PasswordSection hasPassword={hasPassword} />
@@ -34,6 +34,6 @@ export default async function AccountPage() {
           createdAt: new Date(s.createdAt).toISOString(),
         }))}
       />
-    </main>
+    </Page>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { Button } from "@carbon/react";
+import { Button, Stack } from "@carbon/react";
+import { Panel } from "@/components/carbon";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import { Alert, Field, NAVIGATING, useAction, useConfirm } from "@/components/form";
 import { switchOrg } from "../../actions";
@@ -9,10 +10,8 @@ export function GeneralSection({ orgId, name }: { orgId: string; name: string })
   const router = useRouter();
   const { pending, error, done, run } = useAction();
   return (
-    <section className="card section">
-      <h2>Name</h2>
+    <Panel title="Name">
       <form
-        className="form-row"
         onSubmit={(e) => {
           e.preventDefault();
           const value = String(new FormData(e.currentTarget).get("name")).trim();
@@ -23,32 +22,35 @@ export function GeneralSection({ orgId, name }: { orgId: string; name: string })
           }, "Saved.");
         }}
       >
-        <Field label="Organization name" name="name" defaultValue={name} required maxLength={60} />
-        <Button type="submit" kind="tertiary" disabled={pending}>
-          {pending ? "Saving…" : "Save"}
-        </Button>
+        <Stack gap={5}>
+          <Field label="Organization name" name="name" defaultValue={name} required maxLength={60} />
+          <div>
+            <Button type="submit" kind="tertiary" disabled={pending}>
+              {pending ? "Saving…" : "Save"}
+            </Button>
+          </div>
+        </Stack>
       </form>
-      <div className="mt">
-        <Alert>{error}</Alert>
-        <Alert kind="ok">{done}</Alert>
-      </div>
-    </section>
+      <Alert>{error}</Alert>
+      <Alert kind="ok">{done}</Alert>
+    </Panel>
   );
 }
 
 function slugify(s: string) {
-  return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+  return s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
 }
 
 export function NewOrgSection() {
   const router = useRouter();
   const { pending, error, run } = useAction();
   return (
-    <section className="card section">
-      <h2>New organization</h2>
-      <p>For a team or a client. You&apos;ll be its owner.</p>
+    <Panel title="New organization" description="For a team or a client. You'll be its owner.">
       <form
-        className="form-row"
         onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
@@ -65,16 +67,24 @@ export function NewOrgSection() {
           });
         }}
       >
-        <Field label="Name" name="name" required maxLength={60} />
-        <Field label="URL name" name="slug" placeholder="acme" maxLength={40} hint="Lowercase letters, numbers and dashes." />
-        <Button type="submit" kind="tertiary" disabled={pending}>
-          {pending ? "Creating…" : "Create"}
-        </Button>
+        <Stack gap={5}>
+          <Field label="Name" name="name" required maxLength={60} />
+          <Field
+            label="URL name"
+            name="slug"
+            placeholder="acme"
+            maxLength={40}
+            hint="Lowercase letters, numbers and dashes."
+          />
+          <div>
+            <Button type="submit" kind="tertiary" disabled={pending}>
+              {pending ? "Creating…" : "Create"}
+            </Button>
+          </div>
+        </Stack>
       </form>
-      <div className="mt">
-        <Alert>{error}</Alert>
-      </div>
-    </section>
+      <Alert>{error}</Alert>
+    </Panel>
   );
 }
 
@@ -82,33 +92,36 @@ export function LeaveSection({ orgId, orgName }: { orgId: string; orgName: strin
   const { pending, error, run } = useAction();
   const { confirm, dialog } = useConfirm();
   return (
-    <section className="card section danger-zone">
+    <Panel
+      title={<>Leave {orgName}</>}
+      description="You'll lose access until someone invites you again. The last owner can't leave."
+    >
       {dialog}
-      <h2>Leave {orgName}</h2>
-      <p>You&apos;ll lose access until someone invites you again. The last owner can&apos;t leave.</p>
       <Alert>{error}</Alert>
-      <Button
-        type="button"
-        kind="danger--tertiary"
-        disabled={pending}
-        onClick={async () => {
-          const ok = await confirm({
-            title: `Leave ${orgName}?`,
-            body: <p>You lose access to its harnesses and deployments until someone invites you again.</p>,
-            confirmLabel: "Leave organization",
-            danger: true,
-          });
-          if (!ok) return;
-          run(async () => {
-            const { error } = await authClient.organization.leave({ organizationId: orgId });
-            if (error) return errorMessage(error);
-            window.location.assign("/dashboard");
-            return NAVIGATING;
-          });
-        }}
-      >
-        {pending ? "Leaving…" : "Leave organization"}
-      </Button>
-    </section>
+      <div>
+        <Button
+          type="button"
+          kind="danger--tertiary"
+          disabled={pending}
+          onClick={async () => {
+            const ok = await confirm({
+              title: `Leave ${orgName}?`,
+              body: <p>You lose access to its harnesses and deployments until someone invites you again.</p>,
+              confirmLabel: "Leave organization",
+              danger: true,
+            });
+            if (!ok) return;
+            run(async () => {
+              const { error } = await authClient.organization.leave({ organizationId: orgId });
+              if (error) return errorMessage(error);
+              window.location.assign("/dashboard");
+              return NAVIGATING;
+            });
+          }}
+        >
+          {pending ? "Leaving…" : "Leave organization"}
+        </Button>
+      </div>
+    </Panel>
   );
 }

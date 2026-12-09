@@ -5,15 +5,25 @@ import {
   Button,
   Checkbox,
   CodeSnippet,
+  Column,
+  Grid,
+  Layer,
+  Link,
+  ListItem,
   Select,
   SelectItem,
+  Stack,
   Table,
   TableBody,
   TableCell,
+  TableContainer,
   TableHead,
   TableHeader,
   TableRow,
+  Tile,
+  UnorderedList,
 } from "@carbon/react";
+import { Panel } from "@/components/carbon";
 import { Alert, useAction } from "@/components/form";
 import { LocalTime } from "@/components/local-time";
 import { BUILD_TARGETS, type BuildLink, type BuildRecord } from "@/lib/harness-types";
@@ -87,31 +97,33 @@ export function BuildsPanel({
   };
 
   return (
-    <section className="card section">
-      <h2>Builds</h2>
-      <p>
-        Build a saved version into a signed binary. Each download comes with a{" "}
-        <a href="https://jedisct1.github.io/minisign/" target="_blank" rel="noreferrer">
-          minisign
-        </a>{" "}
-        signature from this instance&apos;s{" "}
-        <a href="/signing-key.pub" download>
-          signing key
-        </a>
-        .
-      </p>
+    <Panel
+      title="Builds"
+      description={
+        <>
+          Build a saved version into a signed binary. Each download comes with a{" "}
+          <Link href="https://jedisct1.github.io/minisign/" target="_blank" rel="noreferrer" inline>
+            minisign
+          </Link>{" "}
+          signature from this instance&apos;s{" "}
+          <Link href="/signing-key.pub" download inline>
+            signing key
+          </Link>
+          .
+        </>
+      }
+    >
       <Alert>{error}</Alert>
       {problems?.length ? (
-        <ul className="problems">
+        <UnorderedList>
           {problems.slice(0, 12).map((p) => (
-            <li key={p}>{p}</li>
+            <ListItem key={p}>{p}</ListItem>
           ))}
-        </ul>
+        </UnorderedList>
       ) : null}
 
       {canBuild && versions.length ? (
         <form
-          className="inline-form build-form"
           onSubmit={(e) => {
             e.preventDefault();
             const f = new FormData(e.currentTarget);
@@ -119,56 +131,78 @@ export function BuildsPanel({
             run(async () => onLink(await untilBuilt(() => buildVersion(id, version, target, f.get("docker") === "on"), lifetime.signal)));
           }}
         >
-          <Select id={`${id}-build-version`} name="version" hideLabel labelText="Version to build" defaultValue={versions[0]}>
-            {versions.map((n) => (
-              <SelectItem key={n} value={n} text={`v${n}`} />
-            ))}
-          </Select>
-          <Select
-            id={`${id}-build-target`}
-            name="target"
-            hideLabel
-            labelText="Platform"
-            value={target}
-            onChange={(e) => setTarget(e.target.value)}
-          >
-            {BUILD_TARGETS.map((t) => (
-              <SelectItem key={t.value} value={t.value} text={t.label} />
-            ))}
-          </Select>
-          <Checkbox id={`${id}-build-docker`} name="docker" labelText="Docker bundle" />
-          <Button type="submit" disabled={pending}>
-            {pending ? "Building… (first builds take a minute)" : "Build & download"}
-          </Button>
+          <Stack gap={5}>
+            <Grid narrow>
+              <Column lg={4} md={2} sm={4}>
+                <Select id={`${id}-build-version`} name="version" hideLabel labelText="Version to build" defaultValue={versions[0]}>
+                  {versions.map((n) => (
+                    <SelectItem key={n} value={n} text={`v${n}`} />
+                  ))}
+                </Select>
+              </Column>
+              <Column lg={6} md={3} sm={4}>
+                <Select
+                  id={`${id}-build-target`}
+                  name="target"
+                  hideLabel
+                  labelText="Platform"
+                  value={target}
+                  onChange={(e) => setTarget(e.target.value)}
+                >
+                  {BUILD_TARGETS.map((t) => (
+                    <SelectItem key={t.value} value={t.value} text={t.label} />
+                  ))}
+                </Select>
+              </Column>
+              <Column lg={6} md={3} sm={4}>
+                <Checkbox id={`${id}-build-docker`} name="docker" labelText="Docker bundle" />
+              </Column>
+            </Grid>
+            <div>
+              <Button type="submit" disabled={pending}>
+                {pending ? "Building… (first builds take a minute)" : "Build & download"}
+              </Button>
+            </div>
+          </Stack>
         </form>
       ) : versions.length === 0 ? (
-        <p className="empty">Save a version first; builds are made from versions, not the draft.</p>
+        <p className="cds--type-body-long-01">Save a version first; builds are made from versions, not the draft.</p>
       ) : null}
 
       {last ? (
-        <div className="alert ok build-ready" role="status">
-          <p>
-            {last.cached ? "Already built; " : "Built; "}your download has started.{" "}
-            <a href={last.downloadUrl}>{last.build.filename}</a> · <a href={last.signatureUrl}>signature</a> (links work
-            until <LocalTime iso={last.expiresAt} />)
-          </p>
-          <p className="small">Check it before you run it:</p>
-          <CodeSnippet type="multi" feedback="Copied" className="verify-snippet">
-            {`curl -fsSLO ${window.location.origin}/signing-key.pub\nminisign -Vm ${last.build.filename} -p signing-key.pub\nshasum -a 256 ${last.build.filename}   # ${last.build.sha256}`}
-          </CodeSnippet>
-        </div>
+        <Layer>
+          <Tile role="status">
+            <Stack gap={3}>
+              <p className="cds--type-body-short-01">
+                {last.cached ? "Already built; " : "Built; "}your download has started.{" "}
+                <Link href={last.downloadUrl} inline>
+                  {last.build.filename}
+                </Link>{" "}
+                ·{" "}
+                <Link href={last.signatureUrl} inline>
+                  signature
+                </Link>{" "}
+                (links work until <LocalTime iso={last.expiresAt} />)
+              </p>
+              <p className="cds--type-helper-text-01">Check it before you run it:</p>
+              <CodeSnippet type="multi" feedback="Copied">
+                {`curl -fsSLO ${window.location.origin}/signing-key.pub\nminisign -Vm ${last.build.filename} -p signing-key.pub\nshasum -a 256 ${last.build.filename}   # ${last.build.sha256}`}
+              </CodeSnippet>
+            </Stack>
+          </Tile>
+        </Layer>
       ) : null}
 
       {builds.length ? (
-        <div className="table-card">
-          <Table>
+        <TableContainer>
+          <Table aria-label="Builds">
             <TableHead>
               <TableRow>
                 <TableHeader>Build</TableHeader>
                 <TableHeader>SHA-256</TableHeader>
                 <TableHeader>Built</TableHeader>
                 <TableHeader>
-                  <span className="sr-only">Actions</span>
+                  <span className="cds--visually-hidden">Actions</span>
                 </TableHeader>
               </TableRow>
             </TableHead>
@@ -176,19 +210,19 @@ export function BuildsPanel({
               {builds.map((b) => (
                 <TableRow key={b.id}>
                   <TableCell>
-                    <span className="mono">{b.version == null ? "draft" : `v${b.version}`}</span> {targetLabel(b)}
-                    <div className="muted small">
+                    <span className="cds--type-code-01">{b.version == null ? "draft" : `v${b.version}`}</span> {targetLabel(b)}
+                    <div className="cds--type-label-01">
                       {b.filename} · {size(b.size)}
                     </div>
                   </TableCell>
-                  <TableCell className="mono small" title={b.sha256}>
-                    {b.sha256.slice(0, 16)}…
+                  <TableCell title={b.sha256}>
+                    <span className="cds--type-code-01">{b.sha256.slice(0, 16)}…</span>
                   </TableCell>
-                  <TableCell className="muted">
+                  <TableCell>
                     <LocalTime iso={b.createdAt} />
                     {b.createdBy ? ` · ${b.createdBy}` : ""}
                   </TableCell>
-                  <TableCell className="actions">
+                  <TableCell>
                     {canBuild ? (
                       <Button
                         kind="tertiary"
@@ -204,8 +238,8 @@ export function BuildsPanel({
               ))}
             </TableBody>
           </Table>
-        </div>
+        </TableContainer>
       ) : null}
-    </section>
+    </Panel>
   );
 }

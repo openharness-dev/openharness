@@ -1,6 +1,7 @@
 "use client";
-import Link from "next/link";
-import { Button } from "@carbon/react";
+import NextLink from "next/link";
+import { Button, Link, Stack } from "@carbon/react";
+import { FullWidth } from "../full-width";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import { Alert, Field, useAction } from "@/components/form";
 
@@ -10,15 +11,16 @@ export function ResetForm({ token }: { token: string }) {
     return (
       <>
         <Alert kind="ok">{done}</Alert>
-        <p className="auth-alt">
-          <Link href="/sign-in">Sign in</Link>
+        <p className="cds--type-body-long-01">
+          <Link as={NextLink} href="/sign-in" inline>
+            Sign in
+          </Link>
         </p>
       </>
     );
   }
   return (
     <form
-      className="form"
       onSubmit={(e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
@@ -33,12 +35,16 @@ export function ResetForm({ token }: { token: string }) {
         }, "Password changed. Sign in with your new password.");
       }}
     >
-      <Alert>{error}</Alert>
-      <Field label="New password" name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={128} hint="At least 12 characters." />
-      <Field label="Confirm" name="confirm" type="password" autoComplete="new-password" required minLength={12} maxLength={128} />
-      <Button type="submit" className="block" disabled={pending}>
-        {pending ? "Saving…" : "Change password"}
-      </Button>
+      <Stack gap={6}>
+        <Alert>{error}</Alert>
+        <Field label="New password" name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={128} hint="At least 12 characters." />
+        <Field label="Confirm" name="confirm" type="password" autoComplete="new-password" required minLength={12} maxLength={128} />
+        <FullWidth>
+          <Button type="submit" disabled={pending}>
+            {pending ? "Saving…" : "Change password"}
+          </Button>
+        </FullWidth>
+      </Stack>
     </form>
   );
 }

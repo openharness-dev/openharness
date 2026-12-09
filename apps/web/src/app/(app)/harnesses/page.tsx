@@ -5,7 +5,20 @@ import { ENVIRONMENTS, type HarnessSummary } from "@/lib/harness-types";
 import { can, requireOrg } from "@/lib/session";
 import { LocalTime } from "@/components/local-time";
 import { Alert } from "@/components/form";
-import { StatusTag, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/carbon";
+import {
+  Page,
+  PageHeader,
+  Panel,
+  Stack,
+  StatusTag,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/carbon";
 import { NewHarnessForm } from "./new-harness-form";
 
 export const metadata: Metadata = { title: "Harnesses" };
@@ -16,26 +29,23 @@ export default async function HarnessesPage() {
   const canWrite = can(role, { harness: ["write"] });
 
   return (
-    <main className="page">
-      <h1 className="page-title">Harnesses</h1>
-      <p className="page-sub">Every agent in {org.name}: drafted, versioned and promoted from dev to production.</p>
+    <Page>
+      <PageHeader title="Harnesses" description={`Every agent in ${org.name}: drafted, versioned and promoted from dev to production.`} />
 
       {canWrite ? <NewHarnessForm /> : null}
 
       {!res.ok ? (
         <Alert>Couldn&apos;t load harnesses: {res.message}</Alert>
       ) : res.data.harnesses.length === 0 ? (
-        <div className="card section">
-          <h2>No harnesses yet</h2>
-          <p>
-            {canWrite
-              ? "Start one above. Every change autosaves, and versions lock in what works."
-              : "Nobody here has built a harness yet."}
-          </p>
-        </div>
+        <Panel
+          title="No harnesses yet"
+          description={
+            canWrite ? "Start one above. Every change autosaves, and versions lock in what works." : "Nobody here has built a harness yet."
+          }
+        />
       ) : (
-        <div className="card table-card section">
-          <Table>
+        <TableContainer>
+          <Table aria-label="Harnesses">
             <TableHead>
               <TableRow>
                 <TableHeader>Name</TableHeader>
@@ -48,22 +58,28 @@ export default async function HarnessesPage() {
               {res.data.harnesses.map((h) => (
                 <TableRow key={h.id}>
                   <TableCell>
-                    <Link href={`/harnesses/${h.id}`} className="strong-link">
+                    <Link href={`/harnesses/${h.id}`} className="cds--link">
                       {h.name}
                     </Link>
-                    {h.description ? <div className="muted small">{h.description}</div> : null}
+                    {h.description ? <div className="cds--type-label-01">{h.description}</div> : null}
                   </TableCell>
-                  <TableCell className="mono">{h.latestVersion ? `v${h.latestVersion}` : <span className="muted">draft</span>}</TableCell>
                   <TableCell>
-                    <span className="env-badges">
+                    {h.latestVersion ? (
+                      <span className="cds--type-code-01">v{h.latestVersion}</span>
+                    ) : (
+                      <span className="cds--type-label-01">draft</span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <Stack orientation="horizontal" gap={3}>
                       {ENVIRONMENTS.filter((e) => h.environments[e]).map((e) => (
                         <StatusTag key={e} tone="muted">
                           {e} v{h.environments[e]}
                         </StatusTag>
                       ))}
-                    </span>
+                    </Stack>
                   </TableCell>
-                  <TableCell className="muted">
+                  <TableCell>
                     <LocalTime iso={h.updatedAt} />
                     {h.updatedBy ? ` · ${h.updatedBy}` : ""}
                   </TableCell>
@@ -71,8 +87,8 @@ export default async function HarnessesPage() {
               ))}
             </TableBody>
           </Table>
-        </div>
+        </TableContainer>
       )}
-    </main>
+    </Page>
   );
 }

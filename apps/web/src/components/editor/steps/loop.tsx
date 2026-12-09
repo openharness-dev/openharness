@@ -1,7 +1,8 @@
 "use client";
 import type { ReactNode } from "react";
 import type { Spec } from "@/lib/spec.generated";
-import { Field, RadioCards, Section, useEditor } from "../fields";
+import { Tag } from "@carbon/react";
+import { Field, RadioCards, Section, Wide, useEditor } from "../fields";
 import { HOOK_EVENT_INFO } from "./hooks";
 
 /** The lifecycle of one request, with hook points and live numbers. */
@@ -14,38 +15,42 @@ function LoopDiagram({ s }: { s: Spec }) {
   const rules = (n: number) => (n ? `${n} rule${n === 1 ? "" : "s"}` : "none");
 
   const hook = (ev: string) => (
-    <span key={ev} className={`ld-node ld-hook${counts[ev] ? " active" : ""}`} title={HOOK_EVENT_INFO[ev]}>
-      <span className="mono">{ev}</span>
-      {counts[ev] ? <span className="ld-count">{counts[ev]}</span> : null}
+    <span key={ev} className={`ld-node ld-hook${counts[ev] ? " ld-hook--active" : ""}`} title={HOOK_EVENT_INFO[ev]}>
+      <code>{ev}</code>
+      {counts[ev] ? (
+        <Tag size="sm" type="high-contrast">
+          {counts[ev]}
+        </Tag>
+      ) : null}
     </span>
   );
   const node = (label: string, sub?: string, extra = "") => (
-    <span key={label} className={`ld-node ${extra}`}>
+    <span key={label} className={`ld-node${extra ? ` ${extra}` : ""}`}>
       <span>{label}</span>
-      {sub ? <span className="ld-sub">{sub}</span> : null}
+      {sub ? <span className="ld-muted cds--type-code-01">{sub}</span> : null}
     </span>
   );
   const flow = (...items: (ReactNode | false)[]) =>
     items
       .filter(Boolean)
-      .flatMap((it, i) => (i ? [<span key={`a${i}`} className="ld-arrow" aria-hidden="true">→</span>, it] : [it]));
+      .flatMap((it, i) => (i ? [<span key={`a${i}`} className="ld-muted" aria-hidden="true">→</span>, it] : [it]));
 
   return (
-    <div className="loop-diagram" role="img" aria-label="Agent loop lifecycle diagram">
-      <div className="ld-row ld-main">
+    <div className="loop-diagram cds--type-body-compact-01" role="img" aria-label="Agent loop lifecycle diagram">
+      <div className="ld-row">
         {flow(
           node("request"),
           node("input guardrails", rules(guardIn)),
           hook("turn_start"),
           l.strategy === "plan_execute" && node("plan", "planning call", "ld-plan"),
-          <div key="loop" className={`ld-loop${l.strategy === "single_shot" ? " single" : ""}`}>
-            <span className="ld-caption">
+          <div key="loop" className={`ld-loop${l.strategy === "single_shot" ? " ld-loop--single" : ""}`}>
+            <span className="cds--type-code-01">
               {l.strategy === "single_shot" ? "one model call" : `repeat ≤ ${l.maxSteps} steps · ≤ ${l.maxToolCalls} tool calls · ${l.timeBudgetSec}s`}
             </span>
             <div className="ld-row">{flow(hook("pre_step"), node("model call", s.model.model || "model", "ld-model"))}</div>
             {l.strategy !== "single_shot" ? (
               <div className="ld-tools">
-                <span className="ld-caption">for each tool call{s.tools.parallel ? ` (≤${s.tools.maxParallel} in parallel)` : ""}</span>
+                <span className="ld-muted cds--type-code-01">for each tool call{s.tools.parallel ? ` (≤${s.tools.maxParallel} in parallel)` : ""}</span>
                 <div className="ld-row">
                   {flow(hook("pre_tool"), node("permission check", `${s.permissions.defaultPolicy} by default`), node("execute"), hook("post_tool"))}
                 </div>
@@ -60,7 +65,7 @@ function LoopDiagram({ s }: { s: Spec }) {
       </div>
       <div className="ld-error">
         {hook("on_error")}
-        <span className="muted small">
+        <span className="ld-muted cds--type-helper-text-01">
           fires on any model or tool error · on tool error: {l.onToolError} · at limits: {l.onMaxSteps}
         </span>
       </div>
@@ -74,9 +79,9 @@ export function LoopStep() {
   return (
     <>
       <Section title="Lifecycle of one request" desc="Highlighted events are where hooks fire. A number shows how many hooks you have configured there.">
-        <div className="field wide">
+        <Wide>
           <LoopDiagram s={spec} />
-        </div>
+        </Wide>
       </Section>
       <Section title="Strategy">
         <RadioCards

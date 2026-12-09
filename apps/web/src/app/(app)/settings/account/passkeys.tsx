@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { Button, Table, TableBody, TableCell, TableRow } from "@carbon/react";
+import { Button, Stack, Table, TableBody, TableCell, TableContainer, TableRow } from "@carbon/react";
+import { Panel } from "@/components/carbon";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import { Alert, Field, useAction, useConfirm } from "@/components/form";
 import { LocalTime } from "@/components/local-time";
@@ -12,27 +13,25 @@ export function PasskeysSection({ passkeys }: { passkeys: Passkey[] }) {
   const { pending, error, done, run } = useAction();
   const { confirm, dialog } = useConfirm();
   return (
-    <section className="card section">
+    <Panel title="Passkeys" description="Sign in with Touch ID, Face ID, Windows Hello or a security key instead of a password.">
       {dialog}
-      <h2>Passkeys</h2>
-      <p>Sign in with Touch ID, Face ID, Windows Hello or a security key instead of a password.</p>
       <Alert>{error}</Alert>
       <Alert kind="ok">{done}</Alert>
       {passkeys.length ? (
-        <div className="table-card">
+        <TableContainer>
           <Table>
             <TableBody>
               {passkeys.map((p) => (
                 <TableRow key={p.id}>
                   <TableCell>{p.name}</TableCell>
-                  <TableCell className="muted">
+                  <TableCell>
                     {p.createdAt ? (
                       <>
                         Added <LocalTime iso={p.createdAt} dateOnly />
                       </>
                     ) : null}
                   </TableCell>
-                  <TableCell className="actions">
+                  <TableCell>
                     <Button
                       type="button"
                       kind="danger--tertiary"
@@ -65,10 +64,9 @@ export function PasskeysSection({ passkeys }: { passkeys: Passkey[] }) {
               ))}
             </TableBody>
           </Table>
-        </div>
+        </TableContainer>
       ) : null}
       <form
-        className="form-row mt"
         onSubmit={(e) => {
           e.preventDefault();
           const form = e.currentTarget;
@@ -81,11 +79,15 @@ export function PasskeysSection({ passkeys }: { passkeys: Passkey[] }) {
           }, "Passkey added.");
         }}
       >
-        <Field label="Name" name="name" placeholder="e.g. MacBook Touch ID" maxLength={60} />
-        <Button type="submit" kind="tertiary" disabled={pending}>
-          {pending ? "Waiting for your device…" : "Add a passkey"}
-        </Button>
+        <Stack gap={5}>
+          <Field label="Name" name="name" placeholder="e.g. MacBook Touch ID" maxLength={60} />
+          <div>
+            <Button type="submit" kind="tertiary" disabled={pending}>
+              {pending ? "Waiting for your device…" : "Add a passkey"}
+            </Button>
+          </div>
+        </Stack>
       </form>
-    </section>
+    </Panel>
   );
 }

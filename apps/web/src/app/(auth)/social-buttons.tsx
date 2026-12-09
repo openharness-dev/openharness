@@ -1,5 +1,6 @@
 "use client";
 import { Button } from "@carbon/react";
+import { FullWidth } from "./full-width";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import { Alert, NAVIGATING, useAction } from "@/components/form";
 import type { PublicAuthConfig } from "@/env";
@@ -15,27 +16,27 @@ export function SocialButtons({ config, next }: { config: PublicAuthConfig; next
     <>
       <Alert>{error}</Alert>
       {providers.map((p) => (
-        <Button
-          key={p.id}
-          type="button"
-          kind="tertiary"
-          className="block"
-          disabled={pending}
-          onClick={() =>
-            run(async () => {
-              // Redirects to the provider on success.
-              const { error } = await authClient.signIn.social({
-                provider: p.id,
-                callbackURL: next,
-                errorCallbackURL: "/sign-in?error=oauth",
-              });
-              if (error) return errorMessage(error);
-              return NAVIGATING;
-            })
-          }
-        >
-          {pending ? "Redirecting…" : p.label}
-        </Button>
+        <FullWidth key={p.id}>
+          <Button
+            type="button"
+            kind="tertiary"
+            disabled={pending}
+            onClick={() =>
+              run(async () => {
+                // Redirects to the provider on success.
+                const { error } = await authClient.signIn.social({
+                  provider: p.id,
+                  callbackURL: next,
+                  errorCallbackURL: "/sign-in?error=oauth",
+                });
+                if (error) return errorMessage(error);
+                return NAVIGATING;
+              })
+            }
+          >
+            {pending ? "Redirecting…" : p.label}
+          </Button>
+        </FullWidth>
       ))}
     </>
   );

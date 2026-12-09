@@ -2,13 +2,26 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { api } from "@/lib/api";
 import { can, requireOrg } from "@/lib/session";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/carbon";
+import {
+  LinkButton,
+  Panel,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/carbon";
 import { LocalTime } from "@/components/local-time";
 import { Alert } from "@/components/form";
-import { LinkButton } from "@/components/carbon";
 import { AUDIT_ACTIONS as ACTIONS, type AuditEvent } from "@/lib/audit-labels";
 
 export const metadata: Metadata = { title: "Audit log" };
+
+const DESCRIPTION =
+  "Every change to members, invitations, settings and harnesses. Kept for a year, even after the organization is deleted.";
 
 export default async function AuditPage({ searchParams }: { searchParams: Promise<{ before?: string }> }) {
   const { org, role } = await requireOrg();
@@ -19,21 +32,20 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
 
   if (!res.ok) {
     return (
-      <div className="card section">
-        <h2>Audit log</h2>
+      <Panel title="Audit log">
         <Alert>Couldn&apos;t load the audit log: {res.message}</Alert>
-      </div>
+      </Panel>
     );
   }
   const { events, next } = res.data;
   return (
-    <div className="card section">
-      <h2>Audit log</h2>
-      <p>Every change to members, invitations, settings and harnesses. Kept for a year, even after the organization is deleted.</p>
+    <Stack gap={5}>
       {events.length === 0 ? (
-        <p className="empty">Nothing yet.</p>
+        <Panel title="Audit log" description={DESCRIPTION}>
+          <p className="cds--type-body-long-01">Nothing yet.</p>
+        </Panel>
       ) : (
-        <div className="table-card">
+        <TableContainer title="Audit log" description={DESCRIPTION}>
           <Table>
             <TableHead>
               <TableRow>
@@ -46,22 +58,24 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
             <TableBody>
               {events.map((e) => (
                 <TableRow key={e.id}>
-                  <TableCell className="muted">
+                  <TableCell>
                     <LocalTime iso={new Date(e.at).toISOString()} />
                   </TableCell>
                   <TableCell>{e.actorName ?? "Deleted user"}</TableCell>
                   <TableCell>
                     {ACTIONS[e.action] ?? e.action} {e.summary ?? ""}
                   </TableCell>
-                  <TableCell className="muted mono">{e.ip ?? ""}</TableCell>
+                  <TableCell>
+                    <span className="cds--type-code-01">{e.ip ?? ""}</span>
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
-        </div>
+        </TableContainer>
       )}
       {next || before ? (
-        <div className="btn-row mt">
+        <Stack orientation="horizontal" gap={3}>
           {before ? (
             <LinkButton kind="tertiary" href="/settings/org/audit">
               Newest
@@ -72,8 +86,8 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
               Older
             </LinkButton>
           ) : null}
-        </div>
+        </Stack>
       ) : null}
-    </div>
+    </Stack>
   );
 }
