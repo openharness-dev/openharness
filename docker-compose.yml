@@ -8,6 +8,7 @@
 # Only `web` gets a domain in Coolify. Ports are `expose`d to the compose
 # network, never published on the host, so all traffic arrives through
 # Coolify's HTTPS proxy. Running locally? See docker-compose.local.yml.
+# Test instances on this server instead of Cloudflare: docker-compose.preview.yml.
 #
 # Images are built by .github/workflows/images.yml and pulled from ghcr.io,
 # so the server never compiles anything. IMAGE_TAG picks the version: the
@@ -144,37 +145,6 @@ services:
           cpus: "1"
           memory: 1g
 
-  # Test instances ("Test" step): visitors' agents run here, not in builder.
-  # No secrets, no volume, read-only filesystem, no capabilities, and only
-  # web can reach it. Set PREVIEW_RUNTIME=runsc once gVisor is installed on
-  # the server (docs/DEPLOY.md) to run it in a gVisor sandbox.
-  preview:
-    image: ${IMAGE_REGISTRY:-ghcr.io/openharness-dev}/openharness-preview:${IMAGE_TAG:-main}
-    pull_policy: always
-    runtime: ${PREVIEW_RUNTIME:-runc}
-    expose:
-      - "7070"
-    environment:
-      OPENHARNESS_ROLE: preview
-      OPENHARNESS_PUBLIC: "1"
-      OPENHARNESS_TRUST_PROXY: "1"
-    read_only: true
-    tmpfs:
-      - /tmp:size=64m,mode=1777
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    networks:
-      - sandbox
-    restart: unless-stopped
-    deploy:
-      resources:
-        limits:
-          cpus: "0.75"
-          memory: 768m
-          pids: 256
-
   web:
     image: ${IMAGE_REGISTRY:-ghcr.io/openharness-dev}/openharness-web:${IMAGE_TAG:-main}
     pull_policy: always
@@ -196,9 +166,11 @@ services:
       # Behind Cloudflare's proxy: a random value that a Cloudflare rule also
       # adds as X-Edge-Secret, so visitors' addresses can be trusted.
       EDGE_SECRET: ${EDGE_SECRET:-}
-      # Optional: test instances on Cloudflare Containers (edge/preview) instead
-      # of the preview service. Both set, or neither (docs/DEPLOY.md).
-      PREVIEW_INTERNAL_URL: ${PREVIEW_INTERNAL_URL:-http://preview:7070}
+      # Test instances run on Cloudflare Containers (edge/preview): the
+      # Worker's address and its shared secret. Without them the Test step
+      # says test instances are unavailable. To run them on this server
+      # instead, add docker-compose.preview.yml (docs/DEPLOY.md).
+      PREVIEW_INTERNAL_URL: ${PREVIEW_INTERNAL_URL:-}
       PREVIEW_EDGE_SECRET: ${PREVIEW_EDGE_SECRET:-}
       # Optional sign-in providers and bot check; each turns on when set.
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
@@ -216,25 +188,12 @@ services:
         condition: service_started
       builder:
         condition: service_started
-      preview:
-        condition: service_started
-    # web is the only service on both networks: it forwards test-instance
-    # traffic to preview, which cannot reach api, builder or the database.
-    networks:
-      - default
-      - sandbox
     restart: unless-stopped
     deploy:
       resources:
         limits:
           cpus: "0.8"
           memory: 512m
-
-networks:
-  default: {}
-  # Test instances and web only. Not internal: agents call model providers
-  # on the internet (public mode also refuses private addresses after DNS).
-  sandbox: {}
 
 volumes:
   openharness-data:

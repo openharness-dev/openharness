@@ -1,0 +1,53 @@
+# Test instances on this server, for setups without Cloudflare Containers
+# (edge/preview). Add it after docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.preview.yml up -d
+# Coolify deploys one compose file, so there test instances run on Cloudflare.
+services:
+  # Test instances ("Test" step): visitors' agents run here, not in builder.
+  # No secrets, no volume, read-only filesystem, no capabilities, and only
+  # web can reach it. Set PREVIEW_RUNTIME=runsc once gVisor is installed on
+  # the server (docs/DEPLOY.md) to run it in a gVisor sandbox.
+  preview:
+    image: ${IMAGE_REGISTRY:-ghcr.io/openharness-dev}/openharness-preview:${IMAGE_TAG:-main}
+    pull_policy: always
+    runtime: ${PREVIEW_RUNTIME:-runc}
+    expose:
+      - "7070"
+    environment:
+      OPENHARNESS_ROLE: preview
+      OPENHARNESS_PUBLIC: "1"
+      OPENHARNESS_TRUST_PROXY: "1"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - sandbox
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "0.75"
+          memory: 768m
+          pids: 256
+
+  web:
+    environment:
+      PREVIEW_INTERNAL_URL: http://preview:7070
+    depends_on:
+      preview:
+        condition: service_started
+    # web is the only service on both networks: it forwards test-instance
+    # traffic to preview, which cannot reach api, builder or the database.
+    networks:
+      - default
+      - sandbox
+
+networks:
+  default: {}
+  # Test instances and web only. Not internal: agents call model providers
+  # on the internet (public mode also refuses private addresses after DNS).
+  sandbox: {}

@@ -3,7 +3,7 @@
 # http://localhost:3000. With no proxy in front, client IPs come from the
 # connection rather than headers.
 # Everything is built from this checkout rather than pulled from ghcr.io.
-#   docker compose -f docker-compose.yml -f docker-compose.local.yml up --build
+#   docker compose -f docker-compose.yml -f docker-compose.preview.yml -f docker-compose.local.yml up --build
 services:
   db:
     image: postgres:16-alpine

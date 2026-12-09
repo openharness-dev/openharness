@@ -42,7 +42,7 @@ Then open http://127.0.0.1:7070.
 For the full stack (web app, API, builder, test instances, Postgres, Mailpit):
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.local.yml up --build
+docker compose -f docker-compose.yml -f docker-compose.preview.yml -f docker-compose.local.yml up --build
 ```
 
 Then open http://localhost:3000. Emails (verification, invites) land in Mailpit at http://localhost:8025. To run the services without Docker, see [Running the stack locally](docs/DEPLOY.md#running-the-stack-locally).
