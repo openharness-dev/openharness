@@ -27,7 +27,7 @@ migrate (one-shot) ─▶ applies ./apps/web/drizzle migrations before api and w
   sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
   echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
   ```
-- **Move load off the server before resizing it.** Test instances and builds can run on Cloudflare Containers ([test instances](#test-instances-on-cloudflare-containers-optional), [builds](#builds-on-cloudflare-containers-optional)). Building Docker images in CI instead of on the server is planned for the same reason.
+- **Move load off the server before resizing it.** Test instances and builds can run on Cloudflare Containers ([test instances](#test-instances-on-cloudflare-containers), [builds](#builds-on-cloudflare-containers-optional)). Building Docker images in CI instead of on the server is planned for the same reason.
 - **Resize to 4 vCPU / 8 GB** only if swap still stays above 1 GB, p95 latency passes 300 ms, or builds queue for more than 30 s after that. Then raise the builder to `cpus: "3"`, `memory: 4g` and `OPENHARNESS_BUILD_CONCURRENCY: "2"`.
 - **CPU limits must never add up past what one service could use alone on the host:** a single limit above the host's CPU count stops Docker from starting that container.
 - **Disk:** about 1 GB for the build cache (≈600 MB once all six targets are warm), plus images (~1.5 GB for the builder, which carries the Go toolchain; ~250 MB for web).
@@ -108,16 +108,15 @@ The server's own address still answers directly, so this doesn't stop an attacke
    | `OIDC_SIGNING_KEY` | Signs the 5-minute tokens that customers' AWS accounts trust for cloud connections. Generate once per environment (see [Cloud deployments](#cloud-deployments-aws)); changing it breaks every existing connection until it is checked again. Unset: a throwaway key, so connections break on each restart. | yes |
    | `MAX_DOWNLOADABLE_HARNESSES` | optional: how many harnesses an organization can download binaries for, default `1` (`0` = unlimited). More builds of a harness that already has one, other versions and platforms included, are always allowed; deleting a harness frees its place. Per-plan limits replace this with billing. | no |
    | `RUN_DOMAIN` | optional: deployments get `https://<name>.<RUN_DOMAIN>`; default `run.openharness.tech` | no |
-   | `PREVIEW_INTERNAL_URL`, `PREVIEW_EDGE_SECRET` | optional: run test instances on Cloudflare Containers instead of the `preview` service; see [Test instances on Cloudflare Containers](#test-instances-on-cloudflare-containers-optional). Read when the app runs, so a redeploy is enough to switch. | secret: yes |
+   | `PREVIEW_INTERNAL_URL`, `PREVIEW_EDGE_SECRET` | needed for the **Test** step: test instances run on Cloudflare Containers; see [Test instances on Cloudflare Containers](#test-instances-on-cloudflare-containers). Without them the Test step says test instances are unavailable. Read when the app runs, so a redeploy is enough. | secret: `PREVIEW_EDGE_SECRET` |
    | `BUILDER_REMOTE_URL`, `BUILD_EDGE_SECRET`, `BUILDER_TARGET` | optional: compile builds on Cloudflare Containers, then switch the builder to its slim image (`builder-slim`); see [Builds on Cloudflare Containers](#builds-on-cloudflare-containers-optional). | secret: `BUILD_EDGE_SECRET` |
-   | `PREVIEW_RUNTIME` | optional: `runsc` once gVisor is installed on the server (see [Test instances in a gVisor sandbox](#test-instances-in-a-gvisor-sandbox)); unset means `runc` | no |
    | `OPENHARNESS_SIGNING_KEY` | optional: a base64 Ed25519 seed for signing downloads. Unset, the builder makes one on first start and keeps it on the volume (see [Signed downloads](#signed-downloads)). | yes |
 
    The API reads `SITE_URL` too (as the expected token issuer). Enable **"Include Source Commit in Build"** so `SOURCE_COMMIT` reaches the containers.
 5. **Volume:** `openharness-data` is created from the compose file and mounted at `/data` in `builder`: the Go build cache, cached version builds (`/data/openharness/artifacts`, pruned 30 days after the last download) and the download-signing key (`/data/openharness/signing.key`).
 6. **Deploy**, then open `https://app.openharness.tech`, create an account, click the link in the verification email, and open **Org → Audit log**: it should list "Created the organization". That one page exercises the web app, email, the database, the Go API and its token check.
 
-Health checks come from the Dockerfiles: `web` → `/healthz`, `api` → `/healthz` (liveness; `/readyz` also checks the database), `builder` and `preview` → `/healthz`.
+Health checks come from the Dockerfiles: `web` → `/healthz`, `api` → `/healthz` (liveness; `/readyz` also checks the database), `builder` → `/healthz`.
 
 ## Prebuilt images
 
@@ -226,9 +225,15 @@ pg_restore --no-owner --exit-on-error --dbname "$NEW_DATABASE_URL" backup.dump
 
 Practice this once before you need it.
 
-## Test instances in a gVisor sandbox
+## Test instances on your own server (gVisor)
 
-The **Test** step runs a visitor's agent on the server. Those test instances run in their own service, `preview`. It uses the same binary in a previews-only role, on a distroless image:
+The Coolify deploy runs test instances on Cloudflare Containers (next section) and has no `preview` service. Without Cloudflare, run them on the server with the `docker-compose.preview.yml` override:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.preview.yml up -d
+```
+
+Coolify deploys a single compose file, so this is for plain Docker Compose. The override adds the `preview` service and points `web` at it. That service uses the same binary in a previews-only role, on a distroless image:
 - no shell and no Go toolchain;
 - no secrets and no volume;
 - a read-only filesystem and no Linux capabilities;
@@ -253,7 +258,7 @@ On top of that, `preview` can run under [gVisor](https://gvisor.dev) (`runsc`). 
    ```bash
    docker info --format '{{json .Runtimes}}'
    ```
-3. In Coolify, set `PREVIEW_RUNTIME` to `runsc` on the resource, then **Reload Compose File** and **Redeploy**.
+3. Set `PREVIEW_RUNTIME=runsc` in the environment (or `.env`) and run the `docker compose ... up -d` command above again.
 4. Check that it took effect. The output should be `runsc`:
    ```bash
    docker inspect -f '{{.HostConfig.Runtime}}' $(docker ps -qf name=preview)
@@ -261,11 +266,11 @@ On top of that, `preview` can run under [gVisor](https://gvisor.dev) (`runsc`). 
 
 Without `PREVIEW_RUNTIME`, `preview` runs with Docker's default runtime, `runc`, and keeps every other restriction. If `PREVIEW_RUNTIME=runsc` is set on a server without gVisor, the `preview` container fails to start, and so does `web`, which waits for it. Install gVisor first.
 
-The `sandbox` network is only for `web` and `preview`. Coolify may also attach every service to the resource's own network. That's why public mode doesn't rely on networks alone: it refuses connections to private addresses after DNS resolution, wherever the preview runs.
+The `sandbox` network is only for `web` and `preview`. A platform may also attach every service to its own network (Coolify does). That's why public mode doesn't rely on networks alone: it refuses connections to private addresses after DNS resolution, wherever the preview runs.
 
-## Test instances on Cloudflare Containers (optional)
+## Test instances on Cloudflare Containers
 
-Instead of the shared `preview` service, test instances can run on [Cloudflare Containers](https://developers.cloudflare.com/containers/). Each one gets its own small container (a microVM with 1/4 vCPU and 1 GiB), started when the visitor clicks **Test** and stopped 30 minutes after their last message, or an hour after it started, whichever comes first. That isolates visitors from each other and takes test instances off the server.
+This is where the Coolify deploy runs test instances. Instead of one shared `preview` service, they run on [Cloudflare Containers](https://developers.cloudflare.com/containers/). Each one gets its own small container (a microVM with 1/4 vCPU and 1 GiB), started when the visitor clicks **Test** and stopped 30 minutes after their last message, or an hour after it started, whichever comes first. That isolates visitors from each other and takes test instances off the server.
 
 How it fits together (`edge/preview`):
 - The web app forwards `/api/preview` and `/preview/*` to a Worker, adding a shared secret and the signed-in user's ID (`apps/web/src/lib/preview-proxy.ts`). The Worker refuses anything without the secret.
@@ -290,7 +295,7 @@ Setup, staging first:
 5. **Point the app at it.** In Coolify, on that environment's resource, set `PREVIEW_INTERNAL_URL` to the Worker's address and `PREVIEW_EDGE_SECRET` to the same value as the GitHub environment secret, then redeploy.
 6. **Check it.** Open a harness, go to **Test**, start an instance and send a message. The reply should stream in as before. In Cloudflare, **Workers & Pages → openharness-preview-<environment> → Containers** lists the running container.
 
-To go back, clear `PREVIEW_INTERNAL_URL` and `PREVIEW_EDGE_SECRET` and redeploy: the app uses the `preview` service again. Keep that service until the Containers version has run on production for a while.
+The server-side `preview` service was retired from the Coolify deploy on 2026-12-09. To run test instances on a server again, use plain Docker Compose with `docker-compose.preview.yml` (previous section).
 
 ## Builds on Cloudflare Containers (optional)
 
@@ -304,7 +309,7 @@ How it fits together (`edge/builder`):
 
 Cost: billed only while a container runs, mostly memory (6 GiB, about $0.054 an hour after the 25 GiB-hours included); CPU is billed as it is used. A burst of builds plus the 10-minute idle stop comes to about a cent.
 
-Setup, staging first (the Workers Paid plan, tokens and GitHub environments from [Test instances on Cloudflare Containers](#test-instances-on-cloudflare-containers-optional) are shared):
+Setup, staging first (the Workers Paid plan, tokens and GitHub environments from [Test instances on Cloudflare Containers](#test-instances-on-cloudflare-containers) are shared):
 
 1. **A shared secret.** Add `BUILD_EDGE_SECRET` (its own `openssl rand -hex 32`) to the GitHub environment.
 2. **Deploy the Worker.** Pushing to `staging` deploys it, or run **Actions → Builds on Cloudflare → Run workflow**. The first deploy builds the compiler image (the Go toolchain plus a warmed cache, under 1 GB) and takes several minutes. The log ends with `https://openharness-builder-<environment>.<your-subdomain>.workers.dev`.
@@ -348,7 +353,7 @@ Each environment (staging, production) should have its own key and its own `BUIL
 ## Running the stack locally
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.local.yml up --build   # http://localhost:3000
+docker compose -f docker-compose.yml -f docker-compose.preview.yml -f docker-compose.local.yml up --build   # http://localhost:3000
 ```
 
 The local override adds a throwaway Postgres in place of Neon and [Mailpit](http://localhost:8025), which catches every email (verification links, invites). CI runs exactly this: it signs up, verifies through Mailpit, and loads the dashboard and the audit log, then checks the builder bridge and the security headers.
@@ -401,10 +406,10 @@ Previews run a stranger's spec on your server, so public mode applies these rule
 | Abuse and cost | Per-IP token buckets: 20 builds/h, 30 test instances/h, 120 messages/h. At most 2 test instances per visitor and 40 overall. Idle instances close after 30 min. |
 | Clickjacking / MIME sniffing | `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` |
 
-Previews run in the separate `preview` service, with no secrets, no volume, a read-only filesystem and no capabilities. With `PREVIEW_RUNTIME=runsc` they also run under gVisor (see [above](#test-instances-in-a-gvisor-sandbox)).
+On Cloudflare Containers (the Coolify deploy) each test instance has its own microVM with no secrets. On your own server they run in the separate `preview` service, with no secrets, no volume, a read-only filesystem and no capabilities, and under gVisor with `PREVIEW_RUNTIME=runsc` (see [above](#test-instances-on-your-own-server-gvisor)).
 
 **Not covered:**
-- Test instances share one `preview` process. `read_file`, `list_dir` and `write_file` are confined to each instance's temp directory. A bug in that path check could expose another visitor's instance in the same process, but not the builder, the database or other services.
+- On your own server, test instances share one `preview` process. `read_file`, `list_dir` and `write_file` are confined to each instance's temp directory. A bug in that path check could expose another visitor's instance in the same process, but not the builder, the database or other services.
 - For per-visitor isolation, run each preview in its own microVM (e.g. Fly Machines or Firecracker) and keep `preview` as the router. That is Phase 4 in the plan.
 
 ## Running elsewhere

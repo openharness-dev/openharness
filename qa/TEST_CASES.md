@@ -2267,7 +2267,7 @@ _Full stack (Env S: staging or local compose). AWS steps need a real AWS account
   2. Start a second and a third instance.
   3. `curl -X POST <worker>/api/preview` without the secret.
   4. Clear both settings, redeploy, start an instance.
-- **Expected:** The reply streams in and the Worker's Containers tab lists a running container. The third start closes the first (its chat says the instance expired). An instance kept busy stops an hour after it started. Without the secret the Worker answers 404. With the settings cleared, test instances run on the server's preview service again.
+- **Expected:** The reply streams in and the Worker's Containers tab lists a running container. The third start closes the first (its chat says the instance expired). An instance kept busy stops an hour after it started. Without the secret the Worker answers 404. With the settings cleared, the Test step says test instances are unavailable (the Coolify deploy has no preview service).
 
 ### CLD-19 · Builds on Cloudflare Containers
 `P0` · Functional · Env D
