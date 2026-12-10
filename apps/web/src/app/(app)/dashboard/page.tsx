@@ -140,7 +140,7 @@ export default async function Dashboard() {
                         <TableRow key={h.id}>
                           <TableCell className="w-full">
                             <TextLink href={`/harnesses/${h.id}`}>{h.name}</TextLink>
-                            <div className="text-xs text-muted-foreground">
+                            <div className="mt-1 text-xs text-muted-foreground">
                               <LocalTime iso={h.updatedAt} />
                             </div>
                           </TableCell>
@@ -189,7 +189,7 @@ export default async function Dashboard() {
                       <TableRow key={c.id}>
                         <TableCell className="w-full">
                           <strong>{c.name}</strong>
-                          <div className="font-mono text-xs text-muted-foreground">
+                          <div className="mt-1 font-mono text-xs text-muted-foreground">
                             AWS {c.accountId} · {c.defaultRegion}
                           </div>
                         </TableCell>
@@ -232,7 +232,7 @@ export default async function Dashboard() {
                         <TableRow key={d.id}>
                           <TableCell className="w-full">
                             <TextLink href={`/deployments/${d.id}`}>{d.harnessName}</TextLink>
-                            <div className="text-xs text-muted-foreground">
+                            <div className="mt-1 text-xs text-muted-foreground">
                               {d.environment} v{d.version} · {d.connectionName} · {d.region}
                             </div>
                           </TableCell>
@@ -268,7 +268,7 @@ export default async function Dashboard() {
                         <TableRow key={e.id}>
                           <TableCell className="w-full">
                             {describeAudit(e)}
-                            <div className="text-xs text-muted-foreground">
+                            <div className="mt-1 text-xs text-muted-foreground">
                               {e.actorName ?? "Deleted user"} · <LocalTime iso={new Date(e.at).toISOString()} />
                             </div>
                           </TableCell>

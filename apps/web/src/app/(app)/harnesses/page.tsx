@@ -46,7 +46,7 @@ export default async function HarnessesPage() {
                 <TableRow key={h.id}>
                   <TableCell>
                     <TextLink href={`/harnesses/${h.id}`}>{h.name}</TextLink>
-                    {h.description ? <div className="text-xs text-muted-foreground">{h.description}</div> : null}
+                    {h.description ? <div className="mt-1 text-xs text-muted-foreground">{h.description}</div> : null}
                   </TableCell>
                   <TableCell>
                     {h.latestVersion ? (
