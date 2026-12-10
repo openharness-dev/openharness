@@ -1,7 +1,9 @@
 "use client";
-import Link from "next/link";
 import { useState } from "react";
-import { Button, Checkbox } from "@carbon/react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { TextLink } from "@/components/page";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import { Alert, Field, NAVIGATING, useAction } from "@/components/form";
 
@@ -11,7 +13,6 @@ export function TwoFactorForm() {
   return (
     <>
       <form
-        className="form"
         onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
@@ -27,34 +28,39 @@ export function TwoFactorForm() {
           });
         }}
       >
-        <Alert>{error}</Alert>
-        {backup ? (
-          <Field key="backup" label="Backup code" name="code" autoComplete="one-time-code" required className="code" />
-        ) : (
-          <Field
-            key="totp"
-            label="Code"
-            name="code"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            pattern="[0-9 ]{6,7}"
-            required
-            autoFocus
-            className="code"
-          />
-        )}
-        <Checkbox id="trust" name="trust" labelText="Trust this device for 30 days" />
-        <Button type="submit" className="block" disabled={pending}>
-          {pending ? "Checking…" : "Verify"}
-        </Button>
+        <div className="flex flex-col gap-6">
+          <Alert>{error}</Alert>
+          {backup ? (
+            <Field key="backup" label="Backup code" name="code" autoComplete="one-time-code" required />
+          ) : (
+            <Field
+              key="totp"
+              label="Code"
+              name="code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9 ]{6,7}"
+              required
+              autoFocus
+            />
+          )}
+          <div className="flex items-center gap-2">
+            <Checkbox id="trust" name="trust" />
+            <Label htmlFor="trust">Trust this device for 30 days</Label>
+          </div>
+          <Button type="submit" className="w-full" disabled={pending}>
+            {pending ? "Checking…" : "Verify"}
+          </Button>
+        </div>
       </form>
-      <p className="auth-alt">
-        <button type="button" className="linklike" onClick={() => setBackup(!backup)}>
+      <div className="flex flex-col items-start gap-2">
+        <Button type="button" variant="ghost" size="sm" onClick={() => setBackup(!backup)}>
           {backup ? "Use your authenticator app" : "Lost your device? Use a backup code"}
-        </button>
-        <br />
-        <Link href="/sign-in">Back to sign in</Link>
-      </p>
+        </Button>
+        <p>
+          <TextLink href="/sign-in">Back to sign in</TextLink>
+        </p>
+      </div>
     </>
   );
 }

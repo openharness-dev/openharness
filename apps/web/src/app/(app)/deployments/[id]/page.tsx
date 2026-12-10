@@ -6,18 +6,16 @@ import { statusPill, type DeploymentDetail } from "@/lib/deploy-types";
 import { can, requireOrg } from "@/lib/session";
 import { LocalTime } from "@/components/local-time";
 import { Alert } from "@/components/form";
+import { CodeBlock } from "@/components/code-block";
+import { Page, PageHeader, Panel, StatusTag, TableFrame } from "@/components/page";
 import {
   Breadcrumb,
   BreadcrumbItem,
-  CodeSnippet,
-  StatusTag,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/carbon";
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AutoRefresh, DestroyButton, KeysPanel, RetryButton } from "./controls";
 
 export const metadata: Metadata = { title: "Deployment" };
@@ -30,9 +28,9 @@ export default async function DeploymentPage({ params }: { params: Promise<{ id:
   if (!res.ok && res.status === 404) notFound();
   if (!res.ok) {
     return (
-      <main className="page">
+      <Page>
         <Alert>Couldn&apos;t load this deployment: {res.message}</Alert>
-      </main>
+      </Page>
     );
   }
   const d = res.data;
@@ -44,63 +42,78 @@ export default async function DeploymentPage({ params }: { params: Promise<{ id:
   const secretExample = JSON.stringify(Object.fromEntries(needed.map((n) => [n, "…"])));
 
   return (
-    <main className="page">
-      <Breadcrumb className="crumbs">
-        <BreadcrumbItem>
-          <Link href="/deployments">Deployments</Link>
-        </BreadcrumbItem>
-        <BreadcrumbItem>
-          <Link href={`/harnesses/${d.harnessId}`}>{d.harnessName}</Link>
-        </BreadcrumbItem>
-      </Breadcrumb>
-      <h1 className="page-title">
-        {d.harnessName} <StatusTag tone="muted">{d.environment}</StatusTag>{" "}
-        <StatusTag tone={statusPill[d.status]}>{d.status}</StatusTag>
-      </h1>
-      <p className="page-sub">
-        v{d.version} on {d.instanceType} in {d.region} ({d.connectionName})
-        {d.statusMessage && d.status !== "failed" ? ` · ${d.statusMessage}` : ""}
-      </p>
+    <Page>
+      <PageHeader
+        breadcrumb={
+          <Breadcrumb>
+            <BreadcrumbList>
+              <BreadcrumbItem>
+                <BreadcrumbLink asChild>
+                  <Link href="/deployments">Deployments</Link>
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
+                <BreadcrumbLink asChild>
+                  <Link href={`/harnesses/${d.harnessId}`}>{d.harnessName}</Link>
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
+        }
+        title={
+          <>
+            {d.harnessName} <StatusTag tone="muted">{d.environment}</StatusTag>{" "}
+            <StatusTag tone={statusPill[d.status]}>{d.status}</StatusTag>
+          </>
+        }
+        description={
+          <>
+            v{d.version} on {d.instanceType} in {d.region} ({d.connectionName})
+            {d.statusMessage && d.status !== "failed" ? ` · ${d.statusMessage}` : ""}
+          </>
+        }
+      />
 
       {changing ? <AutoRefresh /> : null}
       {d.status === "failed" && canChange ? (
-        <section className="card section">
-          <h2>Deployment failed</h2>
-          <p>{d.statusMessage}</p>
-          <p className="muted small">Every step is safe to repeat: Retry continues from whatever already exists in your account.</p>
+        <Panel title="Deployment failed" description={d.statusMessage}>
+          <p className="text-xs text-muted-foreground">
+            Every step is safe to repeat: Retry continues from whatever already exists in your account.
+          </p>
           <RetryButton deploymentId={d.id} />
-        </section>
+        </Panel>
       ) : null}
 
       {secretName && needed.length && live ? (
-        <section className="card section">
-          <h2>Your model keys</h2>
-          <p>
-            The agent reads {needed.join(", ")} from the secret <span className="mono">{secretName}</span> in your AWS account
-            ({d.region}). OpenHarness created it empty and never reads it. Set the value{needed.length > 1 ? "s" : ""} in the AWS
-            console (Secrets Manager → {secretName} → Retrieve secret value → Edit), or:
-          </p>
-          <CodeSnippet type="multi" feedback="Copied" className="verify-snippet">{`aws secretsmanager put-secret-value --region ${d.region} \\
+        <Panel
+          title="Your model keys"
+          description={
+            <>
+              The agent reads {needed.join(", ")} from the secret <code className="font-mono text-xs">{secretName}</code> in your AWS
+              account ({d.region}). OpenHarness created it empty and never reads it. Set the value{needed.length > 1 ? "s" : ""} in the AWS
+              console (Secrets Manager → {secretName} → Retrieve secret value → Edit), or:
+            </>
+          }
+        >
+          <CodeBlock>{`aws secretsmanager put-secret-value --region ${d.region} \\
   --secret-id ${secretName} \\
-  --secret-string '${secretExample}'`}</CodeSnippet>
-          <p className="muted small">
+  --secret-string '${secretExample}'`}</CodeBlock>
+          <p className="text-xs text-muted-foreground">
             The agent picks it up within 5 minutes.{" "}
             {d.heartbeat?.ready === false ? "Right now it reports not ready, most likely because a key is missing." : null}
           </p>
-        </section>
+        </Panel>
       ) : null}
 
-      <section className="card section">
-        <h2>Endpoint</h2>
+      <Panel title="Endpoint">
         {d.endpointUrl ? (
-          <CodeSnippet type="single" feedback="Copied" className="verify-snippet">
-            {d.endpointUrl}
-          </CodeSnippet>
+          <CodeBlock>{d.endpointUrl}</CodeBlock>
         ) : null}
         {d.status === "active" ? (
-          <CodeSnippet type="multi" feedback="Copied" className="verify-snippet">{`curl ${d.endpointUrl}/chat/completions \\\n  -H "Authorization: Bearer $OPENHARNESS_API_KEY" -H "Content-Type: application/json" \\\n  -d '{"model":"agent","messages":[{"role":"user","content":"hi"}]}'`}</CodeSnippet>
+          <CodeBlock>{`curl ${d.endpointUrl}/chat/completions \\\n  -H "Authorization: Bearer $OPENHARNESS_API_KEY" -H "Content-Type: application/json" \\\n  -d '{"model":"agent","messages":[{"role":"user","content":"hi"}]}'`}</CodeBlock>
         ) : (
-          <p className="muted">
+          <p>
             {d.status === "pending" || d.status === "provisioning"
               ? "Serves requests once the deployment is active."
               : d.status === "failed"
@@ -108,7 +121,7 @@ export default async function DeploymentPage({ params }: { params: Promise<{ id:
                 : "Not serving."}
           </p>
         )}
-        <p className="muted small">
+        <p className="text-xs text-muted-foreground">
           Last heartbeat:{" "}
           {d.lastHeartbeatAt ? (
             <>
@@ -121,30 +134,31 @@ export default async function DeploymentPage({ params }: { params: Promise<{ id:
             "none yet"
           )}
         </p>
-      </section>
+      </Panel>
 
       <KeysPanel deploymentId={d.id} keys={d.keys} canChange={canChange && live} />
 
-      <section className="card section">
-        <h2>Usage (last 30 days)</h2>
+      <Panel title="Usage (last 30 days)">
         {d.usage.length === 0 ? (
-          <p className="empty">No traffic reported yet. Agents report counts every minute: never prompts or replies.</p>
+          <p>No traffic reported yet. Agents report counts every minute: never prompts or replies.</p>
         ) : (
-          <div className="table-card">
-            <Table>
-              <TableHead>
+          <TableFrame>
+            <Table aria-label="Usage (last 30 days)">
+              <TableHeader>
                 <TableRow>
-                  <TableHeader>Day (UTC)</TableHeader>
-                  <TableHeader>Requests</TableHeader>
-                  <TableHeader>Errors</TableHeader>
-                  <TableHeader>Tokens in / out</TableHeader>
-                  <TableHeader>p95</TableHeader>
+                  <TableHead>Day (UTC)</TableHead>
+                  <TableHead>Requests</TableHead>
+                  <TableHead>Errors</TableHead>
+                  <TableHead>Tokens in / out</TableHead>
+                  <TableHead>p95</TableHead>
                 </TableRow>
-              </TableHead>
+              </TableHeader>
               <TableBody>
                 {d.usage.map((u) => (
                   <TableRow key={u.day}>
-                    <TableCell className="mono">{u.day}</TableCell>
+                    <TableCell>
+                      <span className="font-mono text-xs">{u.day}</span>
+                    </TableCell>
                     <TableCell>{u.requests.toLocaleString("en")}</TableCell>
                     <TableCell>{u.errors.toLocaleString("en")}</TableCell>
                     <TableCell>
@@ -155,28 +169,38 @@ export default async function DeploymentPage({ params }: { params: Promise<{ id:
                 ))}
               </TableBody>
             </Table>
-          </div>
+          </TableFrame>
         )}
-      </section>
+      </Panel>
 
-      <section className="card section">
-        <h2>Events</h2>
-        {d.events.length === 0 ? <p className="empty">No events yet.</p> : null}
-        <ul className="events">
-          {d.events.map((e, i) => (
-            <li key={i}>
-              <span className="muted small">
-                <LocalTime iso={e.at} />
-              </span>{" "}
-              <strong>{e.kind.replaceAll("_", " ")}</strong>
-              {e.message ? ` ${e.message}` : ""}
-              {e.actor ? <span className="muted"> · {e.actor}</span> : null}
-            </li>
-          ))}
-        </ul>
-      </section>
+      <Panel title="Events">
+        {d.events.length === 0 ? (
+          <p>No events yet.</p>
+        ) : (
+          <TableFrame>
+            <Table aria-label="Events">
+              <TableBody>
+                {d.events.map((e, i) => (
+                  <TableRow key={i}>
+                    <TableCell>
+                      <span className="text-xs text-muted-foreground">
+                        <LocalTime iso={e.at} />
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <strong>{e.kind.replaceAll("_", " ")}</strong>
+                      {e.message ? ` ${e.message}` : ""}
+                      {e.actor ? <span className="text-xs text-muted-foreground"> · {e.actor}</span> : null}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableFrame>
+        )}
+      </Panel>
 
       {canChange && live ? <DestroyButton deploymentId={d.id} name={d.slug} /> : null}
-    </main>
+    </Page>
   );
 }

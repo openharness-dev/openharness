@@ -1,22 +1,16 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import {
-  Button,
-  Select,
-  SelectItem,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  Tag,
-} from "@carbon/react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import { ROLE_HELP, ROLE_LABELS, type Role } from "@/lib/permissions";
 import { Alert, Field, useAction, useConfirm } from "@/components/form";
 import { LocalTime } from "@/components/local-time";
+import { Panel, TableFrame } from "@/components/page";
 
 type Member = { id: string; userId: string; role: Role; name: string; email: string };
 
@@ -44,42 +38,36 @@ export function MembersSection({
   const editable = (m: Member) => canManage && m.userId !== meId && (m.role !== "owner" || actorRole === "owner");
 
   return (
-    <section className="card section">
+    <Panel title="Members">
       {dialog}
-      <h2>Members</h2>
       <Alert>{error}</Alert>
       <Alert kind="ok">{done}</Alert>
-      <div className="table-card">
+      <TableFrame>
         <Table>
-          <TableHead>
+          <TableHeader>
             <TableRow>
-              <TableHeader scope="col">Name</TableHeader>
-              <TableHeader scope="col">Email</TableHeader>
-              <TableHeader scope="col">Role</TableHeader>
-              <TableHeader scope="col">
+              <TableHead scope="col">Name</TableHead>
+              <TableHead scope="col">Email</TableHead>
+              <TableHead scope="col">Role</TableHead>
+              <TableHead scope="col">
                 <span className="sr-only">Actions</span>
-              </TableHeader>
+              </TableHead>
             </TableRow>
-          </TableHead>
+          </TableHeader>
           <TableBody>
             {members.map((m) => (
               <TableRow key={m.id}>
                 <TableCell>
                   {m.name}{" "}
-                  {m.userId === meId ? (
-                    <Tag type="gray" size="sm">
-                      You
-                    </Tag>
-                  ) : null}
+                  {m.userId === meId ? <Badge variant="secondary">You</Badge> : null}
                 </TableCell>
-                <TableCell className="muted">{m.email}</TableCell>
+                <TableCell>{m.email}</TableCell>
                 <TableCell>
                   {editable(m) ? (
-                    <Select
+                    <NativeSelect
                       id={`role-${m.id}`}
                       size="sm"
-                      hideLabel
-                      labelText={`Role for ${m.email}`}
+                      aria-label={`Role for ${m.email}`}
                       value={roles[m.id] ?? m.role}
                       disabled={pending}
                       onChange={(e) => {
@@ -100,18 +88,20 @@ export function MembersSection({
                       }}
                     >
                       {Array.from(new Set([m.role, ...assignable])).map((r) => (
-                        <SelectItem key={r} value={r} text={ROLE_LABELS[r]} />
+                        <NativeSelectOption key={r} value={r}>
+                          {ROLE_LABELS[r]}
+                        </NativeSelectOption>
                       ))}
-                    </Select>
+                    </NativeSelect>
                   ) : (
                     ROLE_LABELS[m.role]
                   )}
                 </TableCell>
-                <TableCell className="actions">
+                <TableCell className="text-right">
                   {editable(m) ? (
                     <Button
                       type="button"
-                      kind="danger--tertiary"
+                      variant="outline"
                       size="sm"
                       disabled={pending}
                       onClick={async () => {
@@ -137,8 +127,8 @@ export function MembersSection({
             ))}
           </TableBody>
         </Table>
-      </div>
-    </section>
+      </TableFrame>
+    </Panel>
   );
 }
 
@@ -149,11 +139,8 @@ export function InviteSection({ orgId, invites, assignable }: { orgId: string; i
   const { pending, error, done, run } = useAction();
   const [role, setRole] = useState<Role>(assignable.includes("developer") ? "developer" : assignable[0]);
   return (
-    <section className="card section">
-      <h2>Invite people</h2>
-      <p>They get an email with a link that works for 7 days, only for that email address.</p>
+    <Panel title="Invite people" description="They get an email with a link that works for 7 days, only for that email address.">
       <form
-        className="form"
         onSubmit={(e) => {
           e.preventDefault();
           const form = e.currentTarget;
@@ -168,46 +155,64 @@ export function InviteSection({ orgId, invites, assignable }: { orgId: string; i
           }, `Invitation sent to ${email}.`);
         }}
       >
-        <Alert>{error}</Alert>
-        <Alert kind="ok">{done}</Alert>
-        <div className="form-row">
+        <div className="flex flex-col gap-4">
+          <Alert>{error}</Alert>
+          <Alert kind="ok">{done}</Alert>
           <Field label="Email" name="email" type="email" required />
-          <Select id="invite-role" name="role" labelText="Role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
-            {assignable.map((r) => (
-              <SelectItem key={r} value={r} text={ROLE_LABELS[r]} />
-            ))}
-          </Select>
-          <Button type="submit" disabled={pending}>
-            {pending ? "Sending…" : "Send invite"}
-          </Button>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="invite-role">Role</Label>
+            <NativeSelect
+              id="invite-role"
+              name="role"
+              className="w-full"
+              value={role}
+              onChange={(e) => setRole(e.target.value as Role)}
+              aria-describedby={role ? "invite-role-help" : undefined}
+            >
+              {assignable.map((r) => (
+                <NativeSelectOption key={r} value={r}>
+                  {ROLE_LABELS[r]}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+            {role ? (
+              <p id="invite-role-help" className="text-xs text-muted-foreground">
+                {ROLE_HELP[role]}
+              </p>
+            ) : null}
+          </div>
+          <div>
+            <Button type="submit" disabled={pending}>
+              {pending ? "Sending…" : "Send invite"}
+            </Button>
+          </div>
         </div>
-        {role ? <p className="muted small role-help">{ROLE_HELP[role]}</p> : null}
       </form>
       {invites.length ? (
-        <div className="table-card">
+        <TableFrame>
           <Table>
-            <TableHead>
+            <TableHeader>
               <TableRow>
-                <TableHeader scope="col">Pending</TableHeader>
-                <TableHeader scope="col">Role</TableHeader>
-                <TableHeader scope="col">Expires</TableHeader>
-                <TableHeader scope="col">
+                <TableHead scope="col">Pending</TableHead>
+                <TableHead scope="col">Role</TableHead>
+                <TableHead scope="col">Expires</TableHead>
+                <TableHead scope="col">
                   <span className="sr-only">Actions</span>
-                </TableHeader>
+                </TableHead>
               </TableRow>
-            </TableHead>
+            </TableHeader>
             <TableBody>
               {invites.map((i) => (
                 <TableRow key={i.id}>
                   <TableCell>{i.email}</TableCell>
                   <TableCell>{ROLE_LABELS[i.role as Role] ?? i.role}</TableCell>
-                  <TableCell className="muted">
+                  <TableCell>
                     <LocalTime iso={i.expiresAt} dateOnly />
                   </TableCell>
-                  <TableCell className="actions">
+                  <TableCell className="text-right">
                     <Button
                       type="button"
-                      kind="tertiary"
+                      variant="outline"
                       size="sm"
                       disabled={pending}
                       onClick={() =>
@@ -225,8 +230,8 @@ export function InviteSection({ orgId, invites, assignable }: { orgId: string; i
               ))}
             </TableBody>
           </Table>
-        </div>
+        </TableFrame>
       ) : null}
-    </section>
+    </Panel>
   );
 }

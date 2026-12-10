@@ -1,5 +1,6 @@
 "use client";
-import { Button } from "@carbon/react";
+import { GithubLogoIcon, GoogleLogoIcon } from "@phosphor-icons/react/ssr";
+import { Button } from "@/components/ui/button";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import { Alert, NAVIGATING, useAction } from "@/components/form";
 import type { PublicAuthConfig } from "@/env";
@@ -7,8 +8,8 @@ import type { PublicAuthConfig } from "@/env";
 export function SocialButtons({ config, next }: { config: PublicAuthConfig; next: string }) {
   const { pending, error, run } = useAction();
   const providers = [
-    config.github ? { id: "github" as const, label: "Continue with GitHub" } : null,
-    config.google ? { id: "google" as const, label: "Continue with Google" } : null,
+    config.github ? { id: "github" as const, label: "Continue with GitHub", Icon: GithubLogoIcon } : null,
+    config.google ? { id: "google" as const, label: "Continue with Google", Icon: GoogleLogoIcon } : null,
   ].filter((p) => p !== null);
   if (!providers.length) return null;
   return (
@@ -18,8 +19,8 @@ export function SocialButtons({ config, next }: { config: PublicAuthConfig; next
         <Button
           key={p.id}
           type="button"
-          kind="tertiary"
-          className="block"
+          variant="outline"
+          className="w-full"
           disabled={pending}
           onClick={() =>
             run(async () => {
@@ -34,6 +35,7 @@ export function SocialButtons({ config, next }: { config: PublicAuthConfig; next
             })
           }
         >
+          <p.Icon data-icon="inline-start" />
           {pending ? "Redirecting…" : p.label}
         </Button>
       ))}

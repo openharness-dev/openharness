@@ -1,6 +1,6 @@
 "use client";
-import Link from "next/link";
-import { Button } from "@carbon/react";
+import { Button } from "@/components/ui/button";
+import { TextLink } from "@/components/page";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import { Alert, Field, useAction } from "@/components/form";
 
@@ -10,15 +10,14 @@ export function ResetForm({ token }: { token: string }) {
     return (
       <>
         <Alert kind="ok">{done}</Alert>
-        <p className="auth-alt">
-          <Link href="/sign-in">Sign in</Link>
+        <p>
+          <TextLink href="/sign-in">Sign in</TextLink>
         </p>
       </>
     );
   }
   return (
     <form
-      className="form"
       onSubmit={(e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
@@ -33,12 +32,14 @@ export function ResetForm({ token }: { token: string }) {
         }, "Password changed. Sign in with your new password.");
       }}
     >
-      <Alert>{error}</Alert>
-      <Field label="New password" name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={128} hint="At least 12 characters." />
-      <Field label="Confirm" name="confirm" type="password" autoComplete="new-password" required minLength={12} maxLength={128} />
-      <Button type="submit" className="block" disabled={pending}>
-        {pending ? "Saving…" : "Change password"}
-      </Button>
+      <div className="flex flex-col gap-6">
+        <Alert>{error}</Alert>
+        <Field label="New password" name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={128} hint="At least 12 characters." />
+        <Field label="Confirm" name="confirm" type="password" autoComplete="new-password" required minLength={12} maxLength={128} />
+        <Button type="submit" className="w-full" disabled={pending}>
+          {pending ? "Saving…" : "Change password"}
+        </Button>
+      </div>
     </form>
   );
 }

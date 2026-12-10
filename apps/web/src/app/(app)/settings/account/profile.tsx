@@ -1,7 +1,7 @@
 "use client";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Button } from "@carbon/react";
+import { Button } from "@/components/ui/button";
+import { Panel, TextLink } from "@/components/page";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import { Alert, Field, useAction } from "@/components/form";
 
@@ -9,10 +9,8 @@ export function ProfileSection({ name }: { name: string }) {
   const router = useRouter();
   const { pending, error, done, run } = useAction();
   return (
-    <section className="card section">
-      <h2>Profile</h2>
+    <Panel title="Profile">
       <form
-        className="form-row"
         onSubmit={(e) => {
           e.preventDefault();
           const value = String(new FormData(e.currentTarget).get("name")).trim();
@@ -23,27 +21,29 @@ export function ProfileSection({ name }: { name: string }) {
           }, "Saved.");
         }}
       >
-        <Field label="Name" name="name" defaultValue={name} required maxLength={80} autoComplete="name" />
-        <Button type="submit" kind="tertiary" disabled={pending}>
-          {pending ? "Saving…" : "Save"}
-        </Button>
+        <div className="flex flex-col gap-4">
+          <Field label="Name" name="name" defaultValue={name} required maxLength={80} autoComplete="name" />
+          <div>
+            <Button type="submit" variant="outline" disabled={pending}>
+              {pending ? "Saving…" : "Save"}
+            </Button>
+          </div>
+        </div>
       </form>
-      <div className="mt">
-        <Alert>{error}</Alert>
-        <Alert kind="ok">{done}</Alert>
-      </div>
-    </section>
+      <Alert>{error}</Alert>
+      <Alert kind="ok">{done}</Alert>
+    </Panel>
   );
 }
 
 export function EmailSection({ email }: { email: string }) {
   const { pending, error, done, run } = useAction({ clearAfter: 0 });
   return (
-    <section className="card section">
-      <h2>Email</h2>
-      <p>We send a confirmation link to {email} first; the change happens once it&apos;s approved.</p>
+    <Panel
+      title="Email"
+      description={<>We send a confirmation link to {email} first; the change happens once it&apos;s approved.</>}
+    >
       <form
-        className="form-row"
         onSubmit={(e) => {
           e.preventDefault();
           const form = e.currentTarget;
@@ -55,16 +55,18 @@ export function EmailSection({ email }: { email: string }) {
           }, `Check ${email} for a link to approve the change to ${newEmail}.`);
         }}
       >
-        <Field label="New email" name="email" type="email" required autoComplete="email" />
-        <Button type="submit" kind="tertiary" disabled={pending}>
-          {pending ? "Sending…" : "Change email"}
-        </Button>
+        <div className="flex flex-col gap-4">
+          <Field label="New email" name="email" type="email" required autoComplete="email" />
+          <div>
+            <Button type="submit" variant="outline" disabled={pending}>
+              {pending ? "Sending…" : "Change email"}
+            </Button>
+          </div>
+        </div>
       </form>
-      <div className="mt">
-        <Alert>{error}</Alert>
-        <Alert kind="ok">{done}</Alert>
-      </div>
-    </section>
+      <Alert>{error}</Alert>
+      <Alert kind="ok">{done}</Alert>
+    </Panel>
   );
 }
 
@@ -72,21 +74,21 @@ export function PasswordSection({ hasPassword }: { hasPassword: boolean }) {
   const { pending, error, done, run } = useAction();
   if (!hasPassword) {
     return (
-      <section className="card section">
-        <h2>Password</h2>
-        <p>
-          You sign in with GitHub or Google. To add a password as well, use <Link href="/forgot-password">reset password</Link>{" "}
-          with your email.
-        </p>
-      </section>
+      <Panel
+        title="Password"
+        description={
+          <>
+            You sign in with GitHub or Google. To add a password as well, use{" "}
+            <TextLink href="/forgot-password">reset password</TextLink>{" "}
+            with your email.
+          </>
+        }
+      />
     );
   }
   return (
-    <section className="card section">
-      <h2>Password</h2>
-      <p>Changing it signs you out on every other device.</p>
+    <Panel title="Password" description="Changing it signs you out on every other device.">
       <form
-        className="form"
         onSubmit={(e) => {
           e.preventDefault();
           const form = e.currentTarget;
@@ -102,16 +104,18 @@ export function PasswordSection({ hasPassword }: { hasPassword: boolean }) {
           }, "Password changed. Other devices were signed out.");
         }}
       >
-        <Alert>{error}</Alert>
-        <Alert kind="ok">{done}</Alert>
-        <div className="form-row">
+        <div className="flex flex-col gap-4">
+          <Alert>{error}</Alert>
+          <Alert kind="ok">{done}</Alert>
           <Field label="Current password" name="current" type="password" required autoComplete="current-password" />
           <Field label="New password" name="new" type="password" required minLength={12} maxLength={128} autoComplete="new-password" />
-          <Button type="submit" kind="tertiary" disabled={pending}>
-            {pending ? "Changing…" : "Change password"}
-          </Button>
+          <div>
+            <Button type="submit" variant="outline" disabled={pending}>
+              {pending ? "Changing…" : "Change password"}
+            </Button>
+          </div>
         </div>
       </form>
-    </section>
+    </Panel>
   );
 }

@@ -1,7 +1,11 @@
 "use client";
-import Link from "next/link";
 import { useState } from "react";
-import { Button, Checkbox } from "@carbon/react";
+import { FingerprintIcon } from "@phosphor-icons/react/ssr";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
+import { TextLink } from "@/components/page";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import type { PublicAuthConfig } from "@/env";
 import { Alert, Field, NAVIGATING, useAction } from "@/components/form";
@@ -25,7 +29,6 @@ export function SignInForm({
   return (
     <>
       <form
-        className="form"
         onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
@@ -44,21 +47,30 @@ export function SignInForm({
           });
         }}
       >
-        <Alert>{error ?? initialError}</Alert>
-        <Field label="Email" name="email" type="email" autoComplete="username webauthn" required />
-        <Field label="Password" name="password" type="password" autoComplete="current-password" required />
-        <Checkbox id="remember" name="remember" labelText="Keep me signed in on this device" defaultChecked />
-        <Turnstile siteKey={config.turnstileSiteKey} nonce={nonce} onToken={setCaptcha} resetKey={error} />
-        <Button type="submit" className="block" disabled={pending || (Boolean(config.turnstileSiteKey) && !captcha)}>
-          {pending ? "Signing in…" : "Sign in"}
-        </Button>
+        <div className="flex flex-col gap-6">
+          <Alert>{error ?? initialError}</Alert>
+          <Field label="Email" name="email" type="email" autoComplete="username webauthn" required />
+          <Field label="Password" name="password" type="password" autoComplete="current-password" required />
+          <div className="flex items-center gap-2">
+            <Checkbox id="remember" name="remember" defaultChecked />
+            <Label htmlFor="remember">Keep me signed in on this device</Label>
+          </div>
+          <Turnstile siteKey={config.turnstileSiteKey} nonce={nonce} onToken={setCaptcha} resetKey={error} />
+          <Button type="submit" className="w-full" disabled={pending || (Boolean(config.turnstileSiteKey) && !captcha)}>
+            {pending ? "Signing in…" : "Sign in"}
+          </Button>
+        </div>
       </form>
-      <div className="divider">or</div>
-      <div className="form">
+      <div className="flex items-center gap-3 text-xs text-muted-foreground">
+        <Separator className="flex-1 data-horizontal:w-auto" />
+        or
+        <Separator className="flex-1 data-horizontal:w-auto" />
+      </div>
+      <div className="flex flex-col gap-2">
         <Button
           type="button"
-          kind="tertiary"
-          className="block"
+          variant="outline"
+          className="w-full"
           disabled={pending}
           onClick={() =>
             run(async () => {
@@ -69,15 +81,20 @@ export function SignInForm({
             })
           }
         >
+          <FingerprintIcon data-icon="inline-start" />
           Sign in with a passkey
         </Button>
         <SocialButtons config={config} next={next} />
       </div>
-      <p className="auth-alt">
-        <Link href="/forgot-password">Forgot your password?</Link>
-        <br />
-        New here? <Link href={`/sign-up${next !== "/dashboard" ? `?next=${encodeURIComponent(next)}` : ""}`}>Create an account</Link>
-      </p>
+      <div className="flex flex-col gap-2">
+        <p>
+          <TextLink href="/forgot-password">Forgot your password?</TextLink>
+        </p>
+        <p>
+          New here?{" "}
+          <TextLink href={`/sign-up${next !== "/dashboard" ? `?next=${encodeURIComponent(next)}` : ""}`}>Create an account</TextLink>
+        </p>
+      </div>
     </>
   );
 }

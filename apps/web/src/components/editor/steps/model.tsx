@@ -1,7 +1,8 @@
 "use client";
-import { Button } from "@carbon/react";
+import { TrashIcon } from "@phosphor-icons/react/ssr";
+import { Button } from "@/components/ui/button";
 import type { ModelRef } from "@/lib/spec.generated";
-import { Callout, Field, ListEditor, Section, useEditor } from "../fields";
+import { Callout, Field, ListEditor, Section, Wide, useEditor } from "../fields";
 import { getPath } from "../spec-path";
 
 const PROVIDER_PRESETS = [
@@ -16,26 +17,28 @@ function QuickFill({ path }: { path: string }) {
   const { update, readOnly } = useEditor();
   if (readOnly) return null;
   return (
-    <div className="field wide">
-      <div className="quickfill" role="group" aria-label="Quick-fill provider">
-        <span className="quickfill-label">Quick fill</span>
-        {PROVIDER_PRESETS.map((p) => (
-          <Button
-            key={p.id}
-            kind="tertiary"
-            size="sm"
-            className="btn-chip"
-            onClick={() =>
-              update((d) => {
-                Object.assign(getPath(d, path) as ModelRef, { provider: p.provider, baseUrl: p.baseUrl, model: p.model, apiKeyEnv: p.apiKeyEnv });
-              })
-            }
-          >
-            {p.label}
-          </Button>
-        ))}
+    <Wide>
+      <div role="group" aria-label="Quick-fill provider" className="flex flex-col gap-2">
+        <span className="text-xs leading-none">Quick fill</span>
+        <div className="flex flex-wrap gap-1">
+          {PROVIDER_PRESETS.map((p) => (
+            <Button
+              key={p.id}
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                update((d) => {
+                  Object.assign(getPath(d, path) as ModelRef, { provider: p.provider, baseUrl: p.baseUrl, model: p.model, apiKeyEnv: p.apiKeyEnv });
+                })
+              }
+            >
+              {p.label}
+            </Button>
+          ))}
+        </div>
       </div>
-    </div>
+    </Wide>
   );
 }
 
@@ -77,17 +80,22 @@ function ModelRefFields({ path }: { path: string }) {
         help="Read at runtime from the binary's environment. Leave empty for keyless local servers."
       />
       {inlineKey ? (
-        <div className="field wide">
+        <Wide>
           <Callout kind="danger">
-            <strong>This spec contains an inline API key.</strong> Saved harnesses are shared with your organization, so keys
-            belong in the binary&apos;s environment instead.{" "}
+            <p>
+              <strong>This spec contains an inline API key.</strong> Saved harnesses are shared with your organization, so keys
+              belong in the binary&apos;s environment instead.
+            </p>
             {readOnly ? null : (
-              <button type="button" className="linklike" onClick={() => update((d) => void delete (getPath(d, path) as ModelRef).apiKey)}>
-                Remove it
-              </button>
+              <div>
+                <Button type="button" variant="outline" size="sm" onClick={() => update((d) => void delete (getPath(d, path) as ModelRef).apiKey)}>
+                  <TrashIcon data-icon="inline-start" />
+                  Remove it
+                </Button>
+              </div>
             )}
           </Callout>
-        </div>
+        </Wide>
       ) : null}
     </>
   );

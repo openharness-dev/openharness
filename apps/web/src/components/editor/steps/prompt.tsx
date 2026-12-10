@@ -1,6 +1,6 @@
 "use client";
 import type { PromptSection, Spec } from "@/lib/spec.generated";
-import { Field, ListEditor, RadioCards, Section, useEditor, type Catalog } from "../fields";
+import { CodeBlock, Field, ListEditor, RadioCards, Section, Wide, useEditor, type Catalog } from "../fields";
 
 /** An approximation of the system prompt the runtime assembles. */
 export function assemblePrompt(s: Spec, catalog: Catalog): string {
@@ -88,13 +88,15 @@ export function PromptStep() {
       <Section
         title="Assembled prompt preview"
         right={
-          <span className="muted small mono">
+          <p className="text-xs text-muted-foreground tabular-nums">
             {text.length.toLocaleString()} chars · ~{Math.ceil(text.length / 4).toLocaleString()} tokens
-          </span>
+          </p>
         }
         desc="Approximation of what the model receives. The runtime fills in real dates, memories and the client's message."
       >
-        <pre className="prompt-preview mono wide">{text}</pre>
+        <Wide>
+          <CodeBlock text={text} wrap label="Assembled prompt preview" />
+        </Wide>
       </Section>
     </>
   );

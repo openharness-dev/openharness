@@ -1,14 +1,15 @@
 "use client";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button, Select, SelectItem, Table, TableBody, TableCell, TableRow } from "@carbon/react";
+import { Button } from "@/components/ui/button";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { Alert, useAction } from "@/components/form";
 import { AWS_REGIONS, INSTANCE_TYPES, statusPill, type Connection, type Deployment } from "@/lib/deploy-types";
 import { ENVIRONMENTS, type EnvName } from "@/lib/harness-types";
 import { createDeployment } from "../../deployments/actions";
 import { NewKey } from "../../deployments/[id]/controls";
-import { StatusTag } from "@/components/carbon";
+import { Panel, StatusTag, TableFrame, TextLink } from "@/components/page";
 
 /**
  * Deploy an environment's current version into a connected AWS account, and
@@ -39,32 +40,32 @@ export function DeployPanel({
   const conn = verified.find((c) => c.id === connectionId);
 
   return (
-    <section className="card section">
-      <h2>Deployments</h2>
-      <p>Run an environment&apos;s version in your own AWS account, behind an HTTPS endpoint with API keys.</p>
+    <Panel title="Deployments" description="Run an environment's version in your own AWS account, behind an HTTPS endpoint with API keys.">
       <Alert>{error}</Alert>
       {created ? (
         <>
           <NewKey apiKey={created.apiKey} />
           <p>
-            Deployment queued. <Link href={`/deployments/${created.id}`}>Follow its progress</Link>.
+            Deployment queued.{" "}
+            <TextLink href={`/deployments/${created.id}`}>Follow its progress</TextLink>
+            .
           </p>
         </>
       ) : null}
 
       {!canDeploy ? null : verified.length === 0 ? (
-        <p className="empty">
-          <Link href="/cloud-accounts">Connect an AWS account</Link> to deploy.
+        <p>
+          <TextLink href="/cloud-accounts">Connect an AWS account</TextLink>{" "}
+          to deploy.
         </p>
       ) : envs.length === 0 ? (
-        <p className="empty">
+        <p>
           {Object.keys(environments).length === 0
             ? "Point an environment at a version first (Environments above)."
             : "Every environment you can deploy already has a deployment."}
         </p>
       ) : (
         <form
-          className="inline-form build-form"
           onSubmit={(e) => {
             e.preventDefault();
             const f = new FormData(e.currentTarget);
@@ -82,68 +83,88 @@ export function DeployPanel({
             });
           }}
         >
-          <Select id={`${harnessId}-deploy-env`} name="environment" hideLabel labelText="Environment">
-            {envs.map((e) => (
-              <SelectItem key={e} value={e} text={`${e} (v${environments[e]})`} />
-            ))}
-          </Select>
-          <Select
-            id={`${harnessId}-deploy-connection`}
-            name="connection"
-            hideLabel
-            labelText="AWS account"
-            value={connectionId}
-            onChange={(e) => setConnectionId(e.target.value)}
-          >
-            {verified.map((c) => (
-              <SelectItem key={c.id} value={c.id} text={`${c.name} (${c.accountId})`} />
-            ))}
-          </Select>
-          <Select
-            id={`${harnessId}-deploy-region`}
-            name="region"
-            hideLabel
-            labelText="Region"
-            key={conn?.id}
-            defaultValue={conn?.defaultRegion}
-          >
-            {Array.from(new Set([conn?.defaultRegion ?? "us-east-1", ...AWS_REGIONS])).map((r) => (
-              <SelectItem key={r} value={r} text={r} />
-            ))}
-          </Select>
-          <Select id={`${harnessId}-deploy-instance`} name="instanceType" hideLabel labelText="Instance type" defaultValue="t4g.small">
-            {INSTANCE_TYPES.map((t) => (
-              <SelectItem key={t.value} value={t.value} text={t.label} />
-            ))}
-          </Select>
-          <Button type="submit" disabled={pending}>
-            {pending ? "Queuing…" : "Deploy"}
-          </Button>
+          <div className="flex flex-col gap-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <NativeSelect id={`${harnessId}-deploy-env`} name="environment" className="w-full" aria-label="Environment">
+                {envs.map((e) => (
+                  <NativeSelectOption key={e} value={e}>
+                    {`${e} (v${environments[e]})`}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+              <NativeSelect
+                id={`${harnessId}-deploy-connection`}
+                name="connection"
+                className="w-full"
+                aria-label="AWS account"
+                value={connectionId}
+                onChange={(e) => setConnectionId(e.target.value)}
+              >
+                {verified.map((c) => (
+                  <NativeSelectOption key={c.id} value={c.id}>
+                    {`${c.name} (${c.accountId})`}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+              <NativeSelect
+                id={`${harnessId}-deploy-region`}
+                name="region"
+                className="w-full"
+                aria-label="Region"
+                key={conn?.id}
+                defaultValue={conn?.defaultRegion}
+              >
+                {Array.from(new Set([conn?.defaultRegion ?? "us-east-1", ...AWS_REGIONS])).map((r) => (
+                  <NativeSelectOption key={r} value={r}>
+                    {r}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+              <NativeSelect
+                id={`${harnessId}-deploy-instance`}
+                name="instanceType"
+                className="w-full"
+                aria-label="Instance type"
+                defaultValue="t4g.small"
+              >
+                {INSTANCE_TYPES.map((t) => (
+                  <NativeSelectOption key={t.value} value={t.value}>
+                    {t.label}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </div>
+            <div>
+              <Button type="submit" disabled={pending}>
+                {pending ? "Queuing…" : "Deploy"}
+              </Button>
+            </div>
+          </div>
         </form>
       )}
 
       {deployments.length ? (
-        <div className="table-card">
-          <Table>
+        <TableFrame>
+          <Table aria-label="Deployments of this harness">
             <TableBody>
               {deployments.map((d) => (
                 <TableRow key={d.id}>
                   <TableCell>
-                    <Link href={`/deployments/${d.id}`} className="strong-link">
-                      {d.environment}
-                    </Link>{" "}
-                    <span className="mono muted small">v{d.version}</span>
+                    <TextLink href={`/deployments/${d.id}`}>{d.environment}</TextLink>{" "}
+                    <span className="font-mono text-xs">v{d.version}</span>
                   </TableCell>
                   <TableCell>
                     <StatusTag tone={statusPill[d.status]}>{d.status}</StatusTag>
                   </TableCell>
-                  <TableCell className="mono small">{d.status === "active" ? d.endpointUrl : d.slug}</TableCell>
+                  <TableCell>
+                    <span className="font-mono text-xs">{d.status === "active" ? d.endpointUrl : d.slug}</span>
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
-        </div>
+        </TableFrame>
       ) : null}
-    </section>
+    </Panel>
   );
 }

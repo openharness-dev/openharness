@@ -26,7 +26,7 @@ export default async function OrgPage() {
   ]);
 
   return (
-    <>
+    <div className="flex flex-col gap-6">
       <MembersSection
         orgId={org.id}
         meId={me.id}
@@ -45,6 +45,6 @@ export default async function OrgPage() {
       {can(role, { organization: ["update"] }) ? <GeneralSection orgId={org.id} name={org.name} /> : null}
       <NewOrgSection />
       <LeaveSection orgId={org.id} orgName={org.name} />
-    </>
+    </div>
   );
 }

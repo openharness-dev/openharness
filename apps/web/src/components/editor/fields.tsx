@@ -4,21 +4,20 @@
 // editor context, which clones the spec, applies the change, then autosaves
 // and revalidates.
 import { createContext, useContext, useEffect, useId, useState, type ReactNode } from "react";
-import {
-  Button,
-  Checkbox,
-  CodeSnippet,
-  InlineNotification,
-  NumberInput,
-  RadioTile,
-  Select,
-  SelectItem,
-  Slider,
-  TextArea,
-  TextInput,
-  TileGroup,
-  Toggle,
-} from "@carbon/react";
+import { ArrowDownIcon, ArrowUpIcon, InfoIcon, PlusIcon, TrashIcon, WarningCircleIcon, WarningIcon } from "@phosphor-icons/react/ssr";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { CodeBlock as CopyBlock } from "@/components/code-block";
+import { cn } from "@/lib/utils";
 import type { BuiltinTool, Component, Spec } from "@/lib/spec.generated";
 import { getPath, isPlainObject, setPath } from "./spec-path";
 
@@ -105,6 +104,44 @@ type FieldProps = {
   dimNote?: string;
 };
 
+/** A full-width cell of a section's two-column grid. */
+export function Wide({ children }: { children: ReactNode }) {
+  return <div className="min-w-0 md:col-span-2">{children}</div>;
+}
+
+/** A half-width cell of a section's two-column grid (full width on phones). */
+export function Half({ children }: { children: ReactNode }) {
+  return <div className="min-w-0">{children}</div>;
+}
+
+/** Helper text under a control. */
+export function Help({ id, children }: { id?: string; children: ReactNode }) {
+  return (
+    <p className="text-xs text-muted-foreground" id={id}>
+      {children}
+    </p>
+  );
+}
+
+/** A label over its control, then the error (if any) or the helper text. */
+function Labelled({ id, label, help, err, children }: { id: string; label: string; help?: ReactNode; err: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      {children}
+      {err ? (
+        <p id={`${id}-note`} className="text-xs font-medium text-foreground">
+          {err}
+        </p>
+      ) : help ? (
+        <p id={`${id}-note`} className="text-xs text-muted-foreground">
+          {help}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 export function Field(p: FieldProps) {
   const id = useId();
   const { readOnly } = useEditor();
@@ -114,47 +151,41 @@ export function Field(p: FieldProps) {
   const commit = (v: unknown) => set(v, p.after as never);
   const check = (v: unknown) => setErr(p.validate ? p.validate(v as never) : "");
   const wide = p.wide ?? (type === "textarea" || type === "json" || type === "lines");
-  const cls = ["field", wide && "wide", p.dim && "dim"].filter(Boolean).join(" ");
-  const dimNote = p.dim && p.dimNote ? <p className="dim-note">{p.dimNote}</p> : null;
-  const labelText = (
-    <>
-      {p.label}
-      {p.optionalTag ? <span className="optional-tag">optional</span> : null}
-    </>
-  );
-  // What every Carbon control here shares: the label, the help (Carbon's
-  // helper text), the error (invalid/invalidText) and read-only mode.
+  const Cell = wide ? Wide : Half;
+  const dimNote = p.dim && p.dimNote ? <Help>{p.dimNote}</Help> : null;
+  // Units go in the label ("Request timeout (sec)").
+  const labelText = `${p.label}${p.suffix ? ` (${p.suffix})` : ""}${p.optionalTag ? " (optional)" : ""}`;
+  // What every control here shares: its id, the spec path, read-only mode,
+  // the error state and the note (error or help) it is described by.
   const shared: Shared = {
     id,
     "data-path": p.path,
     disabled: readOnly,
-    labelText,
-    helperText: p.help,
-    invalid: Boolean(err),
-    invalidText: err,
-    placeholder: p.placeholder,
+    "aria-invalid": err ? true : undefined,
+    "aria-describedby": err || p.help ? `${id}-note` : undefined,
   };
+  const mono = p.mono ? "font-mono" : undefined;
 
   if (type === "toggle") {
+    // The label sits beside the switch.
     return (
-      <div className={`${cls} toggle-field`}>
-        <Toggle
-          id={id}
-          data-path={p.path}
-          labelText={p.label}
-          hideLabel
-          disabled={readOnly}
-          toggled={Boolean(value)}
-          onToggle={(on) => commit(on)}
-          aria-describedby={p.help ? `${id}-help` : undefined}
-        />
-        {p.help ? (
-          <p className="help" id={`${id}-help`}>
-            {p.help}
-          </p>
-        ) : null}
-        {dimNote}
-      </div>
+      <Cell>
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center gap-2">
+            <Switch
+              id={id}
+              data-path={p.path}
+              disabled={readOnly}
+              checked={Boolean(value)}
+              onCheckedChange={(on) => commit(on)}
+              aria-describedby={p.help ? `${id}-help` : undefined}
+            />
+            <Label htmlFor={id}>{p.label}</Label>
+          </div>
+          {p.help ? <Help id={`${id}-help`}>{p.help}</Help> : null}
+          {dimNote}
+        </div>
+      </Cell>
     );
   }
 
@@ -163,49 +194,68 @@ export function Field(p: FieldProps) {
     case "text":
     case "url":
       control = (
-        <TextInput
-          {...shared}
-          type={type}
-          className={p.mono ? "mono" : undefined}
-          autoComplete="off"
-          spellCheck={false}
-          value={(value as string) ?? ""}
-          onChange={(e) => {
-            check(e.target.value);
-            commit(p.omitEmpty && e.target.value === "" ? undefined : e.target.value);
-          }}
-          onBlur={(e) => check(e.target.value)}
-        />
+        <Labelled id={id} label={labelText} help={p.help} err={err}>
+          <Input
+            {...shared}
+            placeholder={p.placeholder}
+            type={type}
+            className={mono}
+            autoComplete="off"
+            spellCheck={false}
+            value={(value as string) ?? ""}
+            onChange={(e) => {
+              check(e.target.value);
+              commit(p.omitEmpty && e.target.value === "" ? undefined : e.target.value);
+            }}
+            onBlur={(e) => check(e.target.value)}
+          />
+        </Labelled>
       );
       break;
     case "textarea":
       control = (
-        <TextArea
-          {...shared}
-          className={p.mono ? "mono" : undefined}
-          rows={p.rows ?? 4}
-          spellCheck={!p.mono}
-          value={(value as string) ?? ""}
-          onChange={(e) => {
-            check(e.target.value);
-            commit(p.omitEmpty && e.target.value === "" ? undefined : e.target.value);
-          }}
-        />
+        <Labelled id={id} label={labelText} help={p.help} err={err}>
+          <Textarea
+            {...shared}
+            placeholder={p.placeholder}
+            className={mono}
+            rows={p.rows ?? 4}
+            spellCheck={!p.mono}
+            value={(value as string) ?? ""}
+            onChange={(e) => {
+              check(e.target.value);
+              commit(p.omitEmpty && e.target.value === "" ? undefined : e.target.value);
+            }}
+          />
+        </Labelled>
       );
       break;
     case "number":
-      control = <NumberField shared={shared} p={p} value={value as number | null} commit={commit} setErr={setErr} />;
+      control = (
+        <Labelled id={id} label={labelText} help={p.help} err={err}>
+          <NumberField shared={shared} p={p} value={value as number | null} commit={commit} setErr={setErr} />
+        </Labelled>
+      );
       break;
     case "select": {
       const list = opts(p.options ?? []);
       const cur = value == null ? "" : String(value);
       if (!list.some((o) => o.value === cur)) list.push({ value: cur, label: cur === "" ? "(none)" : `${cur} (custom)` });
       control = (
-        <Select {...shared} value={cur} onChange={(e) => commit(p.omitEmpty && e.target.value === "" ? undefined : e.target.value)}>
-          {list.map((o) => (
-            <SelectItem key={o.value} value={o.value} text={o.label} />
-          ))}
-        </Select>
+        <Labelled id={id} label={labelText} help={p.help} err={err}>
+          <NativeSelect
+            {...shared}
+            className="w-full"
+            value={cur}
+            onChange={(e) => commit(p.omitEmpty && e.target.value === "" ? undefined : e.target.value)}
+          >
+            {list.map((o) => (
+              <NativeSelectOption key={o.value} value={o.value}>
+                {o.label}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </Labelled>
       );
       break;
     }
@@ -213,37 +263,52 @@ export function Field(p: FieldProps) {
     case "lines":
     case "args":
     case "json":
-      control = <TextShape type={type} shared={shared} p={p} value={value} commit={commit} setErr={setErr} />;
-      break;
-    case "slider":
       control = (
-        <>
-          <Slider
-            id={id}
-            labelText={labelText}
-            disabled={readOnly}
-            min={p.min ?? 0}
-            max={p.max ?? 1}
-            step={p.step ?? 0.05}
-            value={Number(value ?? 0)}
-            onChange={({ value: v }) => commit(v)}
-            aria-describedby={p.help ? `${id}-help` : undefined}
-          />
-          {p.help ? (
-            <p className="help" id={`${id}-help`}>
-              {p.help}
-            </p>
-          ) : null}
-        </>
+        <Labelled id={id} label={labelText} help={p.help} err={err}>
+          <TextShape type={type} shared={shared} p={p} value={value} commit={commit} setErr={setErr} />
+        </Labelled>
       );
       break;
+    case "slider": {
+      const v = Number(value ?? 0);
+      control = (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={id}>{labelText}</Label>
+          <div className="flex items-center gap-3">
+            <input
+              id={id}
+              type="range"
+              className="h-4 w-full min-w-0 accent-foreground disabled:opacity-50"
+              disabled={readOnly}
+              min={p.min ?? 0}
+              max={p.max ?? 1}
+              step={p.step ?? 0.05}
+              value={v}
+              onChange={(e) => commit(Number(e.target.value))}
+              aria-describedby={p.help ? `${id}-help` : undefined}
+            />
+            <output htmlFor={id} className="w-10 text-right font-mono text-xs tabular-nums">
+              {v}
+            </output>
+          </div>
+          {p.help ? <Help id={`${id}-help`}>{p.help}</Help> : null}
+        </div>
+      );
+      break;
+    }
   }
 
   return (
-    <div className={cls}>
-      {control}
-      {dimNote}
-    </div>
+    <Cell>
+      {dimNote ? (
+        <div className="flex flex-col gap-2">
+          {control}
+          {dimNote}
+        </div>
+      ) : (
+        control
+      )}
+    </Cell>
   );
 }
 
@@ -251,11 +316,8 @@ type Shared = {
   id: string;
   "data-path": string;
   disabled: boolean;
-  labelText: ReactNode;
-  helperText?: ReactNode;
-  invalid: boolean;
-  invalidText: string;
-  placeholder?: string;
+  "aria-invalid"?: boolean;
+  "aria-describedby"?: string;
 };
 
 /** Numbers keep their own text while typing ("1.", "", "-"). */
@@ -296,25 +358,18 @@ function NumberField({
     setSeen(n);
     commit(n);
   };
-  const { labelText, ...rest } = shared;
   return (
-    <NumberInput
-      {...rest}
-      label={labelText}
+    <Input
+      {...shared}
+      placeholder={p.placeholder}
       type="number"
-      allowEmpty
-      className={p.mono ? "mono" : undefined}
       inputMode={p.float ? "decimal" : "numeric"}
       min={p.min}
       max={p.max}
       step={p.step ?? 1}
       value={text}
-      decorator={p.suffix ? <span className="field-suffix">{p.suffix}</span> : undefined}
-      onChange={(e, state) => {
-        // Typing gives the input's own text; the steppers give a number.
-        const target = e.target;
-        apply(target instanceof HTMLInputElement ? target.value : String(state.value));
-      }}
+      // Typing and the browser's steppers both give the input's own text.
+      onChange={(e) => apply(e.target.value)}
     />
   );
 }
@@ -377,12 +432,14 @@ function TextShape({
     setSeen(JSON.stringify(r.v ?? null));
     commit(r.v);
   };
+  const mono = p.mono || type !== "csv" ? "font-mono" : undefined;
   if (type === "csv") {
     return (
-      <TextInput
+      <Input
         {...shared}
+        placeholder={p.placeholder}
         type="text"
-        className={p.mono ? "mono" : undefined}
+        className={p.mono ? "font-mono" : undefined}
         autoComplete="off"
         spellCheck={false}
         value={text}
@@ -391,9 +448,10 @@ function TextShape({
     );
   }
   return (
-    <TextArea
+    <Textarea
       {...shared}
-      className="mono"
+      placeholder={p.placeholder}
+      className={mono}
       rows={p.rows ?? (type === "args" ? 2 : type === "lines" ? 3 : 4)}
       spellCheck={false}
       value={text}
@@ -404,7 +462,8 @@ function TextShape({
 
 export type TileOption = { value: string; title: string; desc: string; tag?: boolean };
 
-/** Carbon radio tiles with a title, an optional value tag and a description. */
+/** Radio cards: one bordered card per option with a title, an optional
+ *  value tag and a description; the chosen card is outlined in ink. */
 export function RadioTiles({
   name,
   label,
@@ -422,28 +481,48 @@ export function RadioTiles({
   onChange: (v: string) => void;
   options: TileOption[];
 }) {
+  const labelId = `${name}-label`;
+  const helpId = `${name}-help`;
   return (
-    <TileGroup
-      className="cds--tile-group field wide radio-cards"
-      legend={label}
-      name={name}
-      valueSelected={value}
-      disabled={disabled}
-      onChange={(v) => onChange(String(v))}
-    >
-      {help ? <p className="help">{help}</p> : null}
-      <div className={`rcards${options.length > 3 ? " rcards-4" : ""}`}>
-        {options.map((o) => (
-          <RadioTile key={o.value} id={`${name}-${o.value}`} value={o.value} disabled={disabled} className="rcard">
-            <span className="rcard-head">
-              <span className="rcard-title">{o.title}</span>
-              {o.tag ? <code className="rcard-tag">{o.value}</code> : null}
-            </span>
-            <span className="rcard-desc">{o.desc}</span>
-          </RadioTile>
-        ))}
+    <Wide>
+      <div className="flex flex-col gap-2">
+        <p id={labelId} className="text-xs leading-none">
+          {label}
+        </p>
+        {help ? <Help id={helpId}>{help}</Help> : null}
+        <RadioGroup
+          name={name}
+          value={value}
+          disabled={disabled}
+          onValueChange={(v) => onChange(String(v))}
+          aria-labelledby={labelId}
+          aria-describedby={help ? helpId : undefined}
+          className={cn("grid gap-2", options.length >= 3 ? "lg:grid-cols-3" : "sm:grid-cols-2")}
+        >
+          {options.map((o) => (
+            <Label
+              key={o.value}
+              htmlFor={`${name}-${o.value}`}
+              className="cursor-pointer items-start gap-3 border bg-background p-3 leading-normal hover:bg-muted has-data-[state=checked]:border-foreground has-data-[state=checked]:bg-muted has-disabled:cursor-not-allowed"
+            >
+              <RadioGroupItem id={`${name}-${o.value}`} value={o.value} disabled={disabled} className="mt-0.5" />
+              <span className="flex min-w-0 flex-col gap-1">
+                <span className="text-sm font-medium">
+                  {o.title}
+                  {o.tag ? (
+                    <>
+                      {" "}
+                      <code className="font-mono text-xs">{o.value}</code>
+                    </>
+                  ) : null}
+                </span>
+                <span className="text-xs text-muted-foreground">{o.desc}</span>
+              </span>
+            </Label>
+          ))}
+        </RadioGroup>
       </div>
-    </TileGroup>
+    </Wide>
   );
 }
 
@@ -473,85 +552,90 @@ export function CheckGroup({
   const cur = new Set(value ?? []);
   const list = opts(options);
   return (
-    <fieldset className="field wide check-group">
-      <legend className="label">{label}</legend>
-      {help ? <p className="help">{help}</p> : null}
-      {list.length === 0 ? (
-        <p className="muted small">{emptyText ?? "Nothing to choose from yet."}</p>
-      ) : (
-        <div className="checks">
-          {list.map((o) => (
-            <Checkbox
-              key={o.value}
-              id={`${gid}-${o.value}`}
-              className="check"
-              labelText={<span className="mono">{o.label}</span>}
-              disabled={readOnly}
-              checked={cur.has(o.value)}
-              onChange={(_, { checked }) => {
-                const next = (value ?? []).filter((v) => v !== o.value);
-                if (checked) next.push(o.value);
-                set(next);
-              }}
-            />
-          ))}
-        </div>
-      )}
-    </fieldset>
+    <Wide>
+      <div role="group" aria-labelledby={`${gid}-label`} aria-describedby={help ? `${gid}-help` : undefined} className="flex flex-col gap-2">
+        <p id={`${gid}-label`} className="text-xs leading-none">
+          {label}
+        </p>
+        {list.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{emptyText ?? "Nothing to choose from yet."}</p>
+        ) : (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {list.map((o) => (
+              <div key={o.value} className="flex items-center gap-2">
+                <Checkbox
+                  id={`${gid}-${o.value}`}
+                  disabled={readOnly}
+                  checked={cur.has(o.value)}
+                  onCheckedChange={(c) => {
+                    const next = (value ?? []).filter((v) => v !== o.value);
+                    if (c === true) next.push(o.value);
+                    set(next);
+                  }}
+                />
+                <Label htmlFor={`${gid}-${o.value}`}>
+                  <code className="font-mono">{o.label}</code>
+                </Label>
+              </div>
+            ))}
+          </div>
+        )}
+        {help ? <Help id={`${gid}-help`}>{help}</Help> : null}
+      </div>
+    </Wide>
   );
 }
 
+/** A section of a step: a card with a heading, an optional note on the
+ *  right and a description, then its fields on a two-column grid (Half and
+ *  Wide cells). */
 export function Section({ title, desc, right, children }: { title?: string; desc?: ReactNode; right?: ReactNode; children: ReactNode }) {
   return (
-    <section className="ed-card">
-      {title || right ? (
-        <div className="ed-card-title-row">
-          {title ? <h2 className="ed-card-title">{title}</h2> : null}
-          {right}
-        </div>
+    <Card>
+      {title || desc || right ? (
+        <CardHeader>
+          {title ? <h2 className="text-sm font-semibold">{title}</h2> : null}
+          {desc ? <CardDescription className="text-sm">{desc}</CardDescription> : null}
+          {right ? <CardAction>{right}</CardAction> : null}
+        </CardHeader>
       ) : null}
-      {desc ? <p className="ed-card-desc">{desc}</p> : null}
-      <div className="grid">{children}</div>
-    </section>
+      <CardContent className="grid gap-4 text-sm md:grid-cols-2">{children}</CardContent>
+    </Card>
   );
 }
 
-/** A link-styled button that jumps to another step. */
+/** A ghost button that jumps to another step. */
 export function StepLink({ step, children }: { step: string; children: ReactNode }) {
   const { goTo } = useEditor();
   return (
-    <button type="button" className="linklike" onClick={() => goTo(step)}>
+    <Button type="button" variant="ghost" size="sm" onClick={() => goTo(step)}>
       {children}
-    </button>
+    </Button>
   );
 }
 
 export const NAME_RE = /^[a-zA-Z0-9_-]{1,64}$/;
 export const nameCheck = (v: string) => (NAME_RE.test(v ?? "") ? "" : "Use letters, digits, - or _");
 
-const CALLOUT_KIND = { info: "info", warn: "warning", danger: "error" } as const;
+const CALLOUT_ICON = { info: InfoIcon, warn: WarningIcon, danger: WarningCircleIcon } as const;
 
 export function Callout({ kind, children }: { kind: "info" | "warn" | "danger"; children: ReactNode }) {
+  const Icon = CALLOUT_ICON[kind];
   return (
-    <InlineNotification
-      kind={CALLOUT_KIND[kind]}
-      lowContrast
-      hideCloseButton
-      role={kind === "danger" ? "alert" : "status"}
-      className={`oh-notification callout callout-${kind}`}
-    >
-      <div className="callout-body">{children}</div>
-    </InlineNotification>
+    <Alert role={kind === "danger" ? "alert" : "status"} className={cn("text-sm", kind === "danger" && "border-foreground")}>
+      <Icon />
+      <AlertDescription className="flex min-w-0 flex-col gap-2 text-sm text-foreground">{children}</AlertDescription>
+    </Alert>
   );
 }
 
-export function CodeBlock({ text, lang }: { text: string; lang?: string }) {
+export function CodeBlock({ text, lang, wrap, label }: { text: string; lang?: string; wrap?: boolean; label?: string }) {
   return (
-    <div className="code-wrap">
-      {lang ? <span className="code-lang">{lang}</span> : null}
-      <CodeSnippet type="multi" feedback="Copied" copyButtonDescription="Copy" maxCollapsedNumberOfRows={60} aria-label={lang ? `${lang} code` : "Code"}>
+    <div role="group" aria-label={label ?? (lang ? `${lang} code` : "Code")} className="flex min-w-0 flex-col gap-2">
+      {lang ? <span className="text-xs text-muted-foreground">{lang}</span> : null}
+      <CopyBlock className={cn("[&_pre]:max-h-[48rem] [&_pre]:overflow-y-auto", wrap && "[&_pre]:whitespace-pre-wrap [&_pre]:[overflow-wrap:anywhere]")}>
         {text}
-      </CodeSnippet>
+      </CopyBlock>
     </div>
   );
 }
@@ -641,67 +725,85 @@ export function ListEditor<T>({
     setRemoved(null);
   };
   return (
-    <div className="field wide list-editor">
-      {title ? (
-        <div className="list-editor-head">
-          <h3 className="subhead">{title}</h3>
-          <span className="count-badge">{list.length}</span>
-        </div>
-      ) : null}
-      {help ? <p className="help">{help}</p> : null}
-      <div className="list">
-        {list.length === 0 ? <p className="list-empty">{empty}</p> : null}
+    <Wide>
+      <div className="flex flex-col gap-4">
+        {title || help ? (
+          <div className="flex flex-col gap-2">
+            {title ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm font-semibold">{title}</h3>
+                <Badge variant="secondary">{list.length}</Badge>
+              </div>
+            ) : null}
+            {help ? <Help>{help}</Help> : null}
+          </div>
+        ) : null}
+        {list.length === 0 ? <p className="text-sm text-muted-foreground">{empty}</p> : null}
         {list.map((item, i) => (
-          <div className="list-item" key={keys[i]}>
-            <div className="list-item-head">
-              <span className="list-item-index mono">{String(i + 1).padStart(2, "0")}</span>
-              <span className="list-item-title">{itemLabel(item, i)}</span>
+          <div key={keys[i]} className="flex flex-col gap-4 border bg-background p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="min-w-0 text-sm font-medium break-words">
+                <span className="font-mono text-xs text-muted-foreground tabular-nums">{String(i + 1).padStart(2, "0")}</span> {itemLabel(item, i)}
+              </p>
               {readOnly ? null : (
-                <div className="list-item-actions">
+                <div className="flex flex-wrap items-center gap-1">
                   {reorder ? (
                     <>
-                      <Button kind="tertiary" size="sm" aria-label={`Move ${noun} ${i + 1} up`} disabled={i === 0} onClick={() => move(i, i - 1)}>
-                        ↑
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon-sm"
+                        aria-label={`Move ${noun} ${i + 1} up`}
+                        title={`Move ${noun} ${i + 1} up`}
+                        disabled={i === 0}
+                        onClick={() => move(i, i - 1)}
+                      >
+                        <ArrowUpIcon />
                       </Button>
                       <Button
-                        kind="tertiary"
-                        size="sm"
+                        type="button"
+                        variant="outline"
+                        size="icon-sm"
                         aria-label={`Move ${noun} ${i + 1} down`}
+                        title={`Move ${noun} ${i + 1} down`}
                         disabled={i === list.length - 1}
                         onClick={() => move(i, i + 1)}
                       >
-                        ↓
+                        <ArrowDownIcon />
                       </Button>
                     </>
                   ) : null}
-                  <Button kind="danger--tertiary" size="sm" aria-label={`Remove ${noun} ${i + 1}`} onClick={() => remove(i)}>
+                  <Button type="button" variant="outline" size="sm" aria-label={`Remove ${noun} ${i + 1}`} onClick={() => remove(i)}>
+                    <TrashIcon data-icon="inline-start" />
                     Remove
                   </Button>
                 </div>
               )}
             </div>
-            <div className="grid list-item-body">{renderItem(item, i, `${path}.${i}`)}</div>
+            <div className="grid gap-4 md:grid-cols-2">{renderItem(item, i, `${path}.${i}`)}</div>
           </div>
         ))}
+        {removed ? (
+          <div role="status" className="flex flex-wrap items-center justify-between gap-2 border bg-muted px-3 py-2 text-sm">
+            <span className="flex items-center gap-2">
+              <InfoIcon className="size-4 shrink-0" aria-hidden="true" />
+              Removed {removed.label || noun}.
+            </span>
+            <Button type="button" variant="outline" size="sm" onClick={undo}>
+              Undo
+            </Button>
+          </div>
+        ) : null}
+        {readOnly ? null : (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => mutate((a) => void a.push(newItem()))}>
+              <PlusIcon data-icon="inline-start" />
+              {addLabel}
+            </Button>
+            {extraActions}
+          </div>
+        )}
       </div>
-      {removed ? (
-        <div className="list-undo" role="status">
-          <span>
-            Removed {removed.label || noun}.
-          </span>
-          <Button kind="tertiary" size="sm" onClick={undo}>
-            Undo
-          </Button>
-        </div>
-      ) : null}
-      {readOnly ? null : (
-        <div className="list-add">
-          <Button kind="tertiary" size="sm" onClick={() => mutate((a) => void a.push(newItem()))}>
-            + {addLabel}
-          </Button>
-          {extraActions}
-        </div>
-      )}
-    </div>
+    </Wide>
   );
 }

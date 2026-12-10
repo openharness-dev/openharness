@@ -1,7 +1,11 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Button, CodeSnippet, Table, TableBody, TableCell, TableRow, Tag } from "@carbon/react";
+import { CodeBlock } from "@/components/code-block";
+import { Busy, Panel, TableFrame } from "@/components/page";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { Alert, Field, useAction, useConfirm } from "@/components/form";
 import { LocalTime } from "@/components/local-time";
 import type { EndpointKey } from "@/lib/deploy-types";
@@ -41,10 +45,9 @@ export function AutoRefresh({ every = 5000 }: { every?: number }) {
     };
   }, [router, every]);
   return (
-    <p className="muted small live-note" aria-live="polite">
-      <span className="live-dot" aria-hidden="true" /> Updating automatically
-      {checkedAt ? ` · last checked ${checkedAt.toLocaleTimeString()}` : ""}
-    </p>
+    <div aria-live="polite">
+      <Busy>{`Updating automatically${checkedAt ? ` · last checked ${checkedAt.toLocaleTimeString()}` : ""}`}</Busy>
+    </div>
   );
 }
 
@@ -54,18 +57,20 @@ export function RetryButton({ deploymentId }: { deploymentId: string }) {
   return (
     <>
       <Alert>{error}</Alert>
-      <Button
-        disabled={pending}
-        onClick={() =>
-          run(async () => {
-            const res = await retryDeployment(deploymentId);
-            if (res?.error) return res.error;
-            router.refresh();
-          })
-        }
-      >
-        {pending ? "Queuing…" : "Retry"}
-      </Button>
+      <div>
+        <Button
+          disabled={pending}
+          onClick={() =>
+            run(async () => {
+              const res = await retryDeployment(deploymentId);
+              if (res?.error) return res.error;
+              router.refresh();
+            })
+          }
+        >
+          {pending ? "Queuing…" : "Retry"}
+        </Button>
+      </div>
     </>
   );
 }
@@ -78,13 +83,11 @@ export function NewKey({ apiKey }: { apiKey: string }) {
     ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [apiKey]);
   return (
-    <div className="alert ok build-ready new-key" role="status" tabIndex={-1} ref={ref}>
+    <div role="status" tabIndex={-1} ref={ref} className="flex flex-col gap-2 border bg-background p-4 outline-none focus-visible:ring-1 focus-visible:ring-ring">
       <p>
         <strong>Copy this API key now.</strong> It won&apos;t be shown again; OpenHarness keeps only its hash.
       </p>
-      <CodeSnippet type="single" feedback="Copied">
-        {apiKey}
-      </CodeSnippet>
+      <CodeBlock>{apiKey}</CodeBlock>
     </div>
   );
 }
@@ -95,16 +98,13 @@ export function KeysPanel({ deploymentId, keys, canChange }: { deploymentId: str
   const { confirm, dialog } = useConfirm();
   const [fresh, setFresh] = useState<string>();
   return (
-    <section className="card section">
+    <Panel title="API keys" description="Callers send one as a bearer token. Changes reach the running agent within about 5 minutes.">
       {dialog}
-      <h2>API keys</h2>
-      <p className="muted">Callers send one as a bearer token. Changes reach the running agent within about 5 minutes.</p>
       <Alert>{error}</Alert>
       <Alert kind="ok">{done}</Alert>
       {fresh ? <NewKey apiKey={fresh} /> : null}
       {canChange ? (
         <form
-          className="form"
           onSubmit={(e) => {
             e.preventDefault();
             const form = e.currentTarget;
@@ -118,39 +118,39 @@ export function KeysPanel({ deploymentId, keys, canChange }: { deploymentId: str
             });
           }}
         >
-          <div className="form-row">
+          <div className="flex flex-col gap-4">
             <Field label="Label" name="label" required maxLength={64} placeholder="Website chat" />
-            <Button type="submit" kind="tertiary" disabled={pending}>
-              {pending ? "Working…" : "Create key"}
-            </Button>
+            <div>
+              <Button type="submit" variant="outline" disabled={pending}>
+                {pending ? "Working…" : "Create key"}
+              </Button>
+            </div>
           </div>
         </form>
       ) : null}
       {keys.length === 0 ? (
-        <p className="empty">
+        <p>
           No keys yet. {canChange ? "Create one above; callers need it to reach the endpoint." : "Ask an owner or admin to create one."}
         </p>
       ) : (
-        <div className="table-card">
-          <Table>
+        <TableFrame>
+          <Table aria-label="API keys">
             <TableBody>
               {keys.map((k) => (
                 <TableRow key={k.id}>
                   <TableCell>
-                    {k.label} <span className="mono muted small">{k.prefix}…</span>
+                    {k.label} <span className="font-mono text-xs text-muted-foreground">{k.prefix}…</span>
                   </TableCell>
-                  <TableCell className="muted small">
+                  <TableCell>
                     <LocalTime iso={k.createdAt} />
                     {k.createdBy ? ` · ${k.createdBy}` : ""}
                   </TableCell>
-                  <TableCell className="actions">
+                  <TableCell>
                     {k.revokedAt ? (
-                      <Tag as="span" type="gray" size="sm">
-                        revoked
-                      </Tag>
+                      <Badge variant="secondary">revoked</Badge>
                     ) : canChange ? (
                       <Button
-                        kind="tertiary"
+                        variant="outline"
                         size="sm"
                         disabled={pending}
                         onClick={async () => {
@@ -176,9 +176,9 @@ export function KeysPanel({ deploymentId, keys, canChange }: { deploymentId: str
               ))}
             </TableBody>
           </Table>
-        </div>
+        </TableFrame>
       )}
-    </section>
+    </Panel>
   );
 }
 
@@ -187,32 +187,37 @@ export function DestroyButton({ deploymentId, name }: { deploymentId: string; na
   const { pending, error, run } = useAction();
   const { confirm, dialog } = useConfirm();
   return (
-    <section className="card section danger-zone">
+    <Panel title="Remove deployment" description="Stops the agent and deletes everything this deployment created in your cloud account.">
       {dialog}
-      <h2>Remove deployment</h2>
-      <p>Stops the agent and deletes everything this deployment created in your cloud account.</p>
       <Alert>{error}</Alert>
-      <Button
-        kind="danger--tertiary"
-        disabled={pending}
-        onClick={async () => {
-          const ok = await confirm({
-            title: `Remove ${name}?`,
-            body: <p>The agent stops and everything this deployment created in your cloud account is deleted, including its secrets and DNS record.</p>,
-            confirmLabel: "Remove deployment",
-            danger: true,
-            typeToConfirm: name,
-          });
-          if (!ok) return;
-          run(async () => {
-            const res = await destroyDeployment(deploymentId);
-            if (res?.error) return res.error;
-            router.refresh();
-          });
-        }}
-      >
-        {pending ? "Removing…" : `Remove ${name}`}
-      </Button>
-    </section>
+      <div>
+        <Button
+          variant="outline"
+          disabled={pending}
+          onClick={async () => {
+            const ok = await confirm({
+              title: `Remove ${name}?`,
+              body: (
+                <p>
+                  The agent stops and everything this deployment created in your cloud account is deleted, including its secrets and DNS
+                  record.
+                </p>
+              ),
+              confirmLabel: "Remove deployment",
+              danger: true,
+              typeToConfirm: name,
+            });
+            if (!ok) return;
+            run(async () => {
+              const res = await destroyDeployment(deploymentId);
+              if (res?.error) return res.error;
+              router.refresh();
+            });
+          }}
+        >
+          {pending ? "Removing…" : `Remove ${name}`}
+        </Button>
+      </div>
+    </Panel>
   );
 }

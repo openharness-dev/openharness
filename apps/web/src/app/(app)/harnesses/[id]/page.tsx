@@ -7,8 +7,10 @@ import { can, requireOrg } from "@/lib/session";
 import { LocalTime } from "@/components/local-time";
 import type { Connection, Deployment } from "@/lib/deploy-types";
 import { Alert } from "@/components/form";
-import { LinkButton } from "@/components/carbon";
-import { Breadcrumb, BreadcrumbItem, Button, StatusTag, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/carbon";
+import { LinkButton, Page, PageHeader, Panel, StatusTag, TableFrame } from "@/components/page";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList } from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { BuildsPanel } from "./builds";
 import { DeployPanel } from "./deploy";
 import { DangerZone, DetailsForm, EnvironmentsPanel, SaveVersionForm, VersionActions } from "./controls";
@@ -28,9 +30,9 @@ export default async function HarnessPage({ params }: { params: Promise<{ id: st
   if (!res.ok && res.status === 404) notFound();
   if (!res.ok) {
     return (
-      <main className="page">
+      <Page>
         <Alert>Couldn&apos;t load this harness: {res.message}</Alert>
-      </main>
+      </Page>
     );
   }
   const h = res.data;
@@ -40,82 +42,95 @@ export default async function HarnessPage({ params }: { params: Promise<{ id: st
   const latest = h.versions[0];
 
   return (
-    <main className="page">
-      <Breadcrumb className="crumbs">
-        <BreadcrumbItem>
-          <Link href="/harnesses">Harnesses</Link>
-        </BreadcrumbItem>
-      </Breadcrumb>
-      <h1 className="page-title">{h.name}</h1>
-      {h.description ? <p className="page-sub">{h.description}</p> : <p className="page-sub" />}
+    <Page>
+      <PageHeader
+        breadcrumb={
+          <Breadcrumb>
+            <BreadcrumbList>
+              <BreadcrumbItem>
+                <BreadcrumbLink asChild>
+                  <Link href="/harnesses">Harnesses</Link>
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
+        }
+        title={h.name}
+        description={h.description || undefined}
+        actions={
+          <>
+            <LinkButton href={`/harnesses/${h.id}/edit`}>{canWrite ? "Edit" : "View"}</LinkButton>
+            <Button asChild variant="outline">
+              <a href={`/api/app/harnesses/${h.id}/spec`}>Download draft spec</a>
+            </Button>
+            {latest ? (
+              <LinkButton variant="outline" href={`/harnesses/${h.id}/compare?from=${latest.number}&to=draft`}>
+                Changes since v{latest.number}
+              </LinkButton>
+            ) : null}
+          </>
+        }
+      />
 
-      <div className="btn-row">
-        <LinkButton href={`/harnesses/${h.id}/edit`}>{canWrite ? "Edit" : "View"}</LinkButton>
-        <Button kind="tertiary" href={`/api/app/harnesses/${h.id}/spec`}>
-          Download draft spec
-        </Button>
-        {latest ? (
-          <LinkButton kind="tertiary" href={`/harnesses/${h.id}/compare?from=${latest.number}&to=draft`}>
-            Changes since v{latest.number}
-          </LinkButton>
-        ) : null}
-      </div>
-
-      <section className="card section">
-        <h2>Draft</h2>
-        <p>
-          Revision {h.revision}, saved <LocalTime iso={h.updatedAt} />
-          {h.updatedBy ? ` by ${h.updatedBy}` : ""}. The editor autosaves here; a version freezes it.
-        </p>
+      <Panel
+        title="Draft"
+        description={
+          <>
+            Revision {h.revision}, saved <LocalTime iso={h.updatedAt} />
+            {h.updatedBy ? ` by ${h.updatedBy}` : ""}. The editor autosaves here; a version freezes it.
+          </>
+        }
+      >
         {canWrite ? <SaveVersionForm id={h.id} /> : null}
-      </section>
+      </Panel>
 
-      <section className="card section">
-        <h2>Versions</h2>
+      <Panel title="Versions">
         {h.versions.length === 0 ? (
-          <p className="empty">No versions yet. Save one when the draft is ready.</p>
+          <p>No versions yet. Save one when the draft is ready.</p>
         ) : (
-          <div className="table-card">
-            <Table>
-              <TableHead>
+          <TableFrame>
+            <Table aria-label="Versions">
+              <TableHeader>
                 <TableRow>
-                  <TableHeader>Version</TableHeader>
-                  <TableHeader>Message</TableHeader>
-                  <TableHeader>Saved</TableHeader>
-                  <TableHeader>
+                  <TableHead>Version</TableHead>
+                  <TableHead>Message</TableHead>
+                  <TableHead>Saved</TableHead>
+                  <TableHead>
                     <span className="sr-only">Actions</span>
-                  </TableHeader>
+                  </TableHead>
                 </TableRow>
-              </TableHead>
+              </TableHeader>
               <TableBody>
                 {h.versions.map((v) => (
                   <TableRow key={v.number}>
-                    <TableCell className="mono">
-                      v{v.number}{" "}
-                      {ENVIRONMENTS.filter((e) => h.environments[e] === v.number).map((e) => (
-                        <StatusTag key={e} tone="muted">
-                          {e}
-                        </StatusTag>
-                      ))}
-                      <div className="muted small" title={v.sha256}>
+                    <TableCell>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-xs">v{v.number}</span>
+                        {ENVIRONMENTS.filter((e) => h.environments[e] === v.number).map((e) => (
+                          <StatusTag key={e} tone="muted">
+                            {e}
+                          </StatusTag>
+                        ))}
+                      </div>
+                      <div className="text-xs text-muted-foreground" title={v.sha256}>
                         {v.sha256.slice(0, 12)}
                       </div>
                     </TableCell>
-                    <TableCell>{v.message || <span className="muted">No message</span>}</TableCell>
-                    <TableCell className="muted">
+                    <TableCell>{v.message || <span className="text-xs text-muted-foreground">No message</span>}</TableCell>
+                    <TableCell>
                       <LocalTime iso={v.createdAt} />
                       {v.createdBy ? ` · ${v.createdBy}` : ""}
                     </TableCell>
-                    <TableCell className="actions">
+                    <TableCell>
                       <VersionActions id={h.id} version={v.number} previous={v.number > 1 ? v.number - 1 : undefined} canWrite={canWrite} />
                     </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
-          </div>
+          </TableFrame>
         )}
-      </section>
+      </Panel>
 
       <EnvironmentsPanel
         id={h.id}
@@ -134,12 +149,7 @@ export default async function HarnessPage({ params }: { params: Promise<{ id: st
         canProd={canProd}
       />
 
-      <BuildsPanel
-        id={h.id}
-        versions={h.versions.map((v) => v.number)}
-        builds={builds.ok ? builds.data.builds : []}
-        canBuild={canBuild}
-      />
+      <BuildsPanel id={h.id} versions={h.versions.map((v) => v.number)} builds={builds.ok ? builds.data.builds : []} canBuild={canBuild} />
 
       {canWrite ? (
         <>
@@ -147,6 +157,6 @@ export default async function HarnessPage({ params }: { params: Promise<{ id: st
           <DangerZone id={h.id} name={h.name} />
         </>
       ) : null}
-    </main>
+    </Page>
   );
 }

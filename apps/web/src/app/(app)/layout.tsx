@@ -8,17 +8,19 @@ export const metadata: Metadata = { robots: { index: false } };
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, org, role } = await requireOrg();
   const orgs = await listMyOrgs(user.id);
-  const saved = (await cookies()).get("oh-sidebar")?.value;
+  const jar = await cookies();
+  const collapsed = jar.get("oh-sidebar")?.value;
+  const theme = jar.get("oh-theme")?.value;
   return (
-    <div className="app-shell">
-      <Sidebar
-        orgs={orgs.map(({ id, name }) => ({ id, name }))}
-        activeOrgId={org.id}
-        user={{ name: user.name, email: user.email }}
-        canAudit={can(role, { audit: ["read"] })}
-        savedCollapsed={saved === "collapsed" ? true : saved === "expanded" ? false : undefined}
-      />
-      <div className="app-main">{children}</div>
-    </div>
+    <Sidebar
+      orgs={orgs.map(({ id, name }) => ({ id, name }))}
+      activeOrgId={org.id}
+      user={{ name: user.name, email: user.email }}
+      canAudit={can(role, { audit: ["read"] })}
+      savedCollapsed={collapsed === "collapsed" ? true : collapsed === "expanded" ? false : undefined}
+      savedTheme={theme === "light" || theme === "dark" ? theme : undefined}
+    >
+      {children}
+    </Sidebar>
   );
 }

@@ -1,11 +1,17 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button, CodeSnippet, RadioTile, Select, SelectItem, TextInput, TileGroup } from "@carbon/react";
+import { DownloadSimpleIcon } from "@phosphor-icons/react/ssr";
+import { CodeBlock } from "@/components/code-block";
 import { Alert, Field, useAction, useConfirm } from "@/components/form";
 import { LocalTime } from "@/components/local-time";
+import { Panel, StatusTag } from "@/components/page";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { AWS_REGIONS, type Connection } from "@/lib/deploy-types";
-import { StatusTag } from "@/components/carbon";
 import { connectionTemplate, createConnection, deleteConnection, updateConnection, verifyConnection } from "../deployments/actions";
 
 type Provider = "aws" | "gcp" | "azure";
@@ -78,85 +84,107 @@ export function NewConnectionForm() {
   const help = PROVIDERS[provider];
 
   return (
-    <section className="card section">
-      <h2>Connect a cloud account</h2>
-      <TileGroup<Provider>
+    <Panel title="Connect a cloud account">
+      <RadioGroup
         name="provider"
-        className="provider-tiles"
         aria-label="Cloud provider"
-        valueSelected={provider}
-        onChange={(p) => setProvider(p)}
+        value={provider}
+        onValueChange={(p) => setProvider(p as Provider)}
+        className="grid gap-2 sm:grid-cols-3"
       >
         {(Object.keys(PROVIDERS) as Provider[]).map((p) => (
-          <RadioTile key={p} id={`provider-${p}`} value={p} className="provider-option" data-checked={p === provider || undefined}>
-            <span className="provider-name">{PROVIDERS[p].label}</span>
-            <span className="provider-tag">{PROVIDERS[p].available ? "Available" : "Coming soon"}</span>
-          </RadioTile>
-        ))}
-      </TileGroup>
-
-      <div className="connect-grid">
-        {help.available ? (
-          <form
-            className="form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const f = new FormData(e.currentTarget);
-              const form = e.currentTarget;
-              run(async () => {
-                const res = await createConnection(String(f.get("name")), String(f.get("accountId")).replace(/\D/g, ""), String(f.get("region")));
-                if (res.error) return res.error;
-                form.reset();
-                router.refresh();
-              }, "Connection added. Finish it below: download its template, create the stack, then paste the role ARN.");
-            }}
+          <Label
+            key={p}
+            htmlFor={`provider-${p}`}
+            className="flex cursor-pointer items-start gap-3 border p-4 has-data-[state=checked]:border-foreground has-data-[state=checked]:bg-muted"
           >
-            <Alert>{error}</Alert>
-            <Alert kind="ok">{done}</Alert>
-            <Field label="Name" name="name" required maxLength={64} placeholder="Production AWS" />
-            <Field label="AWS account ID" name="accountId" required inputMode="numeric" placeholder="123456789012" />
-            <Select id="new-connection-region" labelText="Default region" name="region" defaultValue="us-east-1">
-              {AWS_REGIONS.map((r) => (
-                <SelectItem key={r} value={r} text={r} />
-              ))}
-            </Select>
-            <div>
-              <Button type="submit" disabled={pending}>
-                {pending ? "Adding…" : "Add connection"}
-              </Button>
-            </div>
-          </form>
-        ) : (
-          <div className="connect-soon">
-            <p>
-              <strong>{help.label} is coming soon.</strong> Deploys run on AWS today; {help.label} connections will use the
-              keyless setup on the right.
-            </p>
-          </div>
-        )}
+            <RadioGroupItem id={`provider-${p}`} value={p} />
+            <span className="flex flex-col gap-1">
+              <span className="text-sm font-semibold">{PROVIDERS[p].label}</span>
+              <span className="text-xs font-normal text-muted-foreground">{PROVIDERS[p].available ? "Available" : "Coming soon"}</span>
+            </span>
+          </Label>
+        ))}
+      </RadioGroup>
 
-        <aside className="connect-help" aria-label={`What a ${help.label} connection needs`}>
-          <p className="connect-help-title">
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div>
+          {help.available ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const f = new FormData(e.currentTarget);
+                const form = e.currentTarget;
+                run(async () => {
+                  const res = await createConnection(
+                    String(f.get("name")),
+                    String(f.get("accountId")).replace(/\D/g, ""),
+                    String(f.get("region")),
+                  );
+                  if (res.error) return res.error;
+                  form.reset();
+                  router.refresh();
+                }, "Connection added. Finish it below: download its template, create the stack, then paste the role ARN.");
+              }}
+            >
+              <div className="flex flex-col gap-4">
+                <Alert>{error}</Alert>
+                <Alert kind="ok">{done}</Alert>
+                <Field label="Name" name="name" required maxLength={64} placeholder="Production AWS" />
+                <Field label="AWS account ID" name="accountId" required inputMode="numeric" placeholder="123456789012" />
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="new-connection-region">Default region</Label>
+                  <NativeSelect id="new-connection-region" name="region" defaultValue="us-east-1" className="w-full">
+                    {AWS_REGIONS.map((r) => (
+                      <NativeSelectOption key={r} value={r}>
+                        {r}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                </div>
+                <div>
+                  <Button type="submit" disabled={pending}>
+                    {pending ? "Adding…" : "Add connection"}
+                  </Button>
+                </div>
+              </div>
+            </form>
+          ) : (
+            <p>
+              <strong>{help.label} is coming soon.</strong> Deploys run on AWS today; {help.label} connections will use the keyless setup on
+              the right.
+            </p>
+          )}
+        </div>
+
+        <aside aria-label={`What a ${help.label} connection needs`} className="flex flex-col gap-4 border bg-muted p-4">
+          <p className="text-base font-semibold">
             What {help.label} needs{help.available ? "" : " (planned)"}
           </p>
-          <h3>Authentication</h3>
-          <p>{help.auth}</p>
-          <h3>You&apos;ll need</h3>
-          <ul>
-            {help.needs.map((n) => (
-              <li key={n}>{n}</li>
-            ))}
-          </ul>
-          <h3>The connection can</h3>
-          <ul>
-            {help.grants.map((g) => (
-              <li key={g}>{g}</li>
-            ))}
-          </ul>
-          <p className="connect-help-never">{help.never}</p>
+          <div className="flex flex-col gap-2">
+            <h3 className="text-sm font-medium">Authentication</h3>
+            <p>{help.auth}</p>
+          </div>
+          <div className="flex flex-col gap-2">
+            <h3 className="text-sm font-medium">You&apos;ll need</h3>
+            <ul className="list-disc space-y-1 pl-5">
+              {help.needs.map((n) => (
+                <li key={n}>{n}</li>
+              ))}
+            </ul>
+          </div>
+          <div className="flex flex-col gap-2">
+            <h3 className="text-sm font-medium">The connection can</h3>
+            <ul className="list-disc space-y-1 pl-5">
+              {help.grants.map((g) => (
+                <li key={g}>{g}</li>
+              ))}
+            </ul>
+          </div>
+          <p className="text-xs text-muted-foreground">{help.never}</p>
         </aside>
       </div>
-    </section>
+    </Panel>
   );
 }
 
@@ -182,35 +210,42 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
   const regionBlocked = c.status === "failed" && /service control policy|UnauthorizedOperation|OptInRequired/i.test(c.lastError ?? "");
 
   return (
-    <section className="card section">
+    <Panel
+      title={
+        <>
+          {c.name} <StatusTag tone={pill}>{c.status}</StatusTag>
+        </>
+      }
+      description={
+        <>
+          AWS account <span className="font-mono">{c.accountId}</span> · default region {c.defaultRegion} · {c.deployments} live
+          deployment
+          {c.deployments === 1 ? "" : "s"}
+          {c.lastCheckedAt ? (
+            <>
+              {" "}
+              · checked <LocalTime iso={c.lastCheckedAt} />
+            </>
+          ) : null}
+        </>
+      }
+    >
       {dialog}
-      <h2>
-        {c.name} <StatusTag tone={pill}>{c.status}</StatusTag>
-      </h2>
-      <p className="muted small">
-        AWS account <span className="mono">{c.accountId}</span> · default region {c.defaultRegion} · {c.deployments} live deployment
-        {c.deployments === 1 ? "" : "s"}
-        {c.lastCheckedAt ? (
-          <>
-            {" "}
-            · checked <LocalTime iso={c.lastCheckedAt} />
-          </>
-        ) : null}
-      </p>
-      {c.roleArn ? <p className="mono small">{c.roleArn}</p> : null}
+      {c.roleArn ? (
+        <CodeBlock>{c.roleArn}</CodeBlock>
+      ) : null}
       {c.status === "failed" && c.lastError ? <Alert>{c.lastError}</Alert> : null}
       {regionBlocked && canManage && !editing ? (
-        <p className="small">
+        <p>
           AWS refused this region for the account (often an organization policy that allows only some regions).{" "}
-          <button type="button" className="linklike" onClick={() => setEditing(true)}>
+          <Button type="button" variant="link" size="sm" className="h-auto px-0" onClick={() => setEditing(true)}>
             Change the default region
-          </button>{" "}
+          </Button>{" "}
           to one it allows; the same role is checked there, no new stack needed.
         </p>
       ) : null}
       {editing ? (
         <form
-          className="form-row connection-edit"
           onSubmit={(e) => {
             e.preventDefault();
             const f = new FormData(e.currentTarget);
@@ -224,94 +259,122 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
             }, "Saved.");
           }}
         >
-          <Field label="Name" name="name" required maxLength={64} defaultValue={c.name} />
-          <Select id={`${c.id}-region`} labelText="Default region" name="region" defaultValue={c.defaultRegion}>
-            {((AWS_REGIONS as readonly string[]).includes(c.defaultRegion) ? [...AWS_REGIONS] : [c.defaultRegion, ...AWS_REGIONS]).map((r) => (
-              <SelectItem key={r} value={r} text={r} />
-            ))}
-          </Select>
-          <Button type="submit" disabled={pending}>
-            {pending ? (c.roleArn ? "Saving and checking…" : "Saving…") : "Save"}
-          </Button>
-          <Button kind="tertiary" disabled={pending} onClick={() => setEditing(false)}>
-            Cancel
-          </Button>
+          <div className="flex flex-col gap-4">
+            <div className="grid gap-4 md:grid-cols-2">
+              <Field label="Name" name="name" required maxLength={64} defaultValue={c.name} />
+              <div className="flex flex-col gap-2">
+                <Label htmlFor={`${c.id}-region`}>Default region</Label>
+                <NativeSelect id={`${c.id}-region`} name="region" defaultValue={c.defaultRegion} className="w-full">
+                  {((AWS_REGIONS as readonly string[]).includes(c.defaultRegion)
+                    ? [...AWS_REGIONS]
+                    : [c.defaultRegion, ...AWS_REGIONS]
+                  ).map((r) => (
+                    <NativeSelectOption key={r} value={r}>
+                      {r}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="submit" disabled={pending}>
+                {pending ? (c.roleArn ? "Saving and checking…" : "Saving…") : "Save"}
+              </Button>
+              <Button type="button" variant="outline" disabled={pending} onClick={() => setEditing(false)}>
+                Cancel
+              </Button>
+            </div>
+          </div>
         </form>
       ) : null}
       <Alert>{error}</Alert>
       <Alert kind="ok">{done}</Alert>
 
       {canManage && c.status !== "verified" ? (
-        <ol className="steps">
+        <ol className="list-decimal space-y-4 pl-5">
           <li>
-            <Button
-              kind="tertiary"
-              size="sm"
-              disabled={pending}
-              onClick={() =>
-                run(async () => {
-                  const res = await connectionTemplate(c.id);
-                  if (res.error || !res.template) return res.error ?? "No template";
-                  download(res.filename!, res.template);
-                  setStack({ filename: res.filename!, stackName: res.stackName! });
-                })
-              }
-            >
-              Download the CloudFormation template
-            </Button>{" "}
-            and create a stack from it in account <span className="mono">{c.accountId}</span>: in the AWS console (CloudFormation → Create
-            stack → Upload a template file), or with the AWS CLI:
-            <CodeSnippet type="multi" feedback="Copied" className="verify-snippet">
-              {`aws cloudformation deploy --template-file ${stack?.filename ?? "openharness-….yaml"} \\\n  --stack-name ${stack?.stackName ?? "openharness-…"} --capabilities CAPABILITY_NAMED_IAM`}
-            </CodeSnippet>
-            <span className="muted small">
-              If the account already trusts {issuer.replace(/^https?:\/\//, "")} (another OpenHarness connection), set the parameter
-              CreateOIDCProvider to false.
-            </span>
+            <div className="flex flex-col gap-2">
+              <p>
+                Create a stack from the CloudFormation template in account <span className="font-mono">{c.accountId}</span>:
+                in the AWS console (CloudFormation → Create stack → Upload a template file), or with the AWS CLI.
+              </p>
+              <div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={pending}
+                  onClick={() =>
+                    run(async () => {
+                      const res = await connectionTemplate(c.id);
+                      if (res.error || !res.template) return res.error ?? "No template";
+                      download(res.filename!, res.template);
+                      setStack({ filename: res.filename!, stackName: res.stackName! });
+                    })
+                  }
+                >
+                  <DownloadSimpleIcon data-icon="inline-start" />
+                  Download the template
+                </Button>
+              </div>
+              <CodeBlock>
+                {`aws cloudformation deploy --template-file ${stack?.filename ?? "openharness-….yaml"} \\\n  --stack-name ${stack?.stackName ?? "openharness-…"} --capabilities CAPABILITY_NAMED_IAM`}
+              </CodeBlock>
+              <p className="text-xs text-muted-foreground">
+                If the account already trusts {issuer.replace(/^https?:\/\//, "")} (another OpenHarness connection), set the parameter
+                CreateOIDCProvider to false.
+              </p>
+            </div>
           </li>
           <li>
-            Paste the stack&apos;s <strong>RoleArn</strong> output:
-            <form
-              className="inline-form build-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const roleArn = String(new FormData(e.currentTarget).get("roleArn"));
-                // A failed check shows on the card itself (lastError).
-                run(async () => {
-                  const res = await verifyConnection(c.id, roleArn);
-                  if (res.error) return res.error;
-                  router.refresh();
-                });
-              }}
-            >
-              <TextInput
-                id={`${c.id}-role-arn`}
-                name="roleArn"
-                required
-                hideLabel
-                labelText="Role ARN"
-                className="mono"
-                placeholder={`arn:aws:iam::${c.accountId}:role/OpenHarnessDeployer-…`}
-                defaultValue={c.roleArn ?? ""}
-              />
-              <Button type="submit" size="sm" disabled={pending}>
-                {pending ? "Checking…" : "Verify"}
-              </Button>
-            </form>
+            <div className="flex flex-col gap-2">
+              <p>
+                Paste the stack&apos;s <strong>RoleArn</strong> output:
+              </p>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const roleArn = String(new FormData(e.currentTarget).get("roleArn"));
+                  // A failed check shows on the card itself (lastError).
+                  run(async () => {
+                    const res = await verifyConnection(c.id, roleArn);
+                    if (res.error) return res.error;
+                    router.refresh();
+                  });
+                }}
+              >
+                <div className="flex flex-col gap-2">
+                  <Input
+                    id={`${c.id}-role-arn`}
+                    name="roleArn"
+                    required
+                    aria-label="Role ARN"
+                    placeholder={`arn:aws:iam::${c.accountId}:role/OpenHarnessDeployer-…`}
+                    defaultValue={c.roleArn ?? ""}
+                  />
+                  <div>
+                    <Button type="submit" size="sm" disabled={pending}>
+                      {pending ? "Checking…" : "Verify"}
+                    </Button>
+                  </div>
+                </div>
+              </form>
+            </div>
           </li>
         </ol>
       ) : null}
 
       {canManage ? (
-        <div className="btn-row">
+        <div className="flex flex-wrap items-center gap-2">
           {!editing ? (
-            <Button kind="tertiary" size="sm" disabled={pending} onClick={() => setEditing(true)}>
+            <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => setEditing(true)}>
               Edit
             </Button>
           ) : null}
           {c.status === "verified" ? (
             <Button
-              kind="tertiary"
+              type="button"
+              variant="outline"
               size="sm"
               disabled={pending}
               onClick={() =>
@@ -326,7 +389,8 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
             </Button>
           ) : null}
           <Button
-            kind="danger--tertiary"
+            type="button"
+            variant="outline"
             size="sm"
             disabled={pending || c.deployments > 0}
             onClick={async () => {
@@ -334,8 +398,8 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
                 title: `Remove "${c.name}"?`,
                 body: (
                   <p>
-                    OpenHarness stops using this account. Delete its CloudFormation stack in AWS as well, so the role it created
-                    goes away too.
+                    OpenHarness stops using this account. Delete its CloudFormation stack in AWS as well, so the role it created goes away
+                    too.
                   </p>
                 ),
                 confirmLabel: "Remove connection",
@@ -351,9 +415,9 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
           >
             Remove
           </Button>
-          {c.deployments > 0 ? <span className="row-status">Remove its deployments first.</span> : null}
+          {c.deployments > 0 ? <span className="text-xs text-muted-foreground">Remove its deployments first.</span> : null}
         </div>
       ) : null}
-    </section>
+    </Panel>
   );
 }

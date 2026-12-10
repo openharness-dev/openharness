@@ -1,5 +1,6 @@
 "use client";
-import { Field, RadioCards, Section, useEditor } from "../fields";
+import { CodeBlock } from "@/components/code-block";
+import { Field, Half, Help, RadioCards, Section, useEditor } from "../fields";
 
 const NAME_RE = /^[a-zA-Z0-9_-]{1,64}$/;
 
@@ -40,11 +41,15 @@ export function IdentityStep() {
           min={0}
           help="Hard limit for one chat completion request, tool calls included."
         />
-        <div className="field">
-          <span className="label">Base URL</span>
-          <code className="endpoint-preview">{`http://${host}:${sv.port || 8080}/v1`}</code>
-          <p className="help">Routes: POST /chat/completions, GET /models, GET /health.</p>
-        </div>
+        <Half>
+          <div role="group" aria-labelledby="base-url-label" className="flex flex-col gap-2">
+            <span id="base-url-label" className="text-xs leading-none">
+              Base URL
+            </span>
+            <CodeBlock>{`http://${host}:${sv.port || 8080}/v1`}</CodeBlock>
+            <Help>Routes: POST /chat/completions, GET /models, GET /health.</Help>
+          </div>
+        </Half>
       </Section>
       <Section title="Authentication">
         <RadioCards

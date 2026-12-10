@@ -1,134 +1,134 @@
 /**
  * Placeholders shown while a page's data loads (from loading.tsx files).
- * They mirror the real layouts so nothing jumps when the content arrives,
- * and announce themselves once to screen readers.
+ * They mirror the real layouts (Page, PageHeader and Panel cards) so
+ * nothing jumps when the content arrives, and announce themselves once to
+ * screen readers.
  */
 
-import { SkeletonPlaceholder } from "@/components/carbon";
+import type { ReactNode } from "react";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Page } from "@/components/page";
 
-/** One placeholder bar: a Carbon skeleton sized to the text it stands in for. */
-function Bar({ w = "100%", h = "0.9rem", className = "" }: { w?: string; h?: string; className?: string }) {
-  return <SkeletonPlaceholder className={className || undefined} style={{ width: w, height: h, maxWidth: "100%" }} />;
-}
-
-function Head({ wide = false }: { wide?: boolean }) {
+/** The page title block: optional eyebrow, the heading, a line of description. */
+function Head({ eyebrow = false }: { eyebrow?: boolean }) {
   return (
-    <>
-      {wide ? <Bar w="5rem" h="0.7rem" className="sk-gap" /> : null}
-      <Bar w="min(22rem, 70%)" h="2.3rem" className="sk-gap" />
-      <Bar w="min(36rem, 90%)" className="sk-gap-lg" />
-    </>
-  );
-}
-
-function Rows({ n = 4 }: { n?: number }) {
-  return (
-    <div className="card section">
-      <Bar w="9rem" h="0.75rem" className="sk-gap-lg" />
-      {Array.from({ length: n }, (_, i) => (
-        <div className="sk-row" key={i}>
-          <div style={{ flex: 1 }}>
-            <Bar w={`${55 - i * 7}%`} className="sk-gap-sm" />
-            <Bar w="30%" h="0.7rem" />
-          </div>
-          <Bar w="4.5rem" h="1.2rem" />
-        </div>
-      ))}
+    <div className="flex flex-col gap-2">
+      {eyebrow ? <Skeleton className="h-3 w-20" /> : null}
+      <Skeleton className="h-7 w-2/5" />
+      <Skeleton className="h-4 w-2/3" />
     </div>
   );
 }
 
-function Shell({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
+/** A panel card with a title and a few rows. */
+function Rows({ n = 4 }: { n?: number }) {
   return (
-    <main className={`page${wide ? " wide" : ""}`} aria-busy="true">
-      <p className="sr-only" role="status">
-        Loading…
-      </p>
-      <div aria-hidden="true">{children}</div>
-    </main>
-  );
-}
-
-/** A list page: title, intro, one card of rows. */
-export function ListSkeleton() {
-  return (
-    <Shell>
-      <Head />
-      <Rows />
-    </Shell>
-  );
-}
-
-/** A detail page: title, intro, a few stacked sections. */
-export function DetailSkeleton() {
-  return (
-    <Shell>
-      <Head />
-      <Rows n={2} />
-      <Rows n={3} />
-    </Shell>
-  );
-}
-
-export function OverviewSkeleton() {
-  return (
-    <Shell wide>
-      <Head wide />
-      <div className="stats">
-        {Array.from({ length: 4 }, (_, i) => (
-          <div className="card stat" key={i}>
-            <Bar w="6rem" h="0.7rem" />
-            <Bar w="2.5rem" h="2.2rem" />
-            <Bar w="7rem" h="0.75rem" />
+    <Card>
+      <CardHeader>
+        <Skeleton className="h-4 w-36" />
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {Array.from({ length: n }, (_, i) => (
+          <div key={i} className="flex flex-col gap-1.5">
+            <Skeleton className="h-4" style={{ width: `${55 - i * 7}%` }} />
+            <Skeleton className="h-3 w-[30%]" />
           </div>
         ))}
-      </div>
-      <div className="panels">
-        <Rows n={3} />
-        <Rows n={3} />
-      </div>
-    </Shell>
+      </CardContent>
+    </Card>
   );
 }
 
+function Busy({ label = "Loading…", children }: { label?: string; children: ReactNode }) {
+  return (
+    <div aria-busy="true">
+      <p className="sr-only" role="status">
+        {label}
+      </p>
+      <div aria-hidden="true">{children}</div>
+    </div>
+  );
+}
+
+/** A list page: title, intro, one panel of rows. */
+export function ListSkeleton() {
+  return (
+    <Busy>
+      <Page>
+        <Head />
+        <Rows />
+      </Page>
+    </Busy>
+  );
+}
+
+/** A detail page: title, intro, a few stacked panels. */
+export function DetailSkeleton() {
+  return (
+    <Busy>
+      <Page>
+        <Head />
+        <Rows n={2} />
+        <Rows n={3} />
+      </Page>
+    </Busy>
+  );
+}
+
+/** The overview: title, a row of four stat tiles, two panels side by side. */
+export function OverviewSkeleton() {
+  return (
+    <Busy>
+      <Page>
+        <Head eyebrow />
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 4 }, (_, i) => (
+            <Card key={i}>
+              <CardContent className="flex flex-col gap-2">
+                <Skeleton className="h-3 w-24" />
+                <Skeleton className="h-8 w-10" />
+                <Skeleton className="h-3 w-28" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Rows n={3} />
+          <Rows n={3} />
+        </div>
+      </Page>
+    </Busy>
+  );
+}
+
+/** The harness editor: a bar, a list of sections, then the open section. */
 export function EditorSkeleton() {
   return (
-    <div className="editor" aria-busy="true">
-      <p className="sr-only" role="status">
-        Loading the editor…
-      </p>
-      <div aria-hidden="true">
-        <div className="ed-bar">
-          <Bar w="16rem" />
-        </div>
-        <div className="ed-layout">
-          <div className="ed-side">
+    <Busy label="Loading the editor…">
+      <div className="flex flex-col gap-6 px-6 py-8 lg:px-10">
+        <Skeleton className="h-4 w-64" />
+        <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,3fr)]">
+          <div className="flex flex-col gap-2">
             {Array.from({ length: 10 }, (_, i) => (
-              <Bar key={i} w={`${60 + ((i * 13) % 35)}%`} className="sk-gap" />
+              <Skeleton key={i} className="h-4" style={{ width: `${60 + ((i * 13) % 35)}%` }} />
             ))}
           </div>
-          <div className="ed-main">
-            <Bar w="5rem" h="0.7rem" className="sk-gap" />
-            <Bar w="min(20rem, 70%)" h="2.2rem" className="sk-gap" />
-            <Bar w="min(30rem, 90%)" className="sk-gap-lg" />
+          <div className="flex flex-col gap-8">
+            <Head eyebrow />
             <Rows n={3} />
           </div>
         </div>
       </div>
-    </div>
+    </Busy>
   );
 }
 
 /** Inside a layout that already renders the page title (settings/org). */
 export function SectionSkeleton() {
   return (
-    <div aria-busy="true">
-      <p className="sr-only" role="status">
-        Loading…
-      </p>
-      <div aria-hidden="true">
-        <Rows n={3} />
-      </div>
-    </div>
+    <Busy>
+      <Rows n={3} />
+    </Busy>
   );
 }

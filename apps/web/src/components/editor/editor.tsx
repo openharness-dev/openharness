@@ -5,7 +5,23 @@
 // that gate saving a version.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Breadcrumb, BreadcrumbItem, Button } from "@carbon/react";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  CheckCircleIcon,
+  CircleDashedIcon,
+  CircleHalfIcon,
+  InfoIcon,
+  WarningCircleIcon,
+  WarningIcon,
+} from "@phosphor-icons/react/ssr";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
+import { Busy, LinkButton } from "@/components/page";
+import { CodeBlock } from "@/components/code-block";
+import { cn } from "@/lib/utils";
 import { useConfirm } from "@/components/form";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Spec } from "@/lib/spec.generated";
@@ -269,204 +285,268 @@ export function HarnessEditor({
     readonly: "Read-only",
   };
 
+  const checkText = validationDown
+    ? "Couldn't check the spec right now. Retrying…"
+    : errors == null
+      ? "Checking spec…"
+      : errors.length
+        ? `${errors.length} problem${errors.length === 1 ? "" : "s"} to fix before saving a version.`
+        : "Spec is valid.";
+
   return (
     <EditorContext.Provider value={ctx}>
       <ShipProvider>
-      <div className="editor">
-        {dialog}
-        <div className="ed-bar">
-          <Breadcrumb noTrailingSlash className="crumbs">
-            <BreadcrumbItem>
-              <Link href="/harnesses">Harnesses</Link>
-            </BreadcrumbItem>
-            <BreadcrumbItem>
-              <Link href={`/harnesses/${harness.id}`}>{harness.name}</Link>
-            </BreadcrumbItem>
-            <BreadcrumbItem isCurrentPage>Editor</BreadcrumbItem>
-          </Breadcrumb>
-          <span className={`ed-status ed-status-${status}`}>
-            {statusText[status]}
-          </span>
-          <span className="ed-bar-actions">
-            <Button kind="tertiary" size="sm" aria-pressed={showSpec} onClick={() => setShowSpec(!showSpec)}>
-              Spec JSON
-            </Button>
-            <Button as={Link} kind="tertiary" size="sm" href={`/harnesses/${harness.id}`}>
-              Versions & environments
-            </Button>
-          </span>
-        </div>
-
-        {status === "conflict" ? (
-          <div className="ed-banner" role="alert">
-            <span>{conflictBy} saved a newer draft while you were editing. Autosave is paused.</span>
-            <Button size="sm" onClick={() => window.location.reload()}>
-              Load their draft
-            </Button>
-            <Button
-              kind="tertiary"
-              size="sm"
-              onClick={async () => {
-                const ok = await confirm({
-                  title: "Overwrite their draft with yours?",
-                  body: <p>{conflictBy}&apos;s changes are lost unless they saved them as a version.</p>,
-                  confirmLabel: "Overwrite with mine",
-                  danger: true,
-                });
-                if (ok) void push(true);
-              }}
-            >
-              Overwrite with mine
-            </Button>
+        <div className="flex flex-col gap-6 px-4 py-6 lg:px-6">
+          {dialog}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b pb-4">
+            <Breadcrumb>
+              <BreadcrumbList>
+                <BreadcrumbItem>
+                  <BreadcrumbLink asChild>
+                    <Link href="/harnesses">Harnesses</Link>
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                  <BreadcrumbLink asChild>
+                    <Link href={`/harnesses/${harness.id}`}>{harness.name}</Link>
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                  <BreadcrumbPage>Editor</BreadcrumbPage>
+                </BreadcrumbItem>
+              </BreadcrumbList>
+            </Breadcrumb>
+            {status === "saving" ? (
+              <Busy className="text-xs">{statusText[status]}</Busy>
+            ) : (
+              <Badge variant={status === "conflict" || status === "error" ? "outline" : "secondary"}>{statusText[status]}</Badge>
+            )}
+            <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+              <Button type="button" variant="outline" size="sm" aria-pressed={showSpec} onClick={() => setShowSpec(!showSpec)}>
+                Spec JSON
+              </Button>
+              <LinkButton variant="outline" size="sm" href={`/harnesses/${harness.id}`}>
+                Versions & environments
+              </LinkButton>
+            </div>
           </div>
-        ) : status === "error" ? (
-          <div className="ed-banner" role="alert">
-            <span>Your changes are not saved: {saveError}</span>
-            <Button size="sm" onClick={() => void push(false)}>
-              Retry
-            </Button>
-          </div>
-        ) : status === "readonly" ? (
-          <div className="ed-banner ed-banner-info">
-            <span>Your role can view this harness but not change it.</span>
-          </div>
-        ) : null}
 
-        <div className={`ed-layout${showSpec ? " with-spec" : ""}`}>
-          <nav className="ed-side" aria-label="Harness components">
-            <p className="side-label">Components</p>
-            <ol className="ed-steps">
-              {steps.slice(0, catalog.components.length).map((s, i) => (
-                <StepButton key={s.id} n={i + 1} title={s.title} current={s.id === step.id} visited={visited.has(s.id)} errors={byStep[s.id]?.length ?? 0} onClick={() => goTo(s.id)} />
-              ))}
-            </ol>
-            <p className="side-label">Ship</p>
-            <ol className="ed-steps" start={catalog.components.length + 1}>
-              {SHIP_STEPS.map((s, i) => (
-                <StepButton key={s.id} n={catalog.components.length + i + 1} title={s.title} current={s.id === step.id} visited={visited.has(s.id)} errors={0} onClick={() => goTo(s.id)} />
-              ))}
-            </ol>
-            <p className={`small side-foot ${errors == null || validationDown ? "muted" : errors.length ? "err-text" : ""}`} role="status">
-              {validationDown
-                ? "Couldn't check the spec right now. Retrying…"
-                : errors == null
-                  ? "Checking spec…"
-                  : errors.length
-                    ? `${errors.length} problem${errors.length === 1 ? "" : "s"} to fix before saving a version.`
-                    : "Spec is valid."}
-            </p>
-          </nav>
-
-          <main className="ed-main" id="main">
-            <header className="ed-step-header">
-              <p className="ed-step-count mono">
-                Step {idx + 1} of {steps.length}
-              </p>
-              <h1 className="ed-step-title" id="ed-step-heading" tabIndex={-1}>
-                {step.title}
-              </h1>
-              {step.summary ? <p className="ed-step-summary">{step.summary}</p> : null}
-              {step.seam ? (
-                <p className="seam-chip">
-                  <span className="seam-label">Equivalent in DeepSeek Harness</span>
-                  <code>{step.seam}</code>
-                </p>
-              ) : null}
-              {step.why ? (
-                <div className="why">
-                  <span className="why-label">Why it matters</span>
-                  <p>{step.why}</p>
+          {status === "conflict" ? (
+            <Alert role="alert" className="border-foreground text-sm">
+              <WarningIcon />
+              <AlertDescription className="flex flex-col gap-3 text-sm text-foreground">
+                <p>{`${conflictBy} saved a newer draft while you were editing. Autosave is paused.`}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="button" size="sm" onClick={() => window.location.reload()}>
+                    Load their draft
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={async () => {
+                      const ok = await confirm({
+                        title: "Overwrite their draft with yours?",
+                        body: <p>{conflictBy}&apos;s changes are lost unless they saved them as a version.</p>,
+                        confirmLabel: "Overwrite with mine",
+                        danger: true,
+                      });
+                      if (ok) void push(true);
+                    }}
+                  >
+                    Overwrite with mine
+                  </Button>
                 </div>
-              ) : null}
-            </header>
+              </AlertDescription>
+            </Alert>
+          ) : status === "error" ? (
+            <Alert role="alert" className="border-foreground text-sm">
+              <WarningIcon />
+              <AlertDescription className="flex flex-wrap items-center justify-between gap-3 text-sm text-foreground">
+                <p>{`Your changes are not saved: ${saveError}`}</p>
+                <Button type="button" variant="outline" size="sm" onClick={() => void push(false)}>
+                  Retry
+                </Button>
+              </AlertDescription>
+            </Alert>
+          ) : status === "readonly" ? (
+            <Alert role="status" className="text-sm">
+              <InfoIcon />
+              <AlertDescription className="text-sm text-foreground">Your role can view this harness but not change it.</AlertDescription>
+            </Alert>
+          ) : null}
 
-            {stepErrors.length && step.id !== "build" ? (
-              <Callout kind="danger">
-                <strong>
-                  {stepErrors.length} problem{stepErrors.length === 1 ? "" : "s"} in this component
-                </strong>
-                <ul className="err-list">
-                  {stepErrors.map((e) => (
-                    <li key={e} className="mono small">
-                      {e}
-                    </li>
-                  ))}
-                </ul>
-              </Callout>
-            ) : null}
+          <div
+            className={cn(
+              "grid grid-cols-1 items-start gap-8 lg:grid-cols-[14rem_minmax(0,1fr)]",
+              showSpec && "xl:grid-cols-[14rem_minmax(0,1fr)_24rem]",
+            )}
+          >
+            <nav
+              className="max-h-72 overflow-y-auto lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)]"
+              aria-label="Harness components"
+            >
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-1">
+                  <p className="px-2 font-mono text-xs tracking-wide text-muted-foreground uppercase">Components</p>
+                  <StepList
+                    steps={steps.slice(0, catalog.components.length)}
+                    start={1}
+                    currentId={step.id}
+                    visited={visited}
+                    byStep={byStep}
+                    onSelect={goTo}
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <p className="px-2 font-mono text-xs tracking-wide text-muted-foreground uppercase">Ship</p>
+                  <StepList steps={SHIP_STEPS} start={catalog.components.length + 1} currentId={step.id} visited={visited} byStep={{}} onSelect={goTo} />
+                </div>
+                <p className="px-2 text-xs text-muted-foreground" role="status">
+                  {checkText}
+                </p>
+              </div>
+            </nav>
 
-            <div className="ed-step-body">
-              {Body ? (
-                <Body />
+            <div className="flex min-w-0 flex-col gap-8" id="main">
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-2">
+                  <p className="font-mono text-xs tracking-wide text-muted-foreground uppercase">
+                    Step {idx + 1} of {steps.length}
+                  </p>
+                  <h1 className="text-2xl font-semibold tracking-tight outline-none" id="ed-step-heading" tabIndex={-1}>
+                    {step.title}
+                  </h1>
+                  {step.summary ? <p className="text-base text-muted-foreground">{step.summary}</p> : null}
+                </div>
+                {step.seam ? (
+                  <p className="text-sm">
+                    <span className="text-xs text-muted-foreground">Equivalent in DeepSeek Harness</span>{" "}
+                    <code className="font-mono text-xs">{step.seam}</code>
+                  </p>
+                ) : null}
+                {step.why ? (
+                  <div className="flex flex-col gap-2 border bg-card p-4">
+                    <p className="text-sm font-medium">Why it matters</p>
+                    <p className="text-sm">{step.why}</p>
+                  </div>
+                ) : null}
+              </div>
+
+              {stepErrors.length && step.id !== "build" ? (
+                <Callout kind="danger">
+                  <strong>
+                    {stepErrors.length} problem{stepErrors.length === 1 ? "" : "s"} in this component
+                  </strong>
+                  <ul className="list-disc space-y-1 pl-5">
+                    {stepErrors.map((e) => (
+                      <li key={e}>
+                        <code className="font-mono text-xs">{e}</code>
+                      </li>
+                    ))}
+                  </ul>
+                </Callout>
               ) : null}
+
+              <div className="flex flex-col gap-6">{Body ? <Body /> : null}</div>
+
+              <div className="flex flex-wrap items-center gap-2 border-t pt-6">
+                {idx > 0 ? (
+                  <Button type="button" variant="outline" onClick={() => goTo(steps[idx - 1].id)}>
+                    <ArrowLeftIcon data-icon="inline-start" />
+                    {steps[idx - 1].title}
+                  </Button>
+                ) : null}
+                {idx < steps.length - 1 ? (
+                  <Button type="button" className="ml-auto" onClick={() => goTo(steps[idx + 1].id)}>
+                    Next: {steps[idx + 1].title}
+                    <ArrowRightIcon data-icon="inline-end" />
+                  </Button>
+                ) : null}
+              </div>
             </div>
 
-            <footer className="ed-step-nav">
-              {idx > 0 ? (
-                <Button kind="tertiary" onClick={() => goTo(steps[idx - 1].id)}>
-                  ← {steps[idx - 1].title}
-                </Button>
-              ) : (
-                <span />
-              )}
-              {idx < steps.length - 1 ? (
-                <Button onClick={() => goTo(steps[idx + 1].id)}>
-                  Next: {steps[idx + 1].title} →
-                </Button>
-              ) : (
-                <span />
-              )}
-            </footer>
-          </main>
-
-          {showSpec ? (
-            <aside className="ed-spec" aria-label="Spec JSON">
-              <div className="ed-spec-head">
-                <h2 className="ed-card-title">Spec JSON</h2>
-                <span className="muted small">live · read-only</span>
-              </div>
-              <pre className="mono" tabIndex={0}>
-                {JSON.stringify(spec, null, 2)}
-              </pre>
-            </aside>
-          ) : null}
+            {showSpec ? (
+              <aside
+                className="max-h-[40rem] min-w-0 overflow-y-auto border bg-card lg:col-start-2 xl:sticky xl:top-4 xl:col-start-auto xl:max-h-[calc(100dvh-2rem)]"
+                aria-label="Spec JSON"
+              >
+                <div className="flex flex-col gap-4 p-4">
+                  <div className="flex flex-col gap-1">
+                    <h2 className="text-sm font-semibold">Spec JSON</h2>
+                    <p className="text-xs text-muted-foreground">live · read-only</p>
+                  </div>
+                  <CodeBlock>{JSON.stringify(spec, null, 2)}</CodeBlock>
+                </div>
+              </aside>
+            ) : null}
+          </div>
         </div>
-      </div>
       </ShipProvider>
     </EditorContext.Provider>
   );
 }
 
-function StepButton({
-  n,
-  title,
-  current,
+const STEP_ICON = {
+  invalid: WarningCircleIcon,
+  current: CircleHalfIcon,
+  complete: CheckCircleIcon,
+  incomplete: CircleDashedIcon,
+} as const;
+
+/** One group of steps: an ordered list of buttons, each with an icon for
+ *  its state. Steps are marked done when visited (not by position); a step
+ *  with problems shows a warning and how many. */
+function StepList({
+  steps,
+  start,
+  currentId,
   visited,
-  errors,
-  onClick,
+  byStep,
+  onSelect,
 }: {
-  n: number;
-  title: string;
-  current: boolean;
-  visited: boolean;
-  errors: number;
-  onClick: () => void;
+  steps: { id: string; title: string }[];
+  start: number;
+  currentId: string;
+  visited: Set<string>;
+  byStep: Record<string, string[]>;
+  onSelect: (id: string) => void;
 }) {
   return (
-    <li>
-      <button
-        type="button"
-        className={`ed-step-btn${current ? " current" : ""}${errors ? " has-errors" : ""}`}
-        aria-current={current ? "step" : undefined}
-        aria-label={`Step ${n}: ${title}${errors ? `, ${errors} problem${errors === 1 ? "" : "s"}` : ""}`}
-        onClick={onClick}
-      >
-        <span className="step-num mono">{String(n).padStart(2, "0")}</span>
-        <span className="step-title">{title}</span>
-        <span className="step-state" aria-hidden="true">
-          {errors ? <span className="err-badge">{errors}</span> : visited && !current ? "✓" : null}
-        </span>
-      </button>
-    </li>
+    <ol start={start} className="flex flex-col">
+      {steps.map((s, i) => {
+        const n = start + i;
+        const current = s.id === currentId;
+        const errors = byStep[s.id]?.length ?? 0;
+        const state = errors > 0 ? "invalid" : current ? "current" : visited.has(s.id) ? "complete" : "incomplete";
+        const Icon = STEP_ICON[state];
+        return (
+          <li key={s.id}>
+            <button
+              type="button"
+              onClick={() => onSelect(s.id)}
+              aria-current={current ? "step" : undefined}
+              aria-label={`Step ${n}: ${s.title}${errors ? `, ${errors} problem${errors === 1 ? "" : "s"}` : ""}`}
+              className={cn(
+                "flex w-full items-start gap-2 border-l-2 border-transparent px-2 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring",
+                current ? "border-foreground bg-muted font-medium" : state === "incomplete" && "text-muted-foreground",
+              )}
+            >
+              <Icon className="mt-0.5 size-4 shrink-0" weight={errors ? "fill" : "regular"} aria-hidden="true" />
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate">{s.title}</span>
+                {errors ? (
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {errors} problem{errors === 1 ? "" : "s"}
+                  </span>
+                ) : null}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { api } from "@/lib/api";
 import { ENVIRONMENTS, type HarnessSummary } from "@/lib/harness-types";
 import { can, requireOrg } from "@/lib/session";
 import { LocalTime } from "@/components/local-time";
 import { Alert } from "@/components/form";
-import { StatusTag, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/carbon";
+import { Page, PageHeader, Panel, StatusTag, TableFrame, TextLink } from "@/components/page";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { NewHarnessForm } from "./new-harness-form";
 
 export const metadata: Metadata = { title: "Harnesses" };
@@ -16,54 +16,55 @@ export default async function HarnessesPage() {
   const canWrite = can(role, { harness: ["write"] });
 
   return (
-    <main className="page">
-      <h1 className="page-title">Harnesses</h1>
-      <p className="page-sub">Every agent in {org.name}: drafted, versioned and promoted from dev to production.</p>
+    <Page>
+      <PageHeader title="Harnesses" description={`Every agent in ${org.name}: drafted, versioned and promoted from dev to production.`} />
 
       {canWrite ? <NewHarnessForm /> : null}
 
       {!res.ok ? (
         <Alert>Couldn&apos;t load harnesses: {res.message}</Alert>
       ) : res.data.harnesses.length === 0 ? (
-        <div className="card section">
-          <h2>No harnesses yet</h2>
-          <p>
-            {canWrite
-              ? "Start one above. Every change autosaves, and versions lock in what works."
-              : "Nobody here has built a harness yet."}
-          </p>
-        </div>
+        <Panel
+          title="No harnesses yet"
+          description={
+            canWrite ? "Start one above. Every change autosaves, and versions lock in what works." : "Nobody here has built a harness yet."
+          }
+        />
       ) : (
-        <div className="card table-card section">
-          <Table>
-            <TableHead>
+        <TableFrame>
+          <Table aria-label="Harnesses">
+            <TableHeader>
               <TableRow>
-                <TableHeader>Name</TableHeader>
-                <TableHeader>Latest</TableHeader>
-                <TableHeader>Environments</TableHeader>
-                <TableHeader>Edited</TableHeader>
+                <TableHead>Name</TableHead>
+                <TableHead>Latest</TableHead>
+                <TableHead>Environments</TableHead>
+                <TableHead>Edited</TableHead>
               </TableRow>
-            </TableHead>
+            </TableHeader>
             <TableBody>
               {res.data.harnesses.map((h) => (
                 <TableRow key={h.id}>
                   <TableCell>
-                    <Link href={`/harnesses/${h.id}`} className="strong-link">
-                      {h.name}
-                    </Link>
-                    {h.description ? <div className="muted small">{h.description}</div> : null}
+                    <TextLink href={`/harnesses/${h.id}`}>{h.name}</TextLink>
+                    {h.description ? <div className="mt-1 text-xs text-muted-foreground">{h.description}</div> : null}
                   </TableCell>
-                  <TableCell className="mono">{h.latestVersion ? `v${h.latestVersion}` : <span className="muted">draft</span>}</TableCell>
                   <TableCell>
-                    <span className="env-badges">
+                    {h.latestVersion ? (
+                      <span className="font-mono text-xs">v{h.latestVersion}</span>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">draft</span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap items-center gap-2">
                       {ENVIRONMENTS.filter((e) => h.environments[e]).map((e) => (
                         <StatusTag key={e} tone="muted">
                           {e} v{h.environments[e]}
                         </StatusTag>
                       ))}
-                    </span>
+                    </div>
                   </TableCell>
-                  <TableCell className="muted">
+                  <TableCell>
                     <LocalTime iso={h.updatedAt} />
                     {h.updatedBy ? ` · ${h.updatedBy}` : ""}
                   </TableCell>
@@ -71,8 +72,8 @@ export default async function HarnessesPage() {
               ))}
             </TableBody>
           </Table>
-        </div>
+        </TableFrame>
       )}
-    </main>
+    </Page>
   );
 }

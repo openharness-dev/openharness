@@ -7,9 +7,18 @@
 // State lives in ShipProvider so a running test instance, its conversation
 // and the chosen target survive moving between steps.
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { Accordion, AccordionItem, Button, PasswordInput, ProgressBar, Select, SelectItem, TextArea, Toggle } from "@carbon/react";
+import { ArrowClockwiseIcon, ArrowRightIcon, CheckCircleIcon, DownloadSimpleIcon, PaperPlaneRightIcon, PlayIcon, StopIcon } from "@phosphor-icons/react/ssr";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { Field as TextField } from "@/components/form";
+import { Busy } from "@/components/page";
+import { cn } from "@/lib/utils";
 import type { Spec } from "@/lib/spec.generated";
-import { Callout, CodeBlock, RadioTiles, Section, useEditor } from "../fields";
+import { Callout, CodeBlock, Half, Help, RadioTiles, Section, Wide, useEditor } from "../fields";
 import { stepOfError } from "../errors";
 import { buildDraft } from "@/app/(app)/harnesses/actions";
 import { untilBuilt } from "@/lib/until-built";
@@ -161,17 +170,18 @@ function envVarsUsed(s: Spec): { name: string; why: string }[] {
 function ErrorList({ errors }: { errors: string[] }) {
   const { goTo, catalog } = useEditor();
   return (
-    <ul className="err-list">
+    <ul className="list-disc space-y-1 pl-5">
       {errors.map((e) => {
         const step = stepOfError(e);
         const title = catalog.components.find((c) => c.id === step)?.title;
         return (
           <li key={e}>
-            <span className="mono small">{e}</span>{" "}
+            <code className="font-mono text-xs">{e}</code>{" "}
             {title ? (
-              <button type="button" className="linklike small" onClick={() => goTo(step)}>
-                Fix in {title} →
-              </button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => goTo(step)}>
+                Fix in {title}
+                <ArrowRightIcon data-icon="inline-end" />
+              </Button>
             ) : null}
           </li>
         );
@@ -270,49 +280,55 @@ export function TestStep() {
       {infoError ? <Callout kind="warn">{infoError}</Callout> : null}
 
       {info?.public ? (
-        <section className="ed-card">
-          <div className="field">
-            <PasswordInput
+        <Section>
+          <Half>
+            <TextField
               id="preview-api-key"
-              labelText="Your model API key for this test"
-              helperText="Used for the main model and any fallbacks. Leave empty for keyless endpoints."
-              className="mono"
+              type="password"
+              label="Your model API key for this test"
+              hint="Used for the main model and any fallbacks. Leave empty for keyless endpoints."
               autoComplete="off"
               spellCheck={false}
               placeholder={spec.model.provider === "anthropic" ? "sk-ant-…" : "sk-…"}
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
             />
-          </div>
-        </section>
+          </Half>
+        </Section>
       ) : null}
 
-      <section className="ed-card preview-bar">
-        <div className={`preview-status${preview?.baseUrl ? " ok" : ""}`}>
-          <span className="dot" aria-hidden="true" />
+      <div className="flex flex-col gap-4 border bg-card p-4">
+        <p className="flex items-center gap-2 text-sm">
+          <span
+            className={cn("size-2 flex-none border", preview?.baseUrl ? "border-foreground bg-foreground" : "border-muted-foreground")}
+            aria-hidden="true"
+          />
           {preview?.baseUrl ? (
             <span>
-              Test instance running at <code>{preview.baseUrl}</code>
-              {stale ? <span className="stale"> Spec changed since start: restart to apply.</span> : null}
+              Test instance running at <code className="font-mono text-xs">{preview.baseUrl}</code>
+              {stale ? <strong> Spec changed since start: restart to apply.</strong> : null}
             </span>
           ) : (
             <span>No test instance running.</span>
           )}
+        </p>
+        <div>
+          <Button type="button" disabled={starting || !info} onClick={start}>
+            {preview?.baseUrl ? <ArrowClockwiseIcon data-icon="inline-start" /> : <PlayIcon data-icon="inline-start" />}
+            {starting ? "Starting…" : preview?.baseUrl ? "Restart test instance" : "Start test instance"}
+          </Button>
         </div>
-        <Button disabled={starting || !info} onClick={start}>
-          {starting ? "Starting…" : preview?.baseUrl ? "Restart test instance" : "Start test instance"}
-        </Button>
         {starting ? (
-          <span className="muted small mono" role="status">
+          <p className="text-xs text-muted-foreground" role="status">
             {elapsed}s · starting a fresh instance
-          </span>
+          </p>
         ) : null}
-      </section>
+      </div>
 
       {errors.length || error ? (
         <Callout kind="danger">
           <strong>{errors.length ? "The spec has problems:" : "Could not start the test instance"}</strong>
-          {error ? <p className="mono small">{error}</p> : null}
+          {error ? <code className="font-mono text-xs">{error}</code> : null}
           {errors.length ? <ErrorList errors={errors} /> : null}
         </Callout>
       ) : null}
@@ -320,7 +336,7 @@ export function TestStep() {
       {preview?.baseUrl && preview.notes.length ? (
         <Callout kind="warn">
           <strong>Adjusted for the shared test server:</strong>
-          <ul>
+          <ul className="list-disc space-y-1 pl-5">
             {preview.notes.map((n) => (
               <li key={n}>{n}</li>
             ))}
@@ -402,42 +418,45 @@ function Chat() {
   }
 
   return (
-    <section className="ed-card chat">
-      <div className="chat-head">
-        <div>
-          <h2 className="ed-card-title">Playground</h2>
-          <p className="muted small">
+    <div className="flex flex-col gap-4 border bg-card p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-sm font-semibold">Playground</h2>
+          <p className="text-xs text-muted-foreground">
             model <code>{p.modelId}</code> · session <code>{p.sessionId.slice(0, 8)}</code>
             {p.sessionMode === "server" ? " · server sessions: only the newest message is sent" : " · stateless: full history is sent"}
           </p>
         </div>
-        <Button
-          kind="tertiary"
-          size="sm"
-          onClick={() => {
-            abortRef.current?.abort();
-            setPreview((cur) => (cur ? { ...cur, messages: [], sessionId: newSession() } : cur));
-          }}
-        >
-          Reset conversation
-        </Button>
+        <div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              abortRef.current?.abort();
+              setPreview((cur) => (cur ? { ...cur, messages: [], sessionId: newSession() } : cur));
+            }}
+          >
+            <ArrowClockwiseIcon data-icon="inline-start" />
+            Reset conversation
+          </Button>
+        </div>
       </div>
       <p className="sr-only" role="status">
         {announce}
       </p>
-      <div className="chat-log" ref={log}>
+      <div className="grid max-h-[32rem] content-start gap-4 overflow-y-auto border bg-background p-4" ref={log}>
         {p.messages.length === 0 ? (
-          <p className="chat-empty muted">Say hello. Agent activity (plans, tool calls, compaction) appears above each answer.</p>
+          <p className="text-sm text-muted-foreground">Say hello. Agent activity (plans, tool calls, compaction) appears above each answer.</p>
         ) : (
           p.messages.map((m, i) => <MessageView key={i} m={m} />)
         )}
       </div>
-      <div className="chat-input-row">
-        <TextArea
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+        <Textarea
           id="chat-message"
           rows={2}
-          labelText="Message"
-          hideLabel
+          aria-label="Message"
           placeholder="Message your agent…  (Enter to send, Shift+Enter for a new line)"
           value={input}
           onChange={(e) => setInput(e.target.value)}
@@ -448,52 +467,70 @@ function Chat() {
             }
           }}
         />
-        <Button onClick={() => (busy ? abortRef.current?.abort() : void send())}>{busy ? "Stop" : "Send"}</Button>
+        <Button type="button" onClick={() => (busy ? abortRef.current?.abort() : void send())}>
+          {busy ? <StopIcon data-icon="inline-start" /> : <PaperPlaneRightIcon data-icon="inline-start" />}
+          {busy ? "Stop" : "Send"}
+        </Button>
       </div>
-    </section>
+    </div>
   );
 }
 
+const BUBBLE = "grid max-w-[92%] gap-2 px-4 py-3 text-sm";
+
 function MessageView({ m }: { m: Message }) {
-  if (m.role === "user") {
-    return (
-      <div className="msg msg-user">
-        <div className="msg-body">{m.content}</div>
-      </div>
-    );
-  }
+  if (m.role === "user") return <div className={cn(BUBBLE, "justify-self-end bg-foreground whitespace-pre-wrap text-background")}>{m.content}</div>;
   const lines = (m.activity ?? "").split("\n").filter(Boolean).length;
   return (
-    <div className={`msg msg-assistant${m.error ? " msg-error" : ""}`}>
-      {m.activity ? (
-        <details className="activity" open={Boolean(m.pending && !m.content)}>
-          <summary>
-            Agent activity <span className="muted small"> {lines} lines</span>
-          </summary>
-          <pre className="mono">{m.activity}</pre>
-        </details>
-      ) : null}
+    <div className={cn(BUBBLE, "justify-self-start border bg-card")}>
+      {m.activity ? <Activity text={m.activity} lines={lines} open={Boolean(m.pending && !m.content)} /> : null}
       {m.content || m.pending || !m.error ? (
-        <div className="msg-body md">
+        <div className="flex flex-col gap-2">
           <Markdown text={m.content} />
-          {!m.content && m.pending ? (
-            <span className="typing" aria-label="Waiting for response">
-              <i />
-              <i />
-              <i />
-            </span>
-          ) : null}
+          {!m.content && m.pending ? <Busy>Waiting for response</Busy> : null}
         </div>
       ) : null}
-      {m.error ? <p className="msg-err mono small">{m.error}</p> : null}
+      {m.error ? <code className="font-mono text-xs">{m.error}</code> : null}
       {m.traceId || m.usage ? (
-        <p className="msg-meta mono">
+        <p className="text-xs text-muted-foreground">
           {m.traceId ? `trace ${m.traceId}` : ""}
           {m.traceId && m.usage ? "  ·  " : ""}
           {m.usage ? `${m.usage.prompt_tokens ?? "?"} in / ${m.usage.completion_tokens ?? "?"} out tokens` : ""}
         </p>
       ) : null}
     </div>
+  );
+}
+
+/** A collapsible section that opens or closes again whenever `open`
+ *  changes (while a reply streams, a new run finishes), and otherwise
+ *  follows the user's clicks. */
+function useFollowOpen(open: boolean, id: string) {
+  const [value, setValue] = useState(open ? id : "");
+  const [seen, setSeen] = useState(open);
+  if (open !== seen) {
+    setSeen(open);
+    setValue(open ? id : "");
+  }
+  return [value, setValue] as const;
+}
+
+/** The agent's activity (plans, tool calls) above a reply, collapsible. */
+function Activity({ text, lines, open }: { text: string; lines: number; open: boolean }) {
+  const [value, setValue] = useFollowOpen(open, "activity");
+  return (
+    <Accordion type="single" collapsible value={value} onValueChange={setValue}>
+      <AccordionItem value="activity" className="border-b">
+        <AccordionTrigger>
+          <span>
+            Agent activity <span className="font-normal text-muted-foreground"> {lines} lines</span>
+          </span>
+        </AccordionTrigger>
+        <AccordionContent>
+          <pre className="max-h-64 overflow-y-auto font-mono text-xs whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</pre>
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
   );
 }
 
@@ -551,11 +588,7 @@ function Markdown({ text }: { text: string }) {
       continue;
     }
     paragraphs(text.slice(last, m.index));
-    out.push(
-      <pre key={k++} className="code">
-        <code>{m[2].replace(/\n$/, "")}</code>
-      </pre>,
-    );
+    out.push(<CodeBlock key={k++} text={m[2].replace(/\n$/, "")} label="Code" />);
     last = re.lastIndex;
   }
   paragraphs(text.slice(last));
@@ -609,7 +642,7 @@ export function BuildStep() {
   const elapsed = useElapsed(busy, b.startedAt);
   const setResult = (r: BuildResultView | null) => setBuild((x) => ({ ...x, result: r }));
 
-  if (!info) return infoError ? <Callout kind="warn">{infoError} Builds need it.</Callout> : <p className="muted">Loading build targets…</p>;
+  if (!info) return infoError ? <Callout kind="warn">{infoError} Builds need it.</Callout> : <Busy>Loading build targets…</Busy>;
 
   const key = target || guessTarget(info);
   const [os, arch] = key.split("/");
@@ -648,16 +681,14 @@ export function BuildStep() {
   return (
     <>
       <Section title="Pre-flight check">
-        <div className="field wide">
+        <Wide>
           {validationDown ? (
             <Callout kind="warn">The spec checker isn&apos;t reachable right now, so this build isn&apos;t pre-checked. The build checks the spec again and reports any problems.</Callout>
           ) : errors == null ? (
-            <p className="muted">Checking spec…</p>
+            <Busy>Checking spec…</Busy>
           ) : errors.length === 0 ? (
-            <p className="preflight-ok">
-              <span className="ok-mark" aria-hidden="true">
-                ✓
-              </span>{" "}
+            <p role="status" className="flex items-center gap-2 text-sm">
+              <CheckCircleIcon className="size-4 shrink-0" weight="fill" aria-hidden="true" />
               All checks passed. Ready to build.
             </p>
           ) : (
@@ -668,29 +699,29 @@ export function BuildStep() {
               <ErrorList errors={errors} />
             </Callout>
           )}
-        </div>
+        </Wide>
       </Section>
 
-      <section className="ed-card">
-        <h2 className="ed-card-title">Compile</h2>
-        <div className="grid">
-          <RadioTiles
-            name="target-os"
-            label="Operating system"
-            value={familyOf(t)}
-            options={families.map((f) => ({ value: f.id, title: f.title, desc: f.desc }))}
-            onChange={(id) => {
-              const opts = info.targets.filter((x) => familyOf(x) === id);
-              const pick = opts.find(isHost) ?? opts[0];
-              setTarget(`${pick.os}/${pick.arch}`);
-              setResult(null);
-            }}
-          />
-          <div className="field">
-            <Select
+      <Section title="Compile">
+        <RadioTiles
+          name="target-os"
+          label="Operating system"
+          value={familyOf(t)}
+          options={families.map((f) => ({ value: f.id, title: f.title, desc: f.desc }))}
+          onChange={(id) => {
+            const opts = info.targets.filter((x) => familyOf(x) === id);
+            const pick = opts.find(isHost) ?? opts[0];
+            setTarget(`${pick.os}/${pick.arch}`);
+            setResult(null);
+          }}
+        />
+        <Half>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="target-select">Processor</Label>
+            <NativeSelect
               id="target-select"
-              labelText="Processor"
-              helperText="Cross-compiled with Go. No runtime dependencies on the target."
+              className="w-full"
+              aria-describedby="target-select-help"
               value={`${t.os}/${t.arch}`}
               onChange={(e) => {
                 setTarget(e.target.value);
@@ -700,13 +731,18 @@ export function BuildStep() {
               {info.targets
                 .filter((x) => familyOf(x) === familyOf(t))
                 .map((x) => (
-                  <SelectItem key={`${x.os}/${x.arch}`} value={`${x.os}/${x.arch}`} text={(x.archLabel || x.label) + (isHost(x) ? "  (this machine)" : "")} />
+                  <NativeSelectOption key={`${x.os}/${x.arch}`} value={`${x.os}/${x.arch}`}>
+                    {(x.archLabel || x.label) + (isHost(x) ? "  (this machine)" : "")}
+                  </NativeSelectOption>
                 ))}
-            </Select>
+            </NativeSelect>
+            <Help id="target-select-help">Cross-compiled with Go. No runtime dependencies on the target.</Help>
           </div>
-          <div className="field">
-            <span className="label">What gets built</span>
-            <p className="help">
+        </Half>
+        <Half>
+          <div className="flex flex-col gap-2">
+            <span className="text-xs leading-none">What gets built</span>
+            <p className="text-sm">
               {docker ? (
                 <>
                   A zip: the <code>{t.label}</code> binary, Linux builds for the container, a Dockerfile, docker-compose.yml and a README.
@@ -718,64 +754,74 @@ export function BuildStep() {
               )}
             </p>
           </div>
-          <div className="field wide toggle-field">
-            <Toggle
-              id="include-docker"
-              labelText="Include a Dockerfile"
-              hideLabel
-              toggled={docker}
-              aria-describedby="include-docker-help"
-              onToggle={(on) => {
-                setDocker(on);
-                setResult(null);
-              }}
-            />
-            <p className="help" id="include-docker-help">
+        </Half>
+        <Wide>
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-2">
+              <Switch
+                id="include-docker"
+                checked={docker}
+                aria-describedby="include-docker-help"
+                onCheckedChange={(on) => {
+                  setDocker(on);
+                  setResult(null);
+                }}
+              />
+              <Label htmlFor="include-docker">Include a Dockerfile</Label>
+            </div>
+            <Help id="include-docker-help">
               Downloads a .zip with the binary, a Dockerfile and docker-compose.yml. Containers run Linux on every host, so the zip also carries
               Linux builds for x86-64 and ARM64 and Docker picks the right one.
-            </p>
+            </Help>
           </div>
-        </div>
-        <div className="build-actions">
-          <Button disabled={busy || blocked || !saved} onClick={build}>
-            {busy ? "Building…" : docker ? `Build ${t.label} + Docker` : `Build for ${t.label}`}
-          </Button>
-          {busy ? <span className="muted small mono">{elapsed}s elapsed</span> : null}
-          {!saved && !busy ? (
-            <span className={`small ${saveStatus === "error" || saveStatus === "conflict" ? "err-text" : "muted"}`}>
-              {saveStatus === "error"
-                ? "The draft isn't saved. Fix the save error at the top first."
-                : saveStatus === "conflict"
-                  ? "Someone else saved a newer draft. Resolve that at the top first."
-                  : "Saving the draft first…"}
-            </span>
-          ) : null}
-        </div>
-        {busy ? (
-          <>
-            <ProgressBar className="progress" label="Building binary" hideLabel size="small" />
-            <p className="muted small">
-              {docker
-                ? "Compiling three binaries (yours plus two Linux builds for the container). This usually takes 5–40 seconds."
-                : "Compiling the runtime with your spec. This usually takes 5–30 seconds."}
-            </p>
-          </>
-        ) : null}
-        {buildError ? (
-          <Callout kind="danger">
-            <strong>Build failed</strong>
-            {buildErrors.length ? <ErrorList errors={buildErrors} /> : <pre className="mono small pre-wrap">{buildError}</pre>}
-          </Callout>
-        ) : null}
-        {result ? (
-          <p className="build-result">
-            <span className="ok-mark" aria-hidden="true">
-              ✓
-            </span>{" "}
-            Downloaded <code>{result.filename}</code> · {(result.size / 1024 / 1024).toFixed(1)} MB · {result.label}
-          </p>
-        ) : null}
-      </section>
+        </Wide>
+        <Wide>
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
+              <div>
+                <Button type="button" disabled={busy || blocked || !saved} onClick={build}>
+                  <DownloadSimpleIcon data-icon="inline-start" />
+                  {busy ? "Building…" : docker ? `Build ${t.label} + Docker` : `Build for ${t.label}`}
+                </Button>
+              </div>
+              {busy ? <p className="text-xs text-muted-foreground">{elapsed}s elapsed</p> : null}
+              {!saved && !busy ? (
+                <p className="text-xs text-muted-foreground">
+                  {saveStatus === "error"
+                    ? "The draft isn't saved. Fix the save error at the top first."
+                    : saveStatus === "conflict"
+                      ? "Someone else saved a newer draft. Resolve that at the top first."
+                      : "Saving the draft first…"}
+                </p>
+              ) : null}
+            </div>
+            {busy ? (
+              <div className="flex flex-col gap-2">
+                <IndeterminateBar label="Building binary" />
+                <p className="text-xs text-muted-foreground">
+                  {docker
+                    ? "Compiling three binaries (yours plus two Linux builds for the container). This usually takes 5–40 seconds."
+                    : "Compiling the runtime with your spec. This usually takes 5–30 seconds."}
+                </p>
+              </div>
+            ) : null}
+            {buildError ? (
+              <Callout kind="danger">
+                <strong>Build failed</strong>
+                {buildErrors.length ? <ErrorList errors={buildErrors} /> : <pre className="max-h-64 overflow-y-auto font-mono text-xs whitespace-pre-wrap [overflow-wrap:anywhere]">{buildError}</pre>}
+              </Callout>
+            ) : null}
+            {result ? (
+              <p role="status" className="flex flex-wrap items-center gap-2 text-sm">
+                <CheckCircleIcon className="size-4 shrink-0" weight="fill" aria-hidden="true" />
+                <span>
+                  Downloaded <code className="font-mono text-xs">{result.filename}</code> · {(result.size / 1024 / 1024).toFixed(1)} MB · {result.label}
+                </span>
+              </p>
+            ) : null}
+          </div>
+        </Wide>
+      </Section>
 
       <HowToRun t={t} docker={docker} file={result && result.os === t.os && !result.docker ? result.filename : defaultBinaryName(spec, t)} open={Boolean(result)} />
     </>
@@ -784,6 +830,7 @@ export function BuildStep() {
 
 function HowToRun({ t, docker, file, open }: { t: Target; docker: boolean; file: string; open: boolean }) {
   const { spec: s } = useEditor();
+  const [value, setValue] = useFollowOpen(open, "how-to-run");
   const win = t.os === "windows";
   const host = s.server.host === "0.0.0.0" || !s.server.host ? "127.0.0.1" : s.server.host;
   const base = `http://${host}:${s.server.port}/v1`;
@@ -854,53 +901,56 @@ function HowToRun({ t, docker, file, open }: { t: Target; docker: boolean; file:
   ].join("\n");
 
   return (
-    <section className="ed-card how-to">
-      <Accordion>
-        <AccordionItem
-          open={open}
-          title={
-            <span className="ed-card-title">
-              How to run <span className="muted small"> · {t.label}</span>
+    <div className="border bg-card px-4">
+      <Accordion type="single" collapsible value={value} onValueChange={setValue}>
+        <AccordionItem value="how-to-run">
+          <AccordionTrigger className="py-4">
+            <span className="text-sm font-semibold">
+              How to run <span className="text-xs font-normal text-muted-foreground"> · {t.label}</span>
             </span>
-          }
-        >
-          <div className="grid">
+          </AccordionTrigger>
+          <AccordionContent className="flex flex-col gap-6 pb-4 text-sm">
             {envs.length ? (
-              <div className="field wide">
-                <p className="label">Environment variables this binary reads</p>
-                <ul className="env-list">
+              <div className="flex flex-col gap-2">
+                <p className="text-xs text-muted-foreground">Environment variables this binary reads</p>
+                <ul className="list-disc space-y-1 pl-5">
                   {envs.map((e) => (
                     <li key={e.name}>
-                      <code>{e.name}</code> <span className="muted small">{e.why}</span>
+                      <code>{e.name}</code> {e.why}
                     </li>
                   ))}
                 </ul>
               </div>
             ) : null}
-            <h3 className="subhead field wide">1. Start the server</h3>
+            <h3 className="text-sm font-semibold">1. Start the server</h3>
             <CodeBlock text={shell} lang={win ? "powershell" : "shell"} />
-            <h3 className="subhead field wide">2. Call it with curl</h3>
+            <h3 className="text-sm font-semibold">2. Call it with curl</h3>
             <CodeBlock text={curl} lang={win ? "powershell" : "shell"} />
-            <h3 className="subhead field wide">3. Or with the OpenAI Python SDK</h3>
+            <h3 className="text-sm font-semibold">3. Or with the OpenAI Python SDK</h3>
             <CodeBlock text={py} lang="python" />
             {docker ? (
               <>
-                <h3 className="subhead field wide">4. Or run it in Docker</h3>
-                <p className="help field wide">
+                <h3 className="text-sm font-semibold">4. Or run it in Docker</h3>
+                <Help>
                   Works with Docker Desktop and Docker Engine. Secrets are passed in at run time and never baked into the image. Memory and sessions
                   persist in the <code>{img}-data</code> volume.
-                </p>
+                </Help>
                 <CodeBlock text={compose} lang={win ? "powershell" : "shell"} />
-                <p className="help field wide">Without Compose:</p>
+                <Help>Without Compose:</Help>
                 <CodeBlock text={plain} lang="shell" />
               </>
             ) : null}
-            <p className="help field wide">
+            <Help>
               Any OpenAI-compatible client works: set the base URL to <code>{base}</code> and the model to <code>{s.server.modelId}</code>.
-            </p>
-          </div>
+            </Help>
+          </AccordionContent>
         </AccordionItem>
       </Accordion>
-    </section>
+    </div>
   );
+}
+
+/** Progress with no known end: a thin pulsing bar. */
+function IndeterminateBar({ label }: { label: string }) {
+  return <div role="progressbar" aria-label={label} className="h-1 w-full animate-pulse bg-foreground" />;
 }

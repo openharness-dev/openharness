@@ -1,7 +1,7 @@
 "use client";
 // Skills, Memory, Sessions, Context management and Observability.
 import type { Skill } from "@/lib/spec.generated";
-import { Callout, Field, ListEditor, RadioCards, Section, nameCheck, useEditor } from "../fields";
+import { Callout, Field, Half, ListEditor, RadioCards, Section, nameCheck, useEditor } from "../fields";
 
 export function SkillsStep() {
   return (
@@ -108,12 +108,14 @@ export function ContextStep() {
     <>
       <Section title="Window">
         <Field path="context.maxContextTokens" label="Max context tokens" type="number" min={0} help="Your budget, usually a bit below the model's real limit." />
-        <div className="field">
-          <span className="label">Compaction triggers at</span>
-          <code className="endpoint-preview">
-            {c.strategy === "none" ? "never (strategy: none)" : `~${Math.round((c.maxContextTokens || 0) * (c.triggerRatio || 0)).toLocaleString()} tokens`}
-          </code>
-        </div>
+        <Half>
+          <div className="flex flex-col gap-2">
+            <span className="text-xs leading-none">Compaction triggers at</span>
+            <code className="font-mono text-sm">
+              {c.strategy === "none" ? "never (strategy: none)" : `~${Math.round((c.maxContextTokens || 0) * (c.triggerRatio || 0)).toLocaleString()} tokens`}
+            </code>
+          </div>
+        </Half>
       </Section>
       <Section title="Compaction strategy">
         <RadioCards

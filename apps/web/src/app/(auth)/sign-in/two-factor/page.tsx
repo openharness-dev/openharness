@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PageHeader } from "@/components/page";
 import { TwoFactorForm } from "./two-factor-form";
 
 export const metadata: Metadata = { title: "Two-factor check" };
@@ -6,8 +7,7 @@ export const metadata: Metadata = { title: "Two-factor check" };
 export default function TwoFactorPage() {
   return (
     <>
-      <h1>Two-factor check</h1>
-      <p>Enter the 6-digit code from your authenticator app.</p>
+      <PageHeader title="Two-factor check" description="Enter the 6-digit code from your authenticator app." />
       <TwoFactorForm />
     </>
   );

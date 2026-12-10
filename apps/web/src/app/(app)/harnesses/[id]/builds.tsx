@@ -1,19 +1,13 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import {
-  Button,
-  Checkbox,
-  CodeSnippet,
-  Select,
-  SelectItem,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@carbon/react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { CodeBlock } from "@/components/code-block";
+import { Panel, TableFrame, TextLink } from "@/components/page";
 import { Alert, useAction } from "@/components/form";
 import { LocalTime } from "@/components/local-time";
 import { BUILD_TARGETS, type BuildLink, type BuildRecord } from "@/lib/harness-types";
@@ -87,22 +81,25 @@ export function BuildsPanel({
   };
 
   return (
-    <section className="card section">
-      <h2>Builds</h2>
-      <p>
-        Build a saved version into a signed binary. Each download comes with a{" "}
-        <a href="https://jedisct1.github.io/minisign/" target="_blank" rel="noreferrer">
-          minisign
-        </a>{" "}
-        signature from this instance&apos;s{" "}
-        <a href="/signing-key.pub" download>
-          signing key
-        </a>
-        .
-      </p>
+    <Panel
+      title="Builds"
+      description={
+        <>
+          Build a saved version into a signed binary. Each download comes with a{" "}
+          <TextLink external href="https://jedisct1.github.io/minisign/" target="_blank" rel="noreferrer">
+            minisign
+          </TextLink>{" "}
+          signature from this instance&apos;s{" "}
+          <TextLink external href="/signing-key.pub" download>
+            signing key
+          </TextLink>
+          .
+        </>
+      }
+    >
       <Alert>{error}</Alert>
       {problems?.length ? (
-        <ul className="problems">
+        <ul className="list-disc space-y-1 pl-5">
           {problems.slice(0, 12).map((p) => (
             <li key={p}>{p}</li>
           ))}
@@ -111,7 +108,6 @@ export function BuildsPanel({
 
       {canBuild && versions.length ? (
         <form
-          className="inline-form build-form"
           onSubmit={(e) => {
             e.preventDefault();
             const f = new FormData(e.currentTarget);
@@ -119,79 +115,104 @@ export function BuildsPanel({
             run(async () => onLink(await untilBuilt(() => buildVersion(id, version, target, f.get("docker") === "on"), lifetime.signal)));
           }}
         >
-          <Select id={`${id}-build-version`} name="version" hideLabel labelText="Version to build" defaultValue={versions[0]}>
-            {versions.map((n) => (
-              <SelectItem key={n} value={n} text={`v${n}`} />
-            ))}
-          </Select>
-          <Select
-            id={`${id}-build-target`}
-            name="target"
-            hideLabel
-            labelText="Platform"
-            value={target}
-            onChange={(e) => setTarget(e.target.value)}
-          >
-            {BUILD_TARGETS.map((t) => (
-              <SelectItem key={t.value} value={t.value} text={t.label} />
-            ))}
-          </Select>
-          <Checkbox id={`${id}-build-docker`} name="docker" labelText="Docker bundle" />
-          <Button type="submit" disabled={pending}>
-            {pending ? "Building… (first builds take a minute)" : "Build & download"}
-          </Button>
+          <div className="flex flex-col gap-4">
+            <div className="grid items-center gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1.5fr_1.5fr]">
+              <NativeSelect
+                id={`${id}-build-version`}
+                name="version"
+                className="w-full"
+                aria-label="Version to build"
+                defaultValue={versions[0]}
+              >
+                {versions.map((n) => (
+                  <NativeSelectOption key={n} value={n}>
+                    {`v${n}`}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+              <NativeSelect
+                id={`${id}-build-target`}
+                name="target"
+                className="w-full"
+                aria-label="Platform"
+                value={target}
+                onChange={(e) => setTarget(e.target.value)}
+              >
+                {BUILD_TARGETS.map((t) => (
+                  <NativeSelectOption key={t.value} value={t.value}>
+                    {t.label}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+              <div className="flex items-center gap-2">
+                <Checkbox id={`${id}-build-docker`} name="docker" value="on" />
+                <Label htmlFor={`${id}-build-docker`}>Docker bundle</Label>
+              </div>
+            </div>
+            <div>
+              <Button type="submit" disabled={pending}>
+                {pending ? "Building… (first builds take a minute)" : "Build & download"}
+              </Button>
+            </div>
+          </div>
         </form>
       ) : versions.length === 0 ? (
-        <p className="empty">Save a version first; builds are made from versions, not the draft.</p>
+        <p>Save a version first; builds are made from versions, not the draft.</p>
       ) : null}
 
       {last ? (
-        <div className="alert ok build-ready" role="status">
+        <div role="status" className="flex flex-col gap-2 border bg-muted p-4">
           <p>
             {last.cached ? "Already built; " : "Built; "}your download has started.{" "}
-            <a href={last.downloadUrl}>{last.build.filename}</a> · <a href={last.signatureUrl}>signature</a> (links work
-            until <LocalTime iso={last.expiresAt} />)
+            <TextLink external href={last.downloadUrl}>
+              {last.build.filename}
+            </TextLink>{" "}
+            ·{" "}
+            <TextLink external href={last.signatureUrl}>
+              signature
+            </TextLink>{" "}
+            (links work until <LocalTime iso={last.expiresAt} />)
           </p>
-          <p className="small">Check it before you run it:</p>
-          <CodeSnippet type="multi" feedback="Copied" className="verify-snippet">
+          <p className="text-xs text-muted-foreground">Check it before you run it:</p>
+          <CodeBlock className="bg-background">
             {`curl -fsSLO ${window.location.origin}/signing-key.pub\nminisign -Vm ${last.build.filename} -p signing-key.pub\nshasum -a 256 ${last.build.filename}   # ${last.build.sha256}`}
-          </CodeSnippet>
+          </CodeBlock>
         </div>
       ) : null}
 
       {builds.length ? (
-        <div className="table-card">
-          <Table>
-            <TableHead>
+        <TableFrame>
+          <Table aria-label="Builds">
+            <TableHeader>
               <TableRow>
-                <TableHeader>Build</TableHeader>
-                <TableHeader>SHA-256</TableHeader>
-                <TableHeader>Built</TableHeader>
-                <TableHeader>
+                <TableHead>Build</TableHead>
+                <TableHead>SHA-256</TableHead>
+                <TableHead>Built</TableHead>
+                <TableHead>
                   <span className="sr-only">Actions</span>
-                </TableHeader>
+                </TableHead>
               </TableRow>
-            </TableHead>
+            </TableHeader>
             <TableBody>
               {builds.map((b) => (
                 <TableRow key={b.id}>
                   <TableCell>
-                    <span className="mono">{b.version == null ? "draft" : `v${b.version}`}</span> {targetLabel(b)}
-                    <div className="muted small">
+                    <span className="font-mono text-xs">{b.version == null ? "draft" : `v${b.version}`}</span> {targetLabel(b)}
+                    <div className="text-xs text-muted-foreground">
                       {b.filename} · {size(b.size)}
                     </div>
                   </TableCell>
-                  <TableCell className="mono small" title={b.sha256}>
-                    {b.sha256.slice(0, 16)}…
+                  <TableCell title={b.sha256}>
+                    <span className="font-mono text-xs">{b.sha256.slice(0, 16)}…</span>
                   </TableCell>
-                  <TableCell className="muted">
+                  <TableCell>
                     <LocalTime iso={b.createdAt} />
                     {b.createdBy ? ` · ${b.createdBy}` : ""}
                   </TableCell>
-                  <TableCell className="actions">
+                  <TableCell>
                     {canBuild ? (
                       <Button
-                        kind="tertiary"
+                        variant="outline"
                         size="sm"
                         disabled={pending}
                         onClick={() => run(async () => onLink(await buildLink(id, b.id)))}
@@ -204,8 +225,8 @@ export function BuildsPanel({
               ))}
             </TableBody>
           </Table>
-        </div>
+        </TableFrame>
       ) : null}
-    </section>
+    </Panel>
   );
 }

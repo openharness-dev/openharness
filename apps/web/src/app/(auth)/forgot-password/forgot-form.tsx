@@ -1,7 +1,7 @@
 "use client";
-import Link from "next/link";
 import { useState } from "react";
-import { Button } from "@carbon/react";
+import { Button } from "@/components/ui/button";
+import { TextLink } from "@/components/page";
 import { authClient } from "@/lib/auth-client";
 import { Alert, Field, useAction } from "@/components/form";
 import { captchaHeaders, Turnstile } from "@/components/turnstile";
@@ -13,15 +13,14 @@ export function ForgotForm({ siteKey, nonce }: { siteKey?: string; nonce?: strin
     return (
       <>
         <Alert kind="ok">{done}</Alert>
-        <p className="auth-alt">
-          <Link href="/sign-in">Back to sign in</Link>
+        <p>
+          <TextLink href="/sign-in">Back to sign in</TextLink>
         </p>
       </>
     );
   }
   return (
     <form
-      className="form"
       onSubmit={(e) => {
         e.preventDefault();
         const email = String(new FormData(e.currentTarget).get("email"));
@@ -39,11 +38,13 @@ export function ForgotForm({ siteKey, nonce }: { siteKey?: string; nonce?: strin
         );
       }}
     >
-      <Field label="Email" name="email" type="email" autoComplete="email" required />
-      <Turnstile siteKey={siteKey} nonce={nonce} onToken={setCaptcha} resetKey={error ?? done} />
-      <Button type="submit" className="block" disabled={pending || (Boolean(siteKey) && !captcha)}>
-        {pending ? "Sending…" : "Send reset link"}
-      </Button>
+      <div className="flex flex-col gap-6">
+        <Field label="Email" name="email" type="email" autoComplete="email" required />
+        <Turnstile siteKey={siteKey} nonce={nonce} onToken={setCaptcha} resetKey={error ?? done} />
+        <Button type="submit" className="w-full" disabled={pending || (Boolean(siteKey) && !captcha)}>
+          {pending ? "Sending…" : "Send reset link"}
+        </Button>
+      </div>
     </form>
   );
 }

@@ -34,8 +34,6 @@ const nextConfig: NextConfig = {
     // The repo root has other lockfiles (Go, QA); this app is its own workspace.
     root: process.cwd(),
   },
-  // Carbon's Sass: its own deprecation warnings are not ours to fix.
-  sassOptions: { quietDeps: true, silenceDeprecations: ["import", "global-builtin"] },
   experimental: {
     // Proxied builder requests include multi-second builds and long streamed
     // chats; the default 30 s would cut them off.

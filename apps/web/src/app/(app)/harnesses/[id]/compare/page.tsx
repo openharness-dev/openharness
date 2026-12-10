@@ -6,7 +6,12 @@ import { api } from "@/lib/api";
 import { diffLines, stableJson } from "@/lib/diff";
 import { SECTIONS, type HarnessDetail, type Version } from "@/lib/harness-types";
 import { requireOrg } from "@/lib/session";
-import { Breadcrumb, BreadcrumbItem, Button, Select, SelectItem } from "@/components/carbon";
+import { CodeBlock } from "@/components/code-block";
+import { Page, PageHeader, Panel } from "@/components/page";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 
 export const metadata: Metadata = { title: "Compare versions" };
 
@@ -61,54 +66,72 @@ export default async function ComparePage({
   const options: Side[] = ["draft", ...h.versions.map((v) => v.number)];
 
   return (
-    <main className="page wide">
-      <Breadcrumb className="crumbs">
-        <BreadcrumbItem>
-          <Link href="/harnesses">Harnesses</Link>
-        </BreadcrumbItem>
-        <BreadcrumbItem>
-          <Link href={`/harnesses/${id}`}>{h.name}</Link>
-        </BreadcrumbItem>
-      </Breadcrumb>
-      <h1 className="page-title">
-        {label(from)} → {label(to)}
-      </h1>
-      <Form className="form-row compare-pick" action={`/harnesses/${id}/compare`}>
-        <Select id="compare-from" labelText="From" name="from" defaultValue={String(from)}>
-          {options.map((o) => (
-            <SelectItem key={String(o)} value={String(o)} text={label(o)} />
-          ))}
-        </Select>
-        <Select id="compare-to" labelText="To" name="to" defaultValue={String(to)}>
-          {options.map((o) => (
-            <SelectItem key={String(o)} value={String(o)} text={label(o)} />
-          ))}
-        </Select>
-        <Button type="submit" kind="tertiary">
-          Compare
-        </Button>
+    <Page>
+      <PageHeader
+        breadcrumb={
+          <Breadcrumb>
+            <BreadcrumbList>
+              <BreadcrumbItem>
+                <BreadcrumbLink asChild>
+                  <Link href="/harnesses">Harnesses</Link>
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
+                <BreadcrumbLink asChild>
+                  <Link href={`/harnesses/${id}`}>{h.name}</Link>
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
+        }
+        title={`${label(from)} → ${label(to)}`}
+      />
+      <Form action={`/harnesses/${id}/compare`}>
+        <div className="flex flex-col gap-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="compare-from">From</Label>
+              <NativeSelect id="compare-from" name="from" className="w-full" defaultValue={String(from)}>
+                {options.map((o) => (
+                  <NativeSelectOption key={String(o)} value={String(o)}>
+                    {label(o)}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="compare-to">To</Label>
+              <NativeSelect id="compare-to" name="to" className="w-full" defaultValue={String(to)}>
+                {options.map((o) => (
+                  <NativeSelectOption key={String(o)} value={String(o)}>
+                    {label(o)}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </div>
+          </div>
+          <div>
+            <Button type="submit" variant="outline">
+              Compare
+            </Button>
+          </div>
+        </div>
       </Form>
 
-      <p className="page-sub">
+      <p className="text-base">
         {changed.length === 0
           ? "No differences."
           : `${changed.length} of ${sections.length} sections changed: ${changed.map((s) => s.label).join(", ")}.`}
       </p>
 
       {changed.map((s) => (
-        <section key={s.key} className="card section diff">
-          <h2>{s.label}</h2>
-          <pre>
-            {s.lines.map((l, i) => (
-              <span key={i} className={`diff-${l.kind}`}>
-                {l.kind === "add" ? "+ " : l.kind === "del" ? "- " : "  "}
-                {l.text}
-                {"\n"}
-              </span>
-            ))}
-          </pre>
-        </section>
+        <Panel key={s.key} title={s.label}>
+          <CodeBlock className="max-h-[40rem] overflow-y-auto">
+            {s.lines.map((l) => `${l.kind === "add" ? "+ " : l.kind === "del" ? "- " : "  "}${l.text}`).join("\n")}
+          </CodeBlock>
+        </Panel>
       ))}
-    </main>
+    </Page>
   );
 }

@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { invitation, organization, user } from "@/db/schema";
 import { Topbar } from "@/components/topbar";
-import { LinkButton } from "@/components/carbon";
+import { AuthColumn, LinkButton, PageHeader } from "@/components/page";
 import { ROLE_LABELS, isRole } from "@/lib/permissions";
 import { requireUser } from "@/lib/session";
 import { InviteActions } from "./invite-actions";
@@ -35,12 +35,16 @@ export default async function InvitePage({ params }: { params: Promise<{ id: str
   if (!inv || inv.email.toLowerCase() !== me.email.toLowerCase()) {
     body = (
       <>
-        <h1>Invitation not found</h1>
-        <p>
-          This invitation doesn&apos;t exist or was sent to a different email address. You&apos;re signed in as{" "}
-          <strong>{me.email}</strong>.
-        </p>
-        <LinkButton className="block" href="/dashboard">
+        <PageHeader
+          title="Invitation not found"
+          description={
+            <>
+              This invitation doesn&apos;t exist or was sent to a different email address. You&apos;re signed in as{" "}
+              <strong>{me.email}</strong>.
+            </>
+          }
+        />
+        <LinkButton href="/dashboard" className="w-full">
           Go to your overview
         </LinkButton>
       </>
@@ -48,9 +52,11 @@ export default async function InvitePage({ params }: { params: Promise<{ id: str
   } else if (inv.status !== "pending" || inv.expiresAt < new Date()) {
     body = (
       <>
-        <h1>This invitation has expired</h1>
-        <p>Ask {inv.inviterName || "the person who invited you"} to send a new one.</p>
-        <LinkButton className="block" href="/dashboard">
+        <PageHeader
+          title="This invitation has expired"
+          description={<>Ask {inv.inviterName || "the person who invited you"} to send a new one.</>}
+        />
+        <LinkButton href="/dashboard" className="w-full">
           Go to your overview
         </LinkButton>
       </>
@@ -58,11 +64,15 @@ export default async function InvitePage({ params }: { params: Promise<{ id: str
   } else {
     body = (
       <>
-        <h1>Join {inv.orgName}</h1>
-        <p>
-          {inv.inviterName || "Someone"} wants you on <strong>{inv.orgName}</strong> as{" "}
-          {isRole(inv.role) ? ROLE_LABELS[inv.role] : inv.role}. Build, test and ship agents together.
-        </p>
+        <PageHeader
+          title={<>Join {inv.orgName}</>}
+          description={
+            <>
+              {inv.inviterName || "Someone"} wants you on <strong>{inv.orgName}</strong> as{" "}
+              {isRole(inv.role) ? ROLE_LABELS[inv.role] : inv.role}. Build, test and ship agents together.
+            </>
+          }
+        />
         <InviteActions id={inv.id} />
       </>
     );
@@ -71,8 +81,8 @@ export default async function InvitePage({ params }: { params: Promise<{ id: str
   return (
     <>
       <Topbar />
-      <main className="auth">
-        <div className="card auth-card">{body}</div>
+      <main id="main">
+        <AuthColumn>{body}</AuthColumn>
       </main>
     </>
   );

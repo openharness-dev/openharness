@@ -1,6 +1,6 @@
 "use client";
 import type { HookSpec } from "@/lib/spec.generated";
-import { CodeBlock, Field, ListEditor, Section, useEditor } from "../fields";
+import { CodeBlock, Field, ListEditor, Section, Wide, useEditor } from "../fields";
 
 export const HOOK_EVENT_INFO: Record<string, string> = {
   turn_start: "Once per request, after input guardrails, before the first model call.",
@@ -24,18 +24,24 @@ export function HooksStep() {
         title="Webhook contract"
         desc="Webhook hooks receive a POST with JSON. Blocking hooks wait for the reply and can veto or inject; non-blocking hooks are fire-and-forget."
       >
-        <CodeBlock text={REQUEST} lang="request" />
-        <CodeBlock text={RESPONSE} lang="response" />
-        <dl className="event-list field wide">
-          {events.map((e) => (
-            <div key={e}>
-              <dt>
-                <code>{e}</code>
-              </dt>
-              <dd>{HOOK_EVENT_INFO[e] ?? ""}</dd>
-            </div>
-          ))}
-        </dl>
+        <Wide>
+          <CodeBlock text={REQUEST} lang="request" />
+        </Wide>
+        <Wide>
+          <CodeBlock text={RESPONSE} lang="response" />
+        </Wide>
+        <Wide>
+          <dl aria-label="Hook events" className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 border-t pt-4 text-sm">
+            {events.map((e) => (
+              <div key={e} className="contents">
+                <dt className="whitespace-nowrap">
+                  <code className="font-mono text-xs">{e}</code>
+                </dt>
+                <dd className="text-muted-foreground">{HOOK_EVENT_INFO[e] ?? ""}</dd>
+              </div>
+            ))}
+          </dl>
+        </Wide>
       </Section>
       <Section title="Hooks">
         <ListEditor<HookSpec>

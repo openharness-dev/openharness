@@ -1,6 +1,9 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { Button, Table, TableBody, TableCell, TableRow, Tag } from "@carbon/react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
+import { Panel, TableFrame } from "@/components/page";
 import { authClient, errorMessage } from "@/lib/auth-client";
 import { Alert, useAction, useConfirm } from "@/components/form";
 import { LocalTime } from "@/components/local-time";
@@ -19,33 +22,30 @@ export function SessionsSection({ sessions, currentToken }: { sessions: Session[
   const { confirm, dialog } = useConfirm();
   const others = sessions.filter((s) => s.token !== currentToken);
   return (
-    <section className="card section">
+    <Panel title={<>Where you&apos;re signed in</>}>
       {dialog}
-      <h2>Where you&apos;re signed in</h2>
       <Alert>{error}</Alert>
       <Alert kind="ok">{done}</Alert>
-      <div className="table-card">
+      <TableFrame>
         <Table>
           <TableBody>
             {sessions.map((s) => (
               <TableRow key={s.token}>
                 <TableCell>
                   {device(s.userAgent)}{" "}
-                  {s.token === currentToken ? (
-                    <Tag type="high-contrast" size="sm">
-                      This device
-                    </Tag>
-                  ) : null}
+                  {s.token === currentToken ? <Badge>This device</Badge> : null}
                 </TableCell>
-                <TableCell className="muted mono">{s.ipAddress}</TableCell>
-                <TableCell className="muted">
+                <TableCell>
+                  <span className="font-mono text-xs">{s.ipAddress}</span>
+                </TableCell>
+                <TableCell>
                   Since <LocalTime iso={s.createdAt} />
                 </TableCell>
-                <TableCell className="actions">
+                <TableCell className="text-right">
                   {s.token !== currentToken ? (
                     <Button
                       type="button"
-                      kind="tertiary"
+                      variant="outline"
                       size="sm"
                       disabled={pending}
                       onClick={() =>
@@ -64,12 +64,12 @@ export function SessionsSection({ sessions, currentToken }: { sessions: Session[
             ))}
           </TableBody>
         </Table>
-      </div>
+      </TableFrame>
       {others.length ? (
-        <div className="btn-row mt">
+        <div>
           <Button
             type="button"
-            kind="danger--tertiary"
+            variant="outline"
             disabled={pending}
             onClick={async () => {
               const ok = await confirm({
@@ -90,6 +90,6 @@ export function SessionsSection({ sessions, currentToken }: { sessions: Session[
           </Button>
         </div>
       ) : null}
-    </section>
+    </Panel>
   );
 }
