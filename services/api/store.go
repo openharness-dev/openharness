@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"regexp"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -68,17 +69,26 @@ func (p pool) Memberships(ctx context.Context, userID string) ([]Membership, err
 // openharness_tenant role: row-level security on tenant tables only shows
 // that org's rows.
 func (p pool) inOrg(ctx context.Context, orgID string, fn func(pgx.Tx) error) error {
-	return pgx.BeginTxFunc(ctx, p.Pool, pgx.TxOptions{AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `select set_config('app.org_id', $1, true)`, orgID); err != nil {
-			return err
-		}
-		// Run as the tenant role so row-level security applies even if the
-		// connection's role could bypass it (superuser or BYPASSRLS).
-		if _, err := tx.Exec(ctx, `set local role openharness_tenant`); err != nil {
-			return err
-		}
-		return fn(tx)
-	})
+	return p.inOrgTx(ctx, orgID, false, fn)
+}
+
+// orgUUID is the only shape of org id that may be written into SQL text.
+var orgUUID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+
+// tenantBegin starts a transaction already scoped to the org and running as
+// the tenant role (so row-level security applies even if the connection's
+// role could bypass it). It is one simple-protocol message, so the database
+// is reached once instead of three times (BEGIN, the org, the role): each
+// trip costs the full network distance to the database.
+func tenantBegin(orgID string, write bool) (string, error) {
+	if !orgUUID.MatchString(orgID) {
+		return "", errNotFound
+	}
+	mode := "read only"
+	if write {
+		mode = "read write"
+	}
+	return "begin " + mode + "; select set_config('app.org_id', '" + orgID + "', true), set_config('role', 'openharness_tenant', true)", nil
 }
 
 func (p pool) AuditEvents(ctx context.Context, orgID, before string, limit int) ([]AuditEvent, error) {

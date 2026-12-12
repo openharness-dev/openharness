@@ -123,19 +123,11 @@ func newID() string {
 
 // inOrgTx is inOrg with a choice of read-only or read-write.
 func (p pool) inOrgTx(ctx context.Context, orgID string, write bool, fn func(pgx.Tx) error) error {
-	mode := pgx.ReadOnly
-	if write {
-		mode = pgx.ReadWrite
+	begin, err := tenantBegin(orgID, write)
+	if err != nil {
+		return err
 	}
-	return pgx.BeginTxFunc(ctx, p.Pool, pgx.TxOptions{AccessMode: mode}, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `select set_config('app.org_id', $1, true)`, orgID); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `set local role openharness_tenant`); err != nil {
-			return err
-		}
-		return fn(tx)
-	})
+	return pgx.BeginTxFunc(ctx, p.Pool, pgx.TxOptions{BeginQuery: begin}, fn)
 }
 
 func audit(ctx context.Context, tx pgx.Tx, orgID string, a Actor, action, resource, summary string) error {

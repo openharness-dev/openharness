@@ -1,5 +1,6 @@
 import "server-only";
 import { headers } from "next/headers";
+import { cache } from "react";
 import { env } from "@/env";
 import { auth } from "@/lib/auth";
 
@@ -12,11 +13,15 @@ export type ApiResult<T> = { ok: true; status: number; data: T } | ({ ok: false 
  * itself; nothing here grants access. The visitor's IP and user agent are
  * passed along for the audit log (the API is only reachable from here).
  */
+/** One API token per server render: a page that calls the API several times
+ *  reads the session and signs a token once, not once per call. */
+const apiToken = cache(async () => (await auth().api.getToken({ headers: await headers() })).token);
+
 export async function api<T>(path: string, init?: { method?: string; body?: unknown; timeoutMs?: number }): Promise<ApiResult<T>> {
   const h = await headers();
   let token: string;
   try {
-    ({ token } = await auth().api.getToken({ headers: h }));
+    token = await apiToken();
   } catch {
     return { ok: false, status: 401, code: "unauthenticated", message: "Not signed in" };
   }

@@ -57,6 +57,10 @@ function createAuth() {
       expiresIn: 14 * DAY,
       updateAge: 30 * 60,
       freshAge: 60 * 60,
+      // Keep the session in a signed cookie for 5 minutes, so most requests
+      // don't read it from the database. A session revoked elsewhere (sign
+      // out, "sign out other devices") stops working within those 5 minutes.
+      cookieCache: { enabled: true, maxAge: 5 * 60 },
     },
     rateLimit: {
       enabled: true,

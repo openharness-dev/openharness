@@ -5,6 +5,7 @@ Notable changes to OpenHarness. The format follows [Keep a Changelog](https://ke
 ## [Unreleased]
 
 ### Changed
+- **Fewer trips to the database per request.** The API opens each tenant transaction, sets the organization and switches to the tenant role in one message instead of three; the web app signs one API token per page instead of one per API call, and keeps the session in a signed cookie for 5 minutes (a session revoked elsewhere stops working within that time).
 - **Deployments are created on the Deployments page.** **New deployment** (`/deployments/new`) picks the harness, environment, version, cloud account, region and server size, and points the environment at the chosen version if needed. The harness page and the editor's last step link there with the harness preselected. A failed deployment says what went wrong in words (a missing cloud permission names the denied action and resource), at which step, with the provider's error and what to do; the list shows the reason too and refreshes while deployments change. A verified cloud account can download the latest CloudFormation template to update its stack.
 
 ### Fixed
