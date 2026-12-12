@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
@@ -38,9 +38,16 @@ export function DeployPanel({
   const envs = ENVIRONMENTS.filter((e) => environments[e] && !live.has(e) && (e !== "production" || canProd));
   const [connectionId, setConnectionId] = useState(verified[0]?.id ?? "");
   const conn = verified.find((c) => c.id === connectionId);
+  // Arriving from the editor's "Deploy to your cloud" (#deployments): the
+  // page streams in after the browser looked for the anchor, so scroll here.
+  useEffect(() => {
+    if (window.location.hash === "#deployments") {
+      document.getElementById("deployments")?.scrollIntoView({ block: "start" });
+    }
+  }, []);
 
   return (
-    <Panel title="Deployments" description="Run an environment's version in your own AWS account, behind an HTTPS endpoint with API keys.">
+    <Panel id="deployments" title="Deployments" description="Run an environment's version in your own AWS account, behind an HTTPS endpoint with API keys.">
       <Alert>{error}</Alert>
       {created ? (
         <>

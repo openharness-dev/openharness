@@ -12,6 +12,7 @@ import {
   CircleDashedIcon,
   CircleHalfIcon,
   InfoIcon,
+  RocketLaunchIcon,
   WarningCircleIcon,
   WarningIcon,
 } from "@phosphor-icons/react/ssr";
@@ -464,7 +465,16 @@ export function HarnessEditor({
                     Next: {steps[idx + 1].title}
                     <ArrowRightIcon data-icon="inline-end" />
                   </Button>
-                ) : null}
+                ) : (
+                  // The last step: from a binary on your machine to an agent in your cloud.
+                  <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
+                    <p className="text-xs text-muted-foreground">Runs a saved version in your own cloud account.</p>
+                    <LinkButton href={`/harnesses/${harness.id}#deployments`}>
+                      <RocketLaunchIcon data-icon="inline-start" />
+                      Deploy to your cloud
+                    </LinkButton>
+                  </div>
+                )}
               </div>
             </div>
 
