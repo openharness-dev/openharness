@@ -68,11 +68,20 @@ export function forget(prev: State, id: string): State {
   return { ...prev, instances: prev.instances.filter((i) => i.id !== id) };
 }
 
-export type UseResult = { ok: true; state: State } | { ok: false; state: State; retryAfter: number };
+export type UseResult =
+  | { ok: true; state: State }
+  | { ok: false; state: State; retryAfter: number }
+  | { ok: false; state: State; notFound: true };
 
-// A request to an instance; `message` for POSTs (chat turns).
+// A request to an instance; `message` for POSTs (chat turns). Only the
+// caller's own running instances can be used: an ID is not a key, so
+// someone else's ID (from a shared screenshot or network log) is "not
+// found", exactly like an expired one.
 export function use(prev: State, id: string, message: boolean, now: number): UseResult {
   const s = prune(prev, now);
+  if (!s.instances.some((i) => i.id === id)) {
+    return { ok: false, state: s, notFound: true };
+  }
   if (message && s.messages.length >= LIMITS.messagesPerHour) {
     return { ok: false, state: s, retryAfter: retryAfter(s.messages, now) };
   }

@@ -107,6 +107,8 @@ export default {
     if (m) {
       const id = m[1];
       const r = await who.use(id, req.method === "POST", Date.now());
+      // Not one of this user's instances (or expired): the same answer either way.
+      if (r.notFound) return failure(url.pathname, 404, "Test instance not found or expired. Start a new one.", "not_found");
       if (!r.ok) return tooMany(url.pathname, "messages", r.retryAfter);
       return env.PREVIEW_BOX.getByName(id).fetch(forwardRequest(req));
     }
@@ -209,7 +211,9 @@ export class Limits extends DurableObject<Env> {
   async use(id: string, message: boolean, now: number) {
     const r = limits.use(await this.load(), id, message, now);
     await this.ctx.storage.put("state", r.state);
-    return r.ok ? { ok: true as const } : { ok: false as const, retryAfter: r.retryAfter };
+    if (r.ok) return { ok: true as const, notFound: false as const };
+    if ("notFound" in r) return { ok: false as const, notFound: true as const };
+    return { ok: false as const, notFound: false as const, retryAfter: r.retryAfter };
   }
 
   async forget(id: string): Promise<void> {
