@@ -5,6 +5,11 @@ Notable changes to OpenHarness. The format follows [Keep a Changelog](https://ke
 ## [Unreleased]
 
 ### Changed
+- **Deployments are created on the Deployments page.** **New deployment** (`/deployments/new`) picks the harness, environment, version, cloud account, region and server size, and points the environment at the chosen version if needed. The harness page and the editor's last step link there with the harness preselected. A failed deployment says what went wrong in words (a missing cloud permission names the denied action and resource), at which step, with the provider's error and what to do; the list shows the reason too and refreshes while deployments change. A verified cloud account can download the latest CloudFormation template to update its stack.
+
+### Fixed
+- **AWS deploys failed with `UnauthorizedOperation` on `network-interface/*`.** The deployer role required a tag on the network interface RunInstances creates, which carries none. Existing accounts need their stack updated with the latest template.
+
 - **shadcn/ui, in black and white with square corners.** The web app's components are shadcn/ui (Radix primitives, the Lyra style) on Tailwind CSS v4, replacing IBM Carbon: a sidebar that collapses to a rail of icons (never opening on hover), cards for every section, IBM Plex type (as on openharness.tech), Phosphor icons, and a black-and-white theme with a pitch-black dark mode. Conventions in docs/UI.md.
 - **Edit a cloud connection.** Rename it or change its default region from the Cloud accounts card; after a region change the existing role is checked there at once (no new stack). When AWS refuses a region (for example an organization policy that allows only some regions), the card points to this.
 - **Dependencies:** Go 1.27 and Node 26 in the images and CI, `@types/node` 26, Tailwind 4.3.5, current major versions of the GitHub Actions used, and `esbuild` 0.18 (pulled in by drizzle-kit's loader, flagged by Dependabot) overridden to 0.25.

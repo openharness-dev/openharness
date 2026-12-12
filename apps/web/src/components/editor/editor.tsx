@@ -469,7 +469,7 @@ export function HarnessEditor({
                   // The last step: from a binary on your machine to an agent in your cloud.
                   <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
                     <p className="text-xs text-muted-foreground">Runs a saved version in your own cloud account.</p>
-                    <LinkButton href={`/harnesses/${harness.id}#deployments`}>
+                    <LinkButton href={`/deployments/new?harness=${harness.id}`}>
                       <RocketLaunchIcon data-icon="inline-start" />
                       Deploy to your cloud
                     </LinkButton>
