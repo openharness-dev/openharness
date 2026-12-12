@@ -95,3 +95,20 @@ test("state saved before the lifetime limit still works", () => {
   assert.ok(u.ok);
   assert.equal(u.state.instances.length, 1);
 });
+
+test("only the caller's own instances can be used", () => {
+  const mine = start(emptyState(), "pmine", T0).state;
+  // Someone else's ID, never started by this caller.
+  const other = use(mine, "ptheirs", true, T0 + MIN);
+  assert.equal(other.ok, false);
+  assert.ok(!other.ok && "notFound" in other && other.notFound);
+  // It doesn't count against the caller's message limit either.
+  assert.equal(other.state.messages.length, 0);
+  assert.ok(use(mine, "pmine", true, T0 + MIN).ok);
+});
+
+test("an expired instance is not found", () => {
+  const s = start(emptyState(), "a", T0).state;
+  const r = use(s, "a", false, T0 + LIMITS.lifetimeMs);
+  assert.ok(!r.ok && "notFound" in r && r.notFound);
+});
