@@ -75,15 +75,19 @@ Resources:
                 Resource:
                   - !Sub "arn:${AWS::Partition}:ec2:*:${AWS::AccountId}:instance/*"
                   - !Sub "arn:${AWS::Partition}:ec2:*:${AWS::AccountId}:volume/*"
-                  - !Sub "arn:${AWS::Partition}:ec2:*:${AWS::AccountId}:network-interface/*"
                   - !Sub "arn:${AWS::Partition}:ec2:*:${AWS::AccountId}:security-group/*"
                 Condition:
                   StringEquals:
                     "aws:RequestTag/openharness:connection": "{{CONNECTION}}"
+              # The network interface RunInstances creates for the instance
+              # carries no request tags (the instance and its volume do), so
+              # it cannot sit under the tag condition above. The instance
+              # itself still must be tagged.
               - Sid: LaunchFromSharedResources
                 Effect: Allow
                 Action: [ec2:RunInstances, ec2:CreateSecurityGroup]
                 Resource:
+                  - !Sub "arn:${AWS::Partition}:ec2:*:${AWS::AccountId}:network-interface/*"
                   - !Sub "arn:${AWS::Partition}:ec2:*::image/*"
                   - !Sub "arn:${AWS::Partition}:ec2:*:${AWS::AccountId}:subnet/*"
                   - !Sub "arn:${AWS::Partition}:ec2:*:${AWS::AccountId}:vpc/*"
