@@ -1,18 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { RocketLaunchIcon } from "@phosphor-icons/react/ssr";
 import { api } from "@/lib/api";
 import { ENVIRONMENTS, type BuildRecord, type HarnessDetail } from "@/lib/harness-types";
 import { can, requireOrg } from "@/lib/session";
 import { LocalTime } from "@/components/local-time";
-import type { Connection, Deployment } from "@/lib/deploy-types";
 import { Alert } from "@/components/form";
 import { LinkButton, Page, PageHeader, Panel, StatusTag, TableFrame } from "@/components/page";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { BuildsPanel } from "./builds";
-import { DeployPanel } from "./deploy";
 import { DangerZone, DetailsForm, EnvironmentsPanel, SaveVersionForm, VersionActions } from "./controls";
 
 export const metadata: Metadata = { title: "Harness" };
@@ -21,11 +20,9 @@ export default async function HarnessPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const { org, role } = await requireOrg();
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
-  const [res, builds, deployments, connections] = await Promise.all([
+  const [res, builds] = await Promise.all([
     api<HarnessDetail>(`/v1/orgs/${org.id}/harnesses/${id}`),
     api<{ builds: BuildRecord[] }>(`/v1/orgs/${org.id}/harnesses/${id}/builds`),
-    api<{ deployments: Deployment[] }>(`/v1/orgs/${org.id}/harnesses/${id}/deployments`),
-    api<{ connections: Connection[] }>(`/v1/orgs/${org.id}/connections`),
   ]);
   if (!res.ok && res.status === 404) notFound();
   if (!res.ok) {
@@ -39,6 +36,7 @@ export default async function HarnessPage({ params }: { params: Promise<{ id: st
   const canWrite = can(role, { harness: ["write"] });
   const canProd = can(role, { deployment: ["deployProduction"] });
   const canBuild = can(role, { harness: ["build"] });
+  const canDeploy = can(role, { deployment: ["deploy"] });
   const latest = h.versions[0];
 
   return (
@@ -60,6 +58,12 @@ export default async function HarnessPage({ params }: { params: Promise<{ id: st
         actions={
           <>
             <LinkButton href={`/harnesses/${h.id}/edit`}>{canWrite ? "Edit" : "View"}</LinkButton>
+            {canDeploy ? (
+              <LinkButton variant="outline" href={`/deployments/new?harness=${h.id}`}>
+                <RocketLaunchIcon data-icon="inline-start" />
+                Deploy
+              </LinkButton>
+            ) : null}
             <Button asChild variant="outline">
               <a href={`/api/app/harnesses/${h.id}/spec`}>Download draft spec</a>
             </Button>
@@ -140,14 +144,6 @@ export default async function HarnessPage({ params }: { params: Promise<{ id: st
         canProd={canProd}
       />
 
-      <DeployPanel
-        harnessId={h.id}
-        environments={h.environments}
-        deployments={deployments.ok ? deployments.data.deployments : []}
-        connections={connections.ok ? connections.data.connections : []}
-        canDeploy={can(role, { deployment: ["deploy"] })}
-        canProd={canProd}
-      />
 
       <BuildsPanel id={h.id} versions={h.versions.map((v) => v.number)} builds={builds.ok ? builds.data.builds : []} canBuild={canBuild} />
 

@@ -364,6 +364,18 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
         </ol>
       ) : null}
 
+      {canManage && c.status === "verified" && stack ? (
+        <div className="flex flex-col gap-2">
+          <p>
+            Update the existing stack with it (CloudFormation → {stack.stackName} → Update → Replace existing template), or run this in
+            account <span className="font-mono">{c.accountId}</span>, then retry failed deployments:
+          </p>
+          <CodeBlock>
+            {`aws cloudformation deploy --template-file ${stack.filename} \\\n  --stack-name ${stack.stackName} --capabilities CAPABILITY_NAMED_IAM`}
+          </CodeBlock>
+        </div>
+      ) : null}
+
       {canManage ? (
         <div className="flex flex-wrap items-center gap-2">
           {!editing ? (
@@ -386,6 +398,25 @@ export function ConnectionCard({ connection: c, canManage, issuer }: { connectio
               }
             >
               {pending ? "Checking…" : "Check again"}
+            </Button>
+          ) : null}
+          {c.status === "verified" ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={pending}
+              onClick={() =>
+                run(async () => {
+                  const res = await connectionTemplate(c.id);
+                  if (res.error || !res.template) return res.error ?? "No template";
+                  download(res.filename!, res.template);
+                  setStack({ filename: res.filename!, stackName: res.stackName! });
+                })
+              }
+            >
+              <DownloadSimpleIcon data-icon="inline-start" />
+              Download the latest template
             </Button>
           ) : null}
           <Button

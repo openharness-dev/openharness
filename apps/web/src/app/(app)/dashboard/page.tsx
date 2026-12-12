@@ -219,7 +219,7 @@ export default async function Dashboard() {
             ) : deployments.length === 0 ? (
               <p>
                 Nothing deployed yet.{" "}
-                {verified ? "Deploy from a harness page." : <TextLink href="/cloud-accounts">Connect a cloud account first.</TextLink>}
+                {verified ? <TextLink href="/deployments/new">Create a deployment.</TextLink> : <TextLink href="/cloud-accounts">Connect a cloud account first.</TextLink>}
               </p>
             ) : (
               <TableFrame>

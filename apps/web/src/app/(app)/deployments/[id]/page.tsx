@@ -7,7 +7,7 @@ import { can, requireOrg } from "@/lib/session";
 import { LocalTime } from "@/components/local-time";
 import { Alert } from "@/components/form";
 import { CodeBlock } from "@/components/code-block";
-import { Page, PageHeader, Panel, StatusTag, TableFrame } from "@/components/page";
+import { LinkButton, Page, PageHeader, Panel, StatusTag, TableFrame } from "@/components/page";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -16,6 +16,7 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { explainFailure, stepLabel } from "@/lib/deploy-errors";
 import { AutoRefresh, DestroyButton, KeysPanel, RetryButton } from "./controls";
 
 export const metadata: Metadata = { title: "Deployment" };
@@ -76,14 +77,7 @@ export default async function DeploymentPage({ params }: { params: Promise<{ id:
       />
 
       {changing ? <AutoRefresh /> : null}
-      {d.status === "failed" && canChange ? (
-        <Panel title="Deployment failed" description={d.statusMessage}>
-          <p className="text-xs text-muted-foreground">
-            Every step is safe to repeat: Retry continues from whatever already exists in your account.
-          </p>
-          <RetryButton deploymentId={d.id} />
-        </Panel>
-      ) : null}
+      {d.status === "failed" ? <FailurePanel message={d.statusMessage} deploymentId={d.id} canChange={canChange} /> : null}
 
       {secretName && needed.length && live ? (
         <Panel
@@ -202,5 +196,48 @@ export default async function DeploymentPage({ params }: { params: Promise<{ id:
 
       {canChange && live ? <DestroyButton deploymentId={d.id} name={d.slug} /> : null}
     </Page>
+  );
+}
+
+/** Why a deployment failed, in words, with what to do and the raw details. */
+function FailurePanel({ message, deploymentId, canChange }: { message: string; deploymentId: string; canChange: boolean }) {
+  const f = explainFailure(message);
+  const step = stepLabel(f.step);
+  return (
+    <Panel title={f.title} description={step ? `Failed at: ${step}.` : undefined} className="border-foreground">
+      <p>{f.hint}</p>
+      {f.kind === "permission" && (f.action || f.resource) ? (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
+          {f.action ? (
+            <>
+              <dt className="text-muted-foreground">Denied action</dt>
+              <dd className="font-mono break-all">{f.action}</dd>
+            </>
+          ) : null}
+          {f.resource ? (
+            <>
+              <dt className="text-muted-foreground">Resource</dt>
+              <dd className="font-mono break-all">{f.resource}</dd>
+            </>
+          ) : null}
+        </dl>
+      ) : null}
+      <div className="flex flex-col gap-1">
+        <p className="text-xs text-muted-foreground">Error from your cloud provider</p>
+        <pre className="max-h-64 overflow-auto border bg-muted p-3 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap">{f.detail}</pre>
+      </div>
+      {canChange ? (
+        <div className="flex flex-wrap items-start gap-2">
+          <RetryButton deploymentId={deploymentId} />
+          {f.kind === "permission" ? (
+            <LinkButton variant="outline" href="/cloud-accounts">
+              Cloud accounts
+            </LinkButton>
+          ) : null}
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">Someone who can deploy to this environment can retry or remove it.</p>
+      )}
+    </Panel>
   );
 }
